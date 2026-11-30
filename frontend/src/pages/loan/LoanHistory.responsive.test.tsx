@@ -134,4 +134,66 @@ describe('histórico detalhado de empréstimo administrativo responsivo', () => 
       expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), 'emprestimo_view.pdf')
     );
   });
+
+  it('apresenta valores neutros para empréstimos sem solicitante, produto, unidade ou lote', async () => {
+    loansApi.getLoansById.mockResolvedValueOnce({
+      ...loan,
+      solicitante: null,
+      produtos: [
+        {
+          emprestimoId: 99,
+          quantidade: 1,
+          produto: {
+            ...loan.produtos[0].produto,
+            id: 0,
+            nomeProduto: '',
+            tipoProduto: '',
+            quantidade: 0,
+            unidadeMedida: null,
+            lote: null,
+          },
+        },
+        {
+          emprestimoId: 99,
+          quantidade: 3,
+          produto: {
+            ...loan.produtos[0].produto,
+            id: 202,
+            nomeProduto: 'Produto sem unidade',
+            quantidade: 3,
+            unidadeMedida: null,
+            lote: null,
+          },
+        },
+      ],
+    });
+    renderPage();
+
+    const linked = await screen.findByRole('list', { name: 'Mentorado vinculado' });
+    expect(within(linked).getAllByText('Não informado')).toHaveLength(3);
+
+    const products = screen.getByRole('list', { name: 'Produtos selecionados' });
+    const records = within(products).getAllByRole('listitem');
+    expect(records[0]).toHaveTextContent('Não informado');
+    expect(records[1]).toHaveTextContent('3 (unidade não informada)');
+    expect(records[1]).toHaveTextContent('Não informado');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inverter ordem' }));
+    expect(within(products).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Produto sem unidade'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar empréstimo' }));
+    fireEvent.click(await screen.findByText('Excel'));
+    await waitFor(() =>
+      expect(excel.worksheet.addRow).toHaveBeenCalledWith(
+        expect.objectContaining({ lote: 'Sem lote' })
+      )
+    );
+
+    fireEvent.click(await screen.findByText('PDF'));
+    await waitFor(() =>
+      expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), 'emprestimo_view.pdf')
+    );
+  });
 });

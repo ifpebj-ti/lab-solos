@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import LoansRequest from './LoansRequest';
@@ -53,8 +53,14 @@ function renderPage() {
   return render(
     <MemoryRouter>
       <LoansRequest />
+      <LocationProbe />
     </MemoryRouter>
   );
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid='location'>{location.pathname}{location.search}</div>;
 }
 
 describe('solicitacoes de emprestimo responsivas', () => {
@@ -84,6 +90,39 @@ describe('solicitacoes de emprestimo responsivas', () => {
     );
     expect(screen.getByRole('button', { name: 'Recusar Ana Silva' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aprovar Ana Silva' })).toBeInTheDocument();
+  });
+
+  it('filtra nomes, ordena a lista e distingue ausência total de resultados filtrados', async () => {
+    renderPage();
+
+    const list = await screen.findByRole('list', {
+      name: 'Solicitações de empréstimo',
+    });
+    const search = screen.getByRole('textbox', { name: 'Pesquisar' });
+
+    fireEvent.change(search, { target: { value: 'não encontrado' } });
+    expect(within(list).getByText('Nenhuma solicitação encontrada para os filtros aplicados.')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inverter ordem' }));
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Bruno Souza');
+  });
+
+  it('mantém pedidos sem solicitante visíveis e abre detalhe ao clicar na linha', async () => {
+    loansApi.getAllLoans.mockResolvedValueOnce([
+      ...loans,
+      { ...loans[0], id: 73, solicitante: null },
+    ]);
+    renderPage();
+
+    const list = await screen.findByRole('list', {
+      name: 'Solicitações de empréstimo',
+    });
+    expect(within(list).getAllByText('Não corresponde')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Aprovar Não corresponde' })).toBeInTheDocument();
+
+    fireEvent.click(within(list).getByText('ana@example.invalid'));
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/history/loan?id=71');
   });
 
   it('envia o id correto em cada acao e atualiza a lista', async () => {

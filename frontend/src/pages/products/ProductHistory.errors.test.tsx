@@ -132,6 +132,24 @@ describe('ProductHistory: estados de consulta', () => {
     expect(screen.getByRole('cell', { name: '01/09/2026' })).toBeInTheDocument();
   });
 
+  it('mantém a movimentação acessível quando a data recebida é inválida', async () => {
+    server.use(
+      http.get(historyUrl, () =>
+        HttpResponse.json({
+          ...legacyProductHistory,
+          historico: [
+            { ...legacyProductHistory.historico[0], dataSaida: 'data-inválida' },
+          ],
+        })
+      )
+    );
+
+    renderPage();
+
+    expect(await screen.findByRole('cell', { name: 'Data não informada' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'LOTE-01' })).toBeInTheDocument();
+  });
+
   it.each(['contato-sintetico@example.invalid', 'contato-sintetico'])(
     'omite o registro ao buscar pelo valor legado %s',
     async (query) => {

@@ -162,6 +162,31 @@ describe('LoansRequest: erros de consulta e mutação', () => {
     );
   });
 
+  it('não confirma a aprovação quando a atualização posterior da lista falha', async () => {
+    let listReads = 0;
+    server.use(
+      http.get(loansUrl, () => {
+        listReads += 1;
+        return listReads === 1
+          ? HttpResponse.json([pendingLoan])
+          : HttpResponse.json({ detail: 'LOANS_REFRESH_SECRET' }, { status: 500 });
+      }),
+      http.patch(approveUrl, () => new HttpResponse(null, { status: 204 }))
+    );
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aprovar Ana Silva' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os empréstimos'
+    );
+    expect(screen.getByText('Ana Silva')).toBeInTheDocument();
+    expect(listReads).toBe(2);
+    expect(toastMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Solicitação aceita' })
+    );
+  });
+
   it('orienta atualização no conflito e conclui a aprovação após recuperação', async () => {
     let attempts = 0;
     server.use(

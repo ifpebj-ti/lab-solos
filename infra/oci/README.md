@@ -150,6 +150,24 @@ docker compose --env-file /opt/labon/.env -f /opt/labon/docker-compose-prod.yml 
 
 O serviço systemd usa `DOCKER_CONFIG=/var/lib/labon-docker`, `ProtectHome=true`, `PrivateTmp=true` e permissões de leitura do projeto. Os registros devem ser inspecionados localmente; não copie `.env`, tokens ou logs completos para tickets.
 
+## Roteiro de conferência e ensaio
+
+Registre a data, a revisão do guia, o ambiente e a versão efetivamente observada. Na produção, a conferência abaixo é somente leitura; não publique saída bruta que contenha segredos, dados pessoais ou endereços de clientes. A leitura do arquivo de versão informa o último deploy registrado pelo script, não substitui a confirmação das imagens em execução:
+
+```bash
+cd /opt/labon
+cat .deployed-version
+docker compose --env-file .env -f docker-compose-prod.yml ps
+systemctl show labon-update.service -p Result -p ExecMainStatus
+journalctl -u labon-update.service --since today --no-pager
+```
+
+Revise os logs localmente e registre apenas resumo sanitizado. Para a saúde pública, consulte `https://<domínio>/api/System/health` e registre o código HTTP. Essa resposta não comprova login, persistência nem entrega de e-mail. Confira as imagens por nome e digest de cada serviço, sem registrar variáveis de ambiente nem a saída completa de `docker inspect`.
+
+Para ensaiar deploy, reinício e demonstração, prepare um ambiente isolado e identificado com dados sintéticos, configuração e volumes próprios. Após conferir backup e pré-condições, execute o deploy da versão existente conforme a seção anterior. No ambiente de ensaio, execute `docker compose --env-file .env -f docker-compose-prod.yml restart` e repita `ps`, health e a jornada integrada; anote versão, data, perfis e resultado. O comando de reinício não aplica mudanças de configuração de contêiner. Não execute o ensaio ou reinício na produção como parte desta conferência.
+
+O gerenciamento descrito usa console OCI para a VM e Docker Compose por SSH para a stack; confirme separadamente se a avaliação exige um painel de contêineres específico. Registre também falhas e acesso indisponível, sem tratá-los como aprovação.
+
 ## Rollback e banco de dados
 
 O rollback automático é limitado: se uma release falhar no health check e houver versão anterior válida, o script restaura somente as imagens frontend/backend e repete o percurso de saúde. Ele não restaura PostgreSQL, não desfaz `Database.Migrate()` e não reverte migrações. Sem versão anterior válida, a operação termina com erro e exige decisão do operador.

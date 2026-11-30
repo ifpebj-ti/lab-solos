@@ -112,6 +112,34 @@ describe('ForgotPassword', () => {
     ).toBeEnabled();
   });
 
+  it('não associa campos remotos desconhecidos nem mensagens vazias ao email', async () => {
+    mocks.post.mockRejectedValue(
+      createApplicationError({
+        category: 'validation',
+        message: 'SENTINELA_REMOTA',
+        fieldErrors: {
+          campoInterno: ['Não deve aparecer no formulário.'],
+          email: [],
+        },
+        retryable: false,
+      })
+    );
+    render(<ForgotPassword />);
+
+    const email = screen.getByRole('textbox', { name: 'Email' });
+    fireEvent.change(email, { target: { value: 'usuario@example.org' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Enviar e-mail de recupera/ })
+    );
+
+    const summary = await screen.findByRole('alert', {
+      name: /N.o foi poss.vel solicitar a recupera..o de senha/i,
+    });
+    expect(summary).not.toHaveTextContent('SENTINELA_REMOTA');
+    expect(email).not.toHaveAttribute('aria-invalid', 'true');
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
   it('mantém a resposta neutra para sucesso e oferece nova tentativa para indisponibilidade', async () => {
     mocks.post
       .mockRejectedValueOnce(

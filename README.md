@@ -106,6 +106,8 @@ Os exemplos validam nomes e estrutura; os placeholders não são credenciais de 
 
 Consulte o [changelog](CHANGELOG.md), as [releases](https://github.com/ifpebj-ti/lab-solos/releases) e o [guia de contribuição](CONTRIBUTING.md).
 
+Acompanhe a [validação da Unidade 2](docs/entregas/unidade-2/validacao.md), com a matriz de issues, evidências e pendências observadas em 2026-11-30.
+
 Abra uma issue antes do PR. Use [Relato de bug](.github/ISSUE_TEMPLATE/bug.md) para registrar uma falha, com passos de reprodução ou o comportamento observado. Use [Proposta de melhoria](.github/ISSUE_TEMPLATE/melhoria.md) para sugerir uma funcionalidade ou aprimorar um fluxo existente. Em ambos os modelos, descreva o contexto e o resultado esperado e inclua critérios de aceitação verificáveis. Vincule a issue na descrição do PR.
 
 Os scans Trivy incluem vulnerabilidades altas e críticas, mesmo quando não há correção disponível. O relatório completo é publicado na pipeline e o gate bloqueia esses achados. A situação do Dependabot deve ser consultada na data da entrega; ausência de alertas não substitui a modelagem de ameaças ou os testes de autorização.
