@@ -60,8 +60,9 @@ public sealed class ObservabilityTests
                     app.UseRouting();
                     app.UseMiddleware<ObservabilityMiddleware>();
                     app.UseMiddleware<ApiErrorContractMiddleware>();
-                    app.UseEndpoints(endpoints => endpoints.MapGet("/api/synthetic/{id}", context =>
+                    app.UseEndpoints(endpoints => endpoints.MapGet("/api/synthetic/{id}", (string id, HttpContext context) =>
                     {
+                        Assert.Equal("secret-value", id);
                         context.Response.StatusCode = StatusCodes.Status409Conflict;
                         return Task.CompletedTask;
                     }));
