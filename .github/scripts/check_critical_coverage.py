@@ -89,6 +89,17 @@ def inventory(data, root):
             raise ValueError(f'invalid flows: {name}')
         if not isinstance(item.get('testes'), list) or not item['testes'] or not isinstance(item.get('justificativa'), str) or not item['justificativa'].strip():
             raise ValueError(f'missing tests or rationale: {name}')
+        if 'coberturaRamos' in item:
+            branch_applicability = item['coberturaRamos']
+            if (
+                module != 'backend'
+                or not isinstance(branch_applicability, dict)
+                or set(branch_applicability) != {'status', 'justificativa'}
+                or branch_applicability.get('status') != 'nao-aplicavel'
+                or not isinstance(branch_applicability.get('justificativa'), str)
+                or not branch_applicability['justificativa'].strip()
+            ):
+                raise ValueError(f'invalid branch applicability declaration: {name}')
         files[name] = item
     if not files or any(not any(v['modulo'] == module for v in files.values()) for module in MODULES):
         raise ValueError('inventory requires both modules')
@@ -182,8 +193,11 @@ def main():
         for source in files:
             if source not in results:
                 raise ValueError(f'missing coverage for source: {source}')
-            if results[source][1] <= 0:
+            branchless = 'coberturaRamos' in files[source]
+            if results[source][1] == 0 and not branchless:
                 raise ValueError(f'zero branch denominator: {source}')
+            if results[source][1] > 0 and branchless:
+                raise ValueError(f'branch coverage measured for source declared not applicable: {source}')
         modules = {}
         flow_results = {f: {} for f in flows}
         file_results = {}
@@ -202,7 +216,10 @@ def main():
                     flow_results[flow][module] = {'covered':sum(results[x][0] for x in flow_files), 'total':sum(results[x][1] for x in flow_files)}
             for source in selected:
                 c, t = results[source]
-                file_results[source] = {'module': module, 'covered': c, 'total': t, 'percent': c * 100 / t if t else None}
+                file_result = {'module': module, 'covered': c, 'total': t, 'percent': c * 100 / t if t else None}
+                if t == 0:
+                    file_result['status'] = 'nao-aplicavel'
+                file_results[source] = file_result
         print(json.dumps({'identidade': identity, 'origem': {'frontend': str(args.frontend), 'backend': str(args.backend)}, 'modulos': modules, 'fluxos': flow_results, 'arquivos': file_results}, ensure_ascii=False, indent=2))
         return 0 if passed else 1
     except (OSError, ValueError, TypeError, KeyError, ET.ParseError, RecursionError) as error:

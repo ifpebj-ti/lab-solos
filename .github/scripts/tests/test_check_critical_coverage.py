@@ -59,4 +59,111 @@ class CriticalCoverageTests(unittest.TestCase):
         self.inv['arquivos'][0]['caminho']='frontend/src/../src/a.ts'
         self.assertEqual(self.run_check().returncode,2)
 
+    def test_documented_branchless_backend_file_is_reported_not_applicable(self):
+        name = 'backend/LabSolos-Server-DotNet8/Services/ProductStockAlertRule.cs'
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('product => product.Quantity < product.Minimum;', encoding='utf8')
+        self.inv['arquivos'].append({
+            'modulo': 'backend',
+            'caminho': name,
+            'fluxos': ['F01'],
+            'testes': ['backend/Tests/Services/ProductStockAlertRuleTests.cs'],
+            'justificativa': 'Regra de alerta de estoque.',
+            'coberturaRamos': {
+                'status': 'nao-aplicavel',
+                'justificativa': 'A expressão de comparação não contém decisão de fluxo; Cobertura emite apenas branch=false.'
+            }
+        })
+        back = self.back.replace(
+            '</classes>',
+            '<class filename="backend/LabSolos-Server-DotNet8/Services/ProductStockAlertRule.cs">'
+            '<lines><line number="1" hits="1" branch="false" /></lines></class></classes>'
+        )
+
+        result = self.run_check(back=back)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual(output['modulos']['backend']['branches'], {'covered': 90, 'total': 100})
+        self.assertEqual(
+            output['arquivos'][name],
+            {'module': 'backend', 'covered': 0, 'total': 0, 'percent': None, 'status': 'nao-aplicavel'},
+        )
+
+    def test_branchless_file_requires_explicit_reason_and_must_have_zero_branches(self):
+        name = 'backend/LabSolos-Server-DotNet8/Services/ProductStockAlertRule.cs'
+        self.inv['arquivos'].append({
+            'modulo': 'backend', 'caminho': name, 'fluxos': ['F01'], 'testes': ['t'],
+            'justificativa': 'Regra de alerta de estoque.'
+        })
+        back = self.back.replace(
+            '</classes>',
+            f'<class filename="{name}"><lines><line number="1" hits="1" branch="false" /></lines></class></classes>'
+        )
+        self.assertEqual(self.run_check(back=back).returncode, 2)
+
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('expression', encoding='utf8')
+        self.inv['arquivos'][-1]['coberturaRamos'] = {
+            'status': 'nao-aplicavel', 'justificativa': 'Arquivo sem decisão de fluxo.'
+        }
+        branchful = back.replace(
+            '<line number="1" hits="1" branch="false" />',
+            '<line number="1" hits="1" branch="true" condition-coverage="100% (2/2)" />'
+        )
+        self.assertEqual(self.run_check(back=branchful).returncode, 2)
+
+    def test_branchless_declaration_requires_supported_status_and_reason(self):
+        name = 'backend/LabSolos-Server-DotNet8/Services/ProductStockAlertRule.cs'
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('expression', encoding='utf8')
+        item = {
+            'modulo': 'backend', 'caminho': name, 'fluxos': ['F01'], 'testes': ['t'],
+            'justificativa': 'Regra de alerta de estoque.',
+            'coberturaRamos': {'status': 'nao-aplicavel', 'justificativa': 'Sem decisão de fluxo.'}
+        }
+        self.inv['arquivos'].append(item)
+        back = self.back.replace(
+            '</classes>',
+            f'<class filename="{name}"><lines><line number="1" hits="1" branch="false" /></lines></class></classes>'
+        )
+        for invalid in (
+            {'status': 'nao-aplicavel', 'justificativa': '  '},
+            {'status': 'isento', 'justificativa': 'Sem decisão de fluxo.'},
+            {'status': 'nao-aplicavel', 'justificativa': 'Sem decisão de fluxo.', 'extra': True},
+        ):
+            with self.subTest(invalid=invalid):
+                item['coberturaRamos'] = invalid
+                self.assertEqual(self.run_check(back=back).returncode, 2)
+
+    def test_module_with_only_branchless_files_still_fails_closed(self):
+        name = 'backend/LabSolos-Server-DotNet8/Services/ProductStockAlertRule.cs'
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('expression', encoding='utf8')
+        rationale = 'Fonte sem decisões de fluxo.'
+        for item in self.inv['arquivos']:
+            if item['modulo'] == 'backend':
+                item['coberturaRamos'] = {'status': 'nao-aplicavel', 'justificativa': rationale}
+        self.inv['arquivos'].append({
+            'modulo': 'backend', 'caminho': name, 'fluxos': ['F01'], 'testes': ['t'],
+            'justificativa': 'Regra de alerta de estoque.',
+            'coberturaRamos': {'status': 'nao-aplicavel', 'justificativa': rationale},
+        })
+        back = (
+            '<coverage><sources/><packages><package><classes>'
+            '<class filename="backend/LabSolos-Server-DotNet8/Services/A.cs">'
+            '<lines><line number="1" hits="1" branch="false" /></lines></class>'
+            f'<class filename="{name}"><lines><line number="1" hits="1" branch="false" /></lines></class>'
+            '</classes></package></packages></coverage>'
+        )
+
+        result = self.run_check(back=back)
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('zero branch denominator: backend', result.stderr)
+
 if __name__ == '__main__': unittest.main()

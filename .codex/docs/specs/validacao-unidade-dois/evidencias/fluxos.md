@@ -10,7 +10,7 @@
 
 ## Fontes consultadas
 
-O README define os seis fluxos e referencia o Project #41 e o site de apresentações. Os PRDs listados no índice fornecem requisitos e critérios. As referências de teste apontam para artefatos existentes no commit de base. O workflow `container-ci.yml` tem gatilho pré-merge para PR em `develop`; a execução remota desta branch ainda não existe. Não foi encontrado PR específico associado a cada fluxo nas fontes relacionadas ao issue. O PR desta entrega será o vínculo comum quando criado.
+O README define os seis fluxos e referencia o Project #41 e o site de apresentações. Os PRDs listados no índice fornecem requisitos e critérios. As referências de teste apontam para artefatos existentes no commit de base. O workflow `container-ci.yml` tem gatilho pré-merge para PR em `develop`; a execução remota desta branch está vinculada à [PR #528](https://github.com/ifpebj-ti/lab-solos/pull/528); consulte o estado atualizado no índice de validação. Não foi encontrado PR específico associado a cada fluxo nas fontes relacionadas ao issue. O vínculo comum é a [PR #528](https://github.com/ifpebj-ti/lab-solos/pull/528).
 
 ## Impedimentos observados
 

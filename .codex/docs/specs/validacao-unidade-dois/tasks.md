@@ -1,6 +1,6 @@
 # Tarefas: Evidências e operação da Unidade 2
 
-- Status: parcial — T001–T004 bloqueadas; T005 criada e aguardando validação de acesso pela PR.
+- Status: parcial — T001–T004 bloqueadas; T005 concluída com snapshot de CI e alternativa pública verificada.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-11-30
@@ -99,4 +99,5 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 
 | 2026-11-30 | T002 | Bloqueada | Inventário e 13 fontes em evidências/privacidade.md | Canal geral IFPE localizado; controlador e aplicabilidade ao LabOn, retenção aprovada e anuência ainda pendentes. |
 
+| 2026-11-30 | T005 | Concluída | Índice validado; PR pública HTTP 200; run 46530563785 consultado | 14 checks passaram, 6 falharam, 2 ignorados; resultados e pendências registrados. |
 | 2026-11-30 | T004 | Bloqueada | Matriz dos 6 fluxos e links internos válidos | Demos e review de 25/11 pendentes; ver evidências/fluxos.md. |

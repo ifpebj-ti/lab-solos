@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "metrica": "branches cobertos / branches totais por módulo, soma de arquivos distintos",
+  "metrica": "branches cobertos / branches totais por módulo, soma de arquivos distintos; fontes explicitamente documentadas sem ramos são reportadas como 0/0 não aplicável e não alteram os denominadores",
   "limiarPercentual": 90,
   "fluxos": [
     {
@@ -468,7 +468,11 @@
       "testes": [
         "backend/Tests/Services/ProductStockAlertRuleTests.cs"
       ],
-      "justificativa": "Decisões de alertas de estoque."
+      "justificativa": "Decisões de alertas de estoque.",
+      "coberturaRamos": {
+        "status": "nao-aplicavel",
+        "justificativa": "A regra contém somente a expressão de comparação Quantidade < QuantidadeMinima em uma expression tree, sem if, switch ou ternário; os relatórios Cobertura confirmam apenas branch=false. Os testes cobrem valores abaixo, iguais e acima do mínimo, mas a métrica de branches não se aplica a esta fonte."
+      }
     },
     {
       "modulo": "backend",

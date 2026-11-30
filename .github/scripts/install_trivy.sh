@@ -37,9 +37,11 @@ readonly temporary_directory
 trap 'rm -rf -- "$temporary_directory"' EXIT
 
 curl --fail --silent --show-error --location \
+  --retry 3 --retry-all-errors --retry-delay 2 --retry-max-time 45 \
   "${release_url}/${archive}" \
   --output "${temporary_directory}/${archive}"
 curl --fail --silent --show-error --location \
+  --retry 3 --retry-all-errors --retry-delay 2 --retry-max-time 45 \
   "${release_url}/${checksum_file}" \
   --output "${temporary_directory}/${checksum_file}"
 

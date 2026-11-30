@@ -1,6 +1,6 @@
 # Tarefas: Cobertura crítica e acessibilidade
 
-- Status: parcial — T001, T002, T004–T006 concluídas; T003 e T007 bloqueadas.
+- Status: parcial — T001, T002, T004–T006 concluídas; T003 em andamento para revalidação remota; T007 bloqueada.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-11-30
@@ -65,7 +65,7 @@ Implementar verificador para o inventário e relatórios detalhados V8/Cobertura
 
 ## T003 — Cobrir decisões críticas do backend (#518)
 
-- Status: bloqueada
+- Status: em andamento
 - Dependências: T001
 - Paralela: sim
 - Requisitos: RF-001, RF-002, RNF-001, CA-001, CA-002
@@ -197,12 +197,13 @@ Executar e registrar avaliação real de teclado e leitor de tela, identificando
 
 | 2026-11-30 | T003 (retomada) | Bloqueada | 57 testes direcionados passaram; cobertura crítica backend 569/1390 (40,94%), ante 495/1390 (35,61%) | Suíte ampla: 689 passaram e 487 falharam; todas as falhas são `DockerUnavailableException` em `npipe://./pipe/docker_engine`; meta 90% permanece pendente. |
 
-| 2026-11-30 | T004 (retomada) | Concluída | 165 arquivos/1194 testes passaram; cobertura crítica frontend 584/646 (90,40%), acima de 582 necessários | Dez arquivos de teste; sem código de produção; CI desta branch aguarda PR. |
+| 2026-11-30 | T004 (retomada) | Concluída | 165 arquivos/1194 testes passaram; cobertura crítica frontend 584/646 (90,40%), acima de 582 necessários | Dez arquivos de teste; sem código de produção; Frontend quality passou no run 46530563785. |
 
-| 2026-11-30 | T003 (final) | Bloqueada | 765 testes passaram; cobertura crítica backend 742/1390 (53,38%), ante 495/1390 (35,61%); +247 branches | 487 falhas `DockerUnavailableException` em `npipe://./pipe/docker_engine`; faltam 509 branches para 90%. CI hospedado desta PR precisa validar o artefato completo. |
+| 2026-11-30 | T003 (final antes da expansão) | Bloqueada | 765 testes passaram; cobertura crítica backend 742/1390 (53,38%), ante 495/1390 (35,61%); +247 branches | 487 falhas `DockerUnavailableException` em `npipe://./pipe/docker_engine`. Artefato remoto: 1.227/1.390 (88,27%); a validação inicial também rejeitou a fonte branchless ProductStockAlertRule.cs. |
+| 2026-11-30 | T003 (expansão) | Em andamento | 75/75 testes direcionados passaram sem Docker; `git diff --check` passou | +24 arcos estimados em PasswordRecovery/ProdutosController e +11 em LoanReturnService sobre o artefato remoto base; projeção 1.262/1.390 (90,79%) ainda precisa ser confirmada no novo run, pois a Cobertura local é Windows e a base é Linux. |
 
 | 2026-11-30 | T005 | Concluída | 9 achados reproduzidos; 31/31 E2E Axe verdes, 2 temas × 2 larguras | Leitor de tela fica pendente em T007. |
 
-| 2026-11-30 | T006 | Concluída | RED contract; 15 testes CI, 6 checker, YAML verde | CI remota aguarda PR; gate mede critério real. |
+| 2026-11-30 | T006 | Concluída | RED contract; 15 testes CI, 6 checker, YAML verde | No run 46530563785, Frontend e Backend quality passaram; Coverage policy parou na classe branchless ProductStockAlertRule.cs. Correção explícita sem mudança do limiar aguarda novo run. |
 
-| 2026-11-30 | T007 | Bloqueada | 31 E2E passaram após iniciar Vite; axe e teclado automáticos OK | Narrator presente sem sessão observada; CI remota e ≥90% pendentes. |
+| 2026-11-30 | T007 | Bloqueada | 31 E2E passaram após iniciar Vite; axe e teclado automáticos OK | Narrator presente sem sessão observada; A sessão humana com Narrator continua pendente; o critério de cobertura backend aguarda revalidação CI após os novos testes. |

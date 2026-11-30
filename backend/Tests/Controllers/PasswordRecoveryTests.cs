@@ -225,6 +225,48 @@ public class PasswordRecoveryTests
     }
 
     [Fact]
+    public void RequestServiceRejectsEachMissingDependency()
+    {
+        using var context = CreateInMemoryContext();
+        var options = Options.Create(new AuthenticationProtectionOptions());
+        var key = Enumerable.Range(1, 32).Select(value => (byte)value).ToArray();
+        var protector = new RecoveryPayloadProtector(new TestPasswordRecoveryKeyProvider(key));
+        var throttle = new PostgresAuthenticationThrottle(
+            context,
+            options,
+            new TimeProviderAuthenticationThrottleClock(TimeProvider.System));
+        var jobs = new PasswordRecoveryJobRepository(context, protector);
+        var keyFactory = new ThrottleKeyFactory(key, "Tests");
+        var telemetry = new AuthenticationProtectionTelemetry(
+            NullLogger<AuthenticationProtectionTelemetry>.Instance);
+
+        Assert.Equal("throttle", Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = new PasswordRecoveryRequestService(null!, jobs, keyFactory, options, TimeProvider.System, telemetry);
+        }).ParamName);
+        Assert.Equal("jobs", Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = new PasswordRecoveryRequestService(throttle, null!, keyFactory, options, TimeProvider.System, telemetry);
+        }).ParamName);
+        Assert.Equal("keyFactory", Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = new PasswordRecoveryRequestService(throttle, jobs, null!, options, TimeProvider.System, telemetry);
+        }).ParamName);
+        Assert.Equal("options", Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = new PasswordRecoveryRequestService(throttle, jobs, keyFactory, null!, TimeProvider.System, telemetry);
+        }).ParamName);
+        Assert.Equal("timeProvider", Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = new PasswordRecoveryRequestService(throttle, jobs, keyFactory, options, null!, telemetry);
+        }).ParamName);
+        Assert.Equal("telemetry", Assert.Throws<ArgumentNullException>(() =>
+        {
+            _ = new PasswordRecoveryRequestService(throttle, jobs, keyFactory, options, TimeProvider.System, null!);
+        }).ParamName);
+    }
+
+    [Fact]
     public async Task PropagatesCancellationBeforeAdmission()
     {
         await using var context = CreateInMemoryContext();

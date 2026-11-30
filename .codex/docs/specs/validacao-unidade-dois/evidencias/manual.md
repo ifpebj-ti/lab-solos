@@ -47,7 +47,7 @@ As evidências anteriores T015, T016 e T017 registram que nenhuma sessão foi re
 - `python -B -m unittest discover -s .github/scripts/tests -p "test_manual_*.py"`: 72 testes, 2 ignorados por falta de permissão de symlink no Windows, com `core.autocrlf=false` temporário por processo. Um primeiro ensaio herdando a configuração normal falhou no teste de bytes ao reproduzir CRLF; não foi ignorado.
 - `python -B -m unittest discover -s .github/scripts/tests -p "test_delivery_docs*.py" -v`: 24 testes, 1 ignorado por daemon Docker indisponível; com configuração temporária por processo `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=core.autocrlf`, `GIT_CONFIG_VALUE_0=false`. Sem esse isolamento 11 fixtures falharam em `git init` por configuração de ambiente herdada.
 - `git diff --check -- docs/manual`: passou; Git alertou sobre conversão LF/CRLF futura.
-- Os workflows `documentation-quality.yml` e `container-ci.yml` preveem verificação em PR para `develop`; a execução remota da candidata ainda não existe.
+- A [PR #528](https://github.com/ifpebj-ti/lab-solos/pull/528) acionou os workflows para `develop`: Documentation quality passou no run [46530563616](https://github.com/ifpebj-ti/lab-solos/actions/runs/46530563616) e Container CI executou no run [46530563785](https://github.com/ifpebj-ti/lab-solos/actions/runs/46530563785), com resultado agregado no índice da Unidade 2. Esses checks não substituem o ensaio funcional nem a revisão humana das jornadas.
 
 ## Pendências
 

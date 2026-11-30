@@ -18,6 +18,8 @@ O arquivo desta evidência não existia. O guia `infra/oci/README.md` continha c
 | `docker info --format '{{.ServerVersion}}'` | Não conectou ao daemon Docker Desktop local | Nenhum ambiente de ensaio preparado foi identificado; não houve deploy ou reinício. |
 | `oci --version` | 3.94.0 | CLI disponível não equivale a acesso operacional validado. |
 | `oci os ns get --connection-timeout 5 --read-timeout 5 --no-retry` | Não retornou durante a tentativa e foi interrompido | Sem comprovação de sessão OCI ou acesso ao console. |
+| `oci --connection-timeout 8 --read-timeout 12 iam region list --query 'data[].name' --raw-output --no-retry` | Nova tentativa parou sem resposta; o launcher também emitiu erro ao carregar `Microsoft.PowerShell.Security`/`Get-Acl` | Não confirma falha da API OCI nem acesso ao console; nenhum comando de alteração foi enviado. |
+| `ssh -o BatchMode=yes -o ConnectTimeout=8 ubuntu@labon.nmvr.me true` | Tempo esgotado na porta 22 | Não foi possível consultar a VM; não se conclui que esteja indisponível. |
 
 Nenhum comando de alteração foi enviado à produção. Não foram coletados valores de configuração, logs, credenciais ou dados pessoais. O Project #41 foi sincronizado com `In Progress`, e a issue foi atribuída ao usuário autenticado; a issue permanece aberta.
 

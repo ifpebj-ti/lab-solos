@@ -1,0 +1,45 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "xunit.analyzers",
+          "rules": [
+            {
+              "id": "xUnit2032",
+              "shortDescription": {
+                "text": "Type assertions based on 'assignable from' are confusingly named"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "xUnit2032",
+          "level": "note",
+          "message": {
+            "text": "Use Assert.IsType with exactMatch false for assignable type assertions."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/Tests/Quality/Xunit2032Tests.cs"
+                },
+                "region": {
+                  "startLine": 24,
+                  "snippet": {
+                    "text": "Assert.IsAssignableFrom<object>(value);"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
