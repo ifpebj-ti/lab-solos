@@ -604,15 +604,11 @@ class QualityCollectionTests(unittest.TestCase):
                     return self._completed(command, stdout="Restore succeeded.\n")
                 if command[0] == "dotnet" and "build" in command:
                     artifact_root = Path(command[command.index("--artifacts-path") + 1])
-                    reports = {
-                        "QualityApp.sarif": "sarif-valid.json",
-                        "Quality.Tests.sarif": "sarif-xunit2032.json",
-                    }
-                    for filename, fixture in reports.items():
+                    for filename in ("QualityApp.sarif", "Quality.Tests.sarif"):
                         report_path = artifact_root / filename
                         report_path.parent.mkdir(parents=True, exist_ok=True)
                         report_path.write_text(
-                            (COLLECTION_FIXTURES_ROOT / fixture).read_text(encoding="utf-8"),
+                            (COLLECTION_FIXTURES_ROOT / "sarif-valid.json").read_text(encoding="utf-8"),
                             encoding="utf-8",
                         )
                     return self._completed(command, stdout="Build succeeded.\n")
@@ -633,16 +629,6 @@ class QualityCollectionTests(unittest.TestCase):
             self.assertEqual(current["schemaVersion"], 1)
             self.assertTrue(current["findings"])
             self.assertTrue(any(item["tool"] == "functional" for item in current["findings"]))
-            xunit_findings = [
-                item
-                for item in current["findings"]
-                if item["tool"] == "dotnet" and item["ruleId"] == "xUnit2032"
-            ]
-            self.assertEqual(len(xunit_findings), 1)
-            self.assertEqual(xunit_findings[0]["module"], "backend-testes")
-            self.assertEqual(xunit_findings[0]["category"], "manutenibilidade")
-            self.assertEqual(xunit_findings[0]["severity"], "baixa")
-            self.assertEqual(xunit_findings[0]["originalSeverity"], "note")
             project_producers = [
                 item for item in current["producers"] if item["name"].startswith("dotnet:")
             ]

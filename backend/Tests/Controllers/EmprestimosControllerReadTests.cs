@@ -37,7 +37,7 @@ public sealed class EmprestimosControllerReadTests
 
         Assert.IsType<NotFoundObjectResult>(missing);
         var ok = Assert.IsType<OkObjectResult>(result);
-        var loans = Assert.IsAssignableFrom<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value);
+        var loans = Assert.IsType<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value, exactMatch: false);
         Assert.Equal(new[] { 10, 11 }, loans.Select(item => item.Id).Order().ToArray());
     }
 
@@ -56,7 +56,7 @@ public sealed class EmprestimosControllerReadTests
         var result = await controller.ObterEmprestimosSolicitadosUsuario(borrower.Id);
 
         var ok = Assert.IsType<OkObjectResult>(result);
-        var loans = Assert.IsAssignableFrom<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value);
+        var loans = Assert.IsType<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value, exactMatch: false);
         Assert.Equal(new[] { 20 }, loans.Select(item => item.Id).ToArray());
     }
 
@@ -79,7 +79,7 @@ public sealed class EmprestimosControllerReadTests
         var mentorController = CreateController(context, Principal(mentor.Id, NivelUsuario.Mentorado));
         var result = await mentorController.ObterEmprestimosAprovadosUsuario(mentor.Id);
         var ok = Assert.IsType<OkObjectResult>(result);
-        var loans = Assert.IsAssignableFrom<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value);
+        var loans = Assert.IsType<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value, exactMatch: false);
         Assert.Equal(new[] { loan.Id }, loans.Select(item => item.Id).ToArray());
     }
 
@@ -100,7 +100,7 @@ public sealed class EmprestimosControllerReadTests
             Assert.IsType<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>(byId.Value).Id);
 
         var all = Assert.IsType<OkObjectResult>(await controller.ObterTodosEmprestimosAsync());
-        var loans = Assert.IsAssignableFrom<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(all.Value);
+        var loans = Assert.IsType<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(all.Value, exactMatch: false);
         Assert.Equal(new[] { loan.Id }, loans.Select(item => item.Id).ToArray());
     }
 

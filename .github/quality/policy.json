@@ -101,10 +101,6 @@
       "category": "manutenibilidade",
       "severity": "media"
     },
-    "dotnet/xUnit2032": {
-      "category": "manutenibilidade",
-      "severity": "baixa"
-    },
     "CS8604": {
       "category": "confiabilidade",
       "severity": "media"
