@@ -2,7 +2,7 @@
 
 ## Medição do artefato backend mais recente disponível
 
-A Container CI run [#45807072189](https://github.com/ifpebj-ti/lab-solos/actions/runs/45807072189), push em `develop`, tentativa 1, SHA `645ea45dc1346d80eb2449f31522b927fdcf373e`, é o artefato backend mais recente disponível. `backend-html-coverage/Summary.json` registra 2883/3610 branches (79,8% exibidos no HTML; 79,86% na saída do gate). O `backend-coverage.json` usado pelo gate tem os mesmos contadores e identidade de SHA/run/tentativa. `Coverage policy` aprovou com o limiar de 70%. O HTML também registra 28752/30074 linhas (95,6%), informação que não é usada para decidir o gate nem a meta do PRD. Faltam 5 branches para 2888/3610 (80%). A execução falhou em um teste de Backend quality; este artefato é uma medida válida disponível, mas não comprova validação integral aprovada.
+A Container CI run [#46474706498](https://github.com/ifpebj-ti/lab-solos/actions/runs/46474706498), PR #515 para `develop`, tentativa 1, head `71e1ad809ec0a6e092b81595303b8d7c480c749d`, é a execução completa aprovada mais recente. `backend-html-coverage/Summary.json` registra 2884/3610 branches (79,8% no HTML; 79,89% na saída do gate). O `backend-coverage.json` usado pelo gate tem os mesmos contadores e identidade da medição `27c5ad1bc96dd81fb092fa1526afd8f05e5df541`, run e tentativa. `Coverage policy` aprovou em 70%, e todos os checks passaram. O HTML registra 28753/30076 linhas (95,60%), informação que não é usada para decidir o gate nem a meta. Faltam 4 branches para 2888/3610 (80%).
 
 Baseline histórica confirmada em 25/11/2026 (America/Sao_Paulo), anterior ao alinhamento do gate e às tarefas de aumento da cobertura:
 

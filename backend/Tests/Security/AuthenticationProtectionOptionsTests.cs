@@ -151,6 +151,32 @@ public sealed class AuthenticationProtectionOptionsTests
             message.Contains("ForwardedHeaders.ForwardLimit", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("unauthorized-access")]
+    [InlineData("argument")]
+    [InlineData("not-supported")]
+    [InlineData("security")]
+    public void ValidateConvertsExpectedSecretFileReaderFailuresToGenericValidationErrors(string exceptionType)
+    {
+        var result = Validate(ValidOptions(), new ThrowingSecretFileReader(exceptionType));
+
+        Assert.False(result.Succeeded);
+        var failures = result.Failures ?? Array.Empty<string>();
+        Assert.Contains(failures, message =>
+            message.Contains("KeyHashSecretFile could not be read or is invalid", StringComparison.Ordinal));
+        Assert.Contains(failures, message =>
+            message.Contains("RecoveryEncryptionKeysFile could not be read or is invalid", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ValidatePropagatesUnexpectedSecretFileReaderFailures()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            Validate(ValidOptions(), new ThrowingSecretFileReader("unexpected")));
+
+        Assert.Equal("Unexpected reader failure.", exception.Message);
+    }
+
     [Fact]
     public void ValidateRejectsInvalidSecretFilesWithoutEchoingSecrets()
     {
@@ -342,5 +368,20 @@ public sealed class AuthenticationProtectionOptionsTests
                 : throw new FileNotFoundException();
 
         public void Set(string path, byte[] value) => _files[path] = value.ToArray();
+    }
+
+    private static Exception CreateSecretReadException(string exceptionType) => exceptionType switch
+    {
+        "unauthorized-access" => new UnauthorizedAccessException("Expected secret read failure."),
+        "argument" => new ArgumentException("Expected secret read failure."),
+        "not-supported" => new NotSupportedException("Expected secret read failure."),
+        "security" => new System.Security.SecurityException("Expected secret read failure."),
+        "unexpected" => new InvalidOperationException("Unexpected reader failure."),
+        _ => throw new ArgumentOutOfRangeException(nameof(exceptionType), exceptionType, null)
+    };
+
+    private sealed class ThrowingSecretFileReader(string exceptionType) : ISecretFileReader
+    {
+        public byte[] ReadAllBytes(string path) => throw CreateSecretReadException(exceptionType);
     }
 }

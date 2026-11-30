@@ -1,11 +1,11 @@
 # Tarefas — Aumentar a cobertura de branches para 80%
 
-- Status: T001–T014, T016–T038 concluídas; T015 e T039–T040 em andamento
+- Status: T001–T014, T016–T040 concluídas; T015 e T041 em andamento
 - PRD: [Aumento da cobertura de branches para 80%](./prd.md)
 - Especificação técnica: [Aumento da cobertura de branches para 80%](./techspec.md)
 - Atualizado em: 2026-11-30
 
-A meta de conclusão é atingir 80% de branches em cada módulo. Frontend continua usando seu JSON oficial; backend usa `summary.coveredbranches/summary.totalbranches` do `Summary.json` no artefato HTML, agregando todos os assemblies. O JSON consumido pelo gate deve repetir a contagem e a identidade desse artefato; o gate decide somente por branches, mantém 70% por módulo e compara a razão sem arredondamento. O artefato backend mais recente disponível é o run #45807072189, SHA `645ea45dc1346d80eb2449f31522b927fdcf373e`: HTML e JSON do gate coincidem em 2883/3610 branches (79,8% no HTML; 79,86% na saída do gate), faltando 5 branches para 2888/3610 (80%). As 28752/30074 linhas (95,6%) são informativas e não determinam o gate ou o avanço da meta. `Coverage policy` passou com o limiar de 70%, mas o run falhou em um teste de Backend quality; T040 registra a correção e T015 aguarda uma execução integral aprovada. Os 69,8% (2521/3610) são do baseline histórico #45727800901, anterior ao aumento e ao alinhamento da medição. Não alterar escopo, filtros ou exclusões para obter o percentual.
+A meta de conclusão é atingir 80% de branches em cada módulo. Frontend continua usando seu JSON oficial; backend usa `summary.coveredbranches/summary.totalbranches` do `Summary.json` no artefato HTML, agregando todos os assemblies. O JSON consumido pelo gate deve repetir a contagem e a identidade desse artefato; o gate decide somente por branches, mantém 70% por módulo e compara a razão sem arredondamento. A Container CI da PR #515 (run #46474706498, tentativa 1) terminou com todos os checks aprovados; `Summary.json` e JSON do gate coincidem em 2884/3610 branches (79,8% no HTML; 79,89% na saída do gate), faltando 4 branches para 2888/3610 (80%). As 28753/30076 linhas (95,60%) são informativas e não determinam o gate ou o avanço da meta. Os 69,8% (2521/3610) são do baseline histórico #45727800901, anterior ao aumento e ao alinhamento da medição. Não alterar escopo, filtros ou exclusões para obter o percentual.
 
 **Decisão confirmada pelo mantenedor em 26/11/2026:** selecionar e fechar as tarefas deste plano com base no `Summary.json` entregue junto ao HTML backend; o gate e seu JSON precisam refletir a mesma contagem de branches. Manter 70% como limiar do gate e 80% como meta do PRD.
 
@@ -27,7 +27,8 @@ A meta de conclusão é atingir 80% de branches em cada módulo. Frontend contin
 | 12 | T037–T038 | Trabalhar em testes de integração separados para cobrir ramos alcançáveis de autenticação e histórico; medir pelo `Summary.json` após a onda. |
 | 13 | T039 | Cobrir decisões restantes do validador em um único arquivo de testes; medir de novo pelo `Summary.json`. |
 | 14 | T040 | Corrigir o uso inconsistente do relógio em notificações de validade que reprova um teste do Backend quality na PR para `main`. |
-| 15 | T015 | Revalidar a PR completa, confirmar pelo menos 80% nos dois módulos, a igualdade de contagens backend e o gate de 70%; só então concluir a issue. |
+| 15 | T041 | Cobrir ramos restantes de leitura de segredos encontrados no artefato mais recente; medir novamente pelo `Summary.json`. |
+| 16 | T015 | Revalidar a PR completa, confirmar pelo menos 80% nos dois módulos, a igualdade de contagens backend e o gate de 70%; só então concluir a issue. |
 
 ## T001 — Alinhar a medição do gate backend ao artefato e fixar a baseline
 
@@ -439,7 +440,7 @@ Atualizar README e Plano de Testes para identificar 80% de branches por módulo 
 
 - Status: em andamento
 - Issue: #512
-- Dependências: T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T012, T013, T014, T016, T017, T018, T019, T020, T021, T022, T023, T024, T025, T026, T027, T028, T029, T030, T031, T032, T033, T034, T035, T036, T037, T038, T039, T040
+- Dependências: T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T012, T013, T014, T016, T017, T018, T019, T020, T021, T022, T023, T024, T025, T026, T027, T028, T029, T030, T031, T032, T033, T034, T035, T036, T037, T038, T039, T040, T041
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-005, CA-006
 - Caminhos sob responsabilidade: `.codex/docs/specs/aumento-cobertura-branches-80/evidencias/T015.md`
@@ -1130,7 +1131,7 @@ Adicionados cenários de acesso negado para ator comum, IDs inválidos e produto
 
 ## T039 — Cobrir decisões restantes do AuthenticationProtectionOptionsValidator
 
-- Status: em andamento
+- Status: concluída
 - Issue: #512
 - Dependências: T001, T037, T038
 - Paralela: não
@@ -1160,11 +1161,11 @@ Usar o artefato da Container CI run `45790960272`, tentativa 1, medição SHA `b
 
 ### Evidência da execução
 
-O filtro focal passou 31/31 com SDK 10.0.401 executado fora da árvore que fixa o SDK 8.0.428. O relatório local do filtro mostra cobertos os ramos-alvo das linhas 154 (CooldownSeconds), 177 (LockTimeoutSeconds), 197 (LeaseSeconds), 221 (limite inferior) e 239 (ForwardLimit); o caso adicional de máximos aceitos também passou. `git diff --check` passou. A confirmação agregada depende da próxima CI e deve usar exclusivamente o `Summary.json` do artefato HTML.
+O filtro focal passou 31/31 com SDK 10.0.401 executado fora da árvore que fixa o SDK 8.0.428. O relatório local do filtro mostra cobertos os ramos-alvo das linhas 154 (CooldownSeconds), 177 (LockTimeoutSeconds), 197 (LeaseSeconds), 221 (limite inferior) e 239 (ForwardLimit); o caso adicional de máximos aceitos também passou. Na Container CI run #46474706498, Backend quality passou e `AuthenticationProtectionOptionsValidator` aumentou de 110/130 para 115/130 branches. O gate e o `Summary.json` registraram a medição agregada de 2884/3610; T039 fica concluída.
 
 ## T040 — Usar o relógio injetado na classificação de notificações
 
-- Status: em andamento
+- Status: concluída
 - Issue: #512 (bloqueio encontrado durante T015)
 - Dependências: T013
 - Paralela: não
@@ -1194,16 +1195,52 @@ Desbloquear T015 corrigindo a falha oficial do Backend quality na Container CI r
 
 ### Evidência da execução
 
-RED: o cenário `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` falhou 1/1 antes da correção, esperando `ProdutoProximoVencimento` e recebendo `ProdutoVencido` com o relógio do sistema. GREEN: após usar `TimeProvider` no fluxo, o filtro `NotificacaoServiceTests` passou 21/21 com SDK 10.0.401; `git diff --check` passou. A confirmação do Backend quality completo e do artefato oficial aguarda CI.
+RED: o cenário `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` falhou 1/1 antes da correção, esperando `ProdutoProximoVencimento` e recebendo `ProdutoVencido` com o relógio do sistema. GREEN: após usar `TimeProvider` no fluxo, o filtro `NotificacaoServiceTests` passou 21/21 com SDK 10.0.401. Na Container CI run #46474706498, Backend quality passou e todos os checks ficaram verdes; a cobertura agregada foi medida no artefato oficial. T040 fica concluída.
+
+## T041 — Cobrir caminhos reconhecidos e inesperados de leitura de segredos
+
+- Status: em andamento
+- Issue: #512
+- Dependências: T039
+- Paralela: não; compartilha o arquivo de testes de T039
+- Requisitos: RF-001, RNF-001, CA-002, CA-005
+- Caminhos sob responsabilidade: `backend/Tests/Security/AuthenticationProtectionOptionsTests.cs`
+
+### Escopo
+
+O artefato oficial da Container CI run `46474706498`, SHA de medição `27c5ad1bc96dd81fb092fa1526afd8f05e5df541`, mostra `AuthenticationProtectionOptionsValidator` em 115/130 branches. `IsSecretReadException` permanece em 1/10: a suíte cobre `IOException` por meio de `FileNotFoundException`, mas não cobre os demais tipos reconhecidos pelo filtro (`UnauthorizedAccessException`, `ArgumentException`, `NotSupportedException` e `SecurityException`) nem o caminho em que uma exceção inesperada não é suprimida. Acrescentar testes de contrato com um leitor de segredos que lança cada tipo; os erros reconhecidos devem produzir as mensagens públicas seguras existentes, e uma `InvalidOperationException` deve propagar. Não alterar produção, mensagens, política de tratamento, fontes incluídas ou gate.
+
+### Plano TDD
+
+- RED: usar as lacunas observadas em `IsSecretReadException` no HTML e criar casos parametrizados para os quatro tipos ainda não exercitados e para uma exceção não reconhecida.
+- GREEN: verificar que os tipos reconhecidos produzem `ValidateOptionsResult.Fail` sem expor caminhos/segredos; verificar que o tipo não reconhecido propaga sem mascaramento.
+- REFACTOR: manter os identificadores dos casos serializáveis e preservar asserts explícitos sobre cada comportamento público.
+
+### Critérios de conclusão
+
+- Os cinco casos exercitam ramos relevantes do filtro e mantêm as mensagens públicas e a propagação de erros inesperados.
+- O filtro focal e `git diff --check` passam; quality baseline não encontra alertas novos.
+- A Container CI completa passa e o próximo `Summary.json`/JSON do gate confirma o ganho agregado com contagens iguais.
+
+### Validação
+
+- `dotnet test backend/Tests/Tests.csproj -c Release --artifacts-path .tmp/T041 --filter "FullyQualifiedName~AuthenticationProtectionOptionsTests" --nologo --disable-build-servers`.
+- `git diff --check`.
+
+### Evidência da execução
+
+A tarefa foi derivada do artefato mais recente da PR #515, que mostra 2884/3610 branches backend e `IsSecretReadException` em 1/10. Os quatro casos de tipos reconhecidos e o caso de exceção não reconhecida foram adicionados; o filtro `AuthenticationProtectionOptionsTests` passou 36/36. A cobertura focal local da classe subiu para 122/130 branches (93,84%); a medição agregada oficial fica pendente da próxima Container CI.
 
 ## Log de execução
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
 | ---- | ------ | --------- | ----------------- | ----------- |
 | 2026-11-26 | T015 | em andamento | Run #45790960272, tentativa 1, head `9325b751`, SHA de medição `bb6a5123`: frontend 2833/3525 (80,36%); backend 2883/3610 (79,80%). `Summary.json` e JSON do gate coincidem; todos os checks da Container CI passaram. | Restam 5 branches backend. T037–T038 acrescentaram 8 branches agregados e foram confirmadas por Backend quality; T039 foi derivada das cinco decisões restantes no HTML. |
-| 2026-11-30 | T039 | implementação local; CI pendente | `AuthenticationProtectionOptionsTests`: 31/31; os cinco ramos do HTML escolhidos estão cobertos no relatório focal; `git diff --check` passou. | SDK local pinado 8.0.428 ausente; teste executado com SDK 10.0.401 fora da árvore do repositório. A medida global aguarda `Summary.json` da CI. |
-| 2026-11-30 | T040 | implementação local; CI pendente | RED reproduzido 1/1; depois do uso do relógio injetado, `NotificacaoServiceTests` passou 21/21; `git diff --check` passou. | Backend quality na PR #514 falhou no mesmo cenário em run #45807072189. A CI da nova revisão deve confirmar a correção e publicar cobertura válida. |
-| 2026-11-30 | T015 | aguardando validação integrada | O artefato mais recente, run #45807072189, mede backend em 2883/3610 branches no `Summary.json` e no JSON usado pelo gate; `Coverage policy` reportou 79,86% e aprovou em 70%. | O run falhou em um teste de Backend quality; a medição atualiza a linha de base, mas T015 só será concluída quando uma nova execução completa passar e os dois módulos atingirem 80%. A cobertura de linhas (95,6%) é informativa. |
+| 2026-11-30 | T039 | concluída | `AuthenticationProtectionOptionsTests`: 31/31; `AuthenticationProtectionOptionsValidator` aumentou de 110/130 para 115/130 branches na Container CI run #46474706498. `git diff --check` passou. | O artefato agregado mostra 2884/3610 branches; quatro faltam para 80%. |
+| 2026-11-30 | T040 | concluída | RED reproduzido 1/1; `NotificacaoServiceTests` passou 21/21 localmente; Backend quality e Container CI run #46474706498 passaram. | A correção baseada em `TimeProvider` eliminou o erro de classificação registrado no run #45807072189. |
+| 2026-11-30 | T015 | medição histórica; correção validada depois | O run #45807072189 mediu 2883/3610 branches no `Summary.json` e no JSON do gate; `Coverage policy` aprovou em 70%. | Backend quality falhou em um teste e originou T040. A execução posterior #46474706498 passou integralmente, com 2884/3610 branches. |
+| 2026-11-30 | T015 | em andamento | Container CI run #46474706498 passou em todos os checks; `Summary.json` e JSON do gate registram backend 2884/3610 branches (79,89%) e frontend 2833/3525 (80,37%). | O gate em 70% passou; a meta backend de 2888 ainda está quatro branches acima. T041 foi derivada do gap de `IsSecretReadException` no mesmo artefato. |
+| 2026-11-30 | T041 | implementação local; CI pendente | `AuthenticationProtectionOptionsTests`: 36/36; cobertura focal de `AuthenticationProtectionOptionsValidator` 122/130 (93,84%); `git diff --check` passou. | Foram cobertos quatro tipos de exceção reconhecidos e o caminho de propagação de exceção inesperada. O ganho agregado precisa ser confirmado no `Summary.json` da CI. |
 | 2026-11-26 | T035–T036 | concluídas | Backend quality passou na run #45787172610: `UserProfileUpdateService` 125→132/153 (+7) e `EmailChangeNoticeService` 55→66/78 (+11). Build Release e quality baseline passaram; CodeQL e Browser security E2E passaram. | A medida agregada de backend continua sendo 2875/3610 no `Summary.json`; os filtros locais não substituem esse relatório. Os filtros focais integrados precisaram da CI por falta de Docker local. |
 | 2026-11-26 | T037–T038 | concluídas | Container CI run #45790960272 aprovou Backend quality; `PasswordChangeRateLimitService` subiu de 29 para 32/43 (+3) e `ProductHistoryAccessService` de 36 para 41/50 (+5). `Summary.json` e JSON do gate coincidem em 2883/3610; `git diff --check` passou. | As integrações foram executadas pela CI porque Docker/Testcontainers local não estava disponível. Permanecem 5 branches backend até 2888/3610. |
 | 2026-11-30 | T040 | bloqueio reproduzido antes da correção | `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` falhou 1/1 local e na CI run #45807072189: esperava `ProdutoProximoVencimento`, recebeu `ProdutoVencido`. | O teste usa relógio fixo, mas a implementação compara com `DateTime.UtcNow`; corrigir para usar `TimeProvider` antes da revalidação integrada. |
