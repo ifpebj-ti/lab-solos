@@ -1,10 +1,10 @@
 # Baseline oficial de cobertura
 
-## Medição oficial mais recente desta execução
+## Medição do artefato backend mais recente disponível
 
-A Container CI run [#45787172610](https://github.com/ifpebj-ti/lab-solos/actions/runs/45787172610), tentativa 1, head `d2a51377b1bd5bc87236356c3454073ffd951e1f` e SHA de medição `ea81004acaddb8fc6c10c022f3330c584b87f1c9`, mediu frontend em 2833/3525 branches (80,37%) e backend em 2875/3610 (79,64% exatos). No backend, a fonte é `summary.coveredbranches/summary.totalbranches` do `Summary.json` publicado junto ao artefato HTML, somando os dois assemblies incluídos pelo ReportGenerator. O `backend-coverage.json` usado pelo gate e pelos badges repetiu exatamente 2875/3610 e os mesmos metadados de execução. `Coverage policy` passou com o mínimo de 70%; para a meta de 80% faltam 13 branches backend (2888 necessários). Todos os checks da Container CI passaram. Cobertura de linhas não determina o progresso desta meta.
+A Container CI run [#45807072189](https://github.com/ifpebj-ti/lab-solos/actions/runs/45807072189), push em `develop`, tentativa 1, SHA `645ea45dc1346d80eb2449f31522b927fdcf373e`, é o artefato backend mais recente disponível. `backend-html-coverage/Summary.json` registra 2883/3610 branches (79,8% exibidos no HTML; 79,86% na saída do gate). O `backend-coverage.json` usado pelo gate tem os mesmos contadores e identidade de SHA/run/tentativa. `Coverage policy` aprovou com o limiar de 70%. O HTML também registra 28752/30074 linhas (95,6%), informação que não é usada para decidir o gate nem a meta do PRD. Faltam 5 branches para 2888/3610 (80%). A execução falhou em um teste de Backend quality; este artefato é uma medida válida disponível, mas não comprova validação integral aprovada.
 
-Confirmada em 25/11/2026 (America/Sao_Paulo), a partir da execução mais recente da Container CI em `develop`:
+Baseline histórica confirmada em 25/11/2026 (America/Sao_Paulo), anterior ao alinhamento do gate e às tarefas de aumento da cobertura:
 
 - Run: [45727800901, tentativa 1](https://github.com/ifpebj-ti/lab-solos/actions/runs/45727800901)
 - Evento e resultado: `push`, `completed`, `success`

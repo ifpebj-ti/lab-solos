@@ -67,6 +67,91 @@ public sealed class AuthenticationProtectionOptionsTests
     }
 
     [Fact]
+    public void ValidateAcceptsMaximumSupportedConfigurationLimits()
+    {
+        var options = ValidOptions();
+        options.Login.WindowSeconds = 86_400;
+        options.RecoveryRequest.WindowSeconds = 86_400;
+        options.RecoveryCode.WindowSeconds = 86_400;
+        options.MaxBucketsPerScope = 100_000;
+        options.MaxActiveRecoveryJobs = 10_000;
+        options.Delivery.MaxAttempts = 3;
+        options.Delivery.RequestMaxAgeSeconds = 900;
+
+        var result = Validate(options, ValidFiles());
+
+        Assert.True(result.Succeeded, string.Join(" ", result.Failures ?? Array.Empty<string>()));
+    }
+
+    [Fact]
+    public void ValidateRejectsZeroForBoundedPositiveSettings()
+    {
+        var options = ValidOptions();
+        options.MaxBucketsPerScope = 0;
+
+        var result = Validate(options, ValidFiles());
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), message =>
+            message.Contains("MaxBucketsPerScope", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ValidateRejectsRecoveryRequestCooldownLongerThanItsWindow()
+    {
+        var options = ValidOptions();
+        options.RecoveryRequest.WindowSeconds = 120;
+        options.RecoveryRequest.CooldownSeconds = 121;
+
+        var result = Validate(options, ValidFiles());
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), message =>
+            message.Contains("RecoveryRequest.CooldownSeconds", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ValidateRejectsLockTimeoutEqualToOperationTimeout()
+    {
+        var options = ValidOptions();
+        options.LockTimeoutSeconds = 5;
+        options.OperationTimeoutSeconds = 5;
+
+        var result = Validate(options, ValidFiles());
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), message =>
+            message.Contains("LockTimeoutSeconds", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ValidateRejectsDeliveryLeaseEqualToSendTimeout()
+    {
+        var options = ValidOptions();
+        options.Delivery.LeaseSeconds = 15;
+        options.Delivery.SendTimeoutSeconds = 15;
+
+        var result = Validate(options, ValidFiles());
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), message =>
+            message.Contains("Delivery.LeaseSeconds", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ValidateRejectsForwardLimitOtherThanOne()
+    {
+        var options = ValidOptions();
+        options.ForwardedHeaders.ForwardLimit = 2;
+
+        var result = Validate(options, ValidFiles());
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), message =>
+            message.Contains("ForwardedHeaders.ForwardLimit", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ValidateRejectsInvalidSecretFilesWithoutEchoingSecrets()
     {
         const string privateValue = "secret-value-that-must-not-appear-in-errors";

@@ -1,11 +1,11 @@
 # Tarefas — Aumentar a cobertura de branches para 80%
 
-- Status: T001–T014, T016–T036 concluídas; T015 e T037–T038 em andamento
+- Status: T001–T014, T016–T038 concluídas; T015 e T039–T040 em andamento
 - PRD: [Aumento da cobertura de branches para 80%](./prd.md)
 - Especificação técnica: [Aumento da cobertura de branches para 80%](./techspec.md)
-- Atualizado em: 2026-11-26
+- Atualizado em: 2026-11-30
 
-A meta de conclusão é atingir 80% de branches em cada módulo. Frontend continua usando seu JSON oficial; backend usa `summary.coveredbranches/summary.totalbranches` do `Summary.json` no artefato HTML, agregando todos os assemblies. A decisão do gate e o JSON de backend devem repetir essa mesma contagem; o gate permanece em 70% por módulo e compara a razão sem arredondamento. No run mais recente desta PR com artefatos backend válidos (`45787172610`, tentativa 1), frontend ficou em 2833/3525 branches (80,37%) e backend em 2875/3610 (79,64% pela razão exata das contagens); JSON do gate e `Summary.json` coincidem. Todos os checks da Container CI passaram. Para alcançar 80% backend são necessários 2888 branches cobertos, restando 13. Essa medição do artefato, e não linhas ou a antiga cobertura normalizada, é a referência de seleção e conclusão das tarefas restantes. Não alterar o escopo do ReportGenerator, filtros ou exclusões para obter o percentual.
+A meta de conclusão é atingir 80% de branches em cada módulo. Frontend continua usando seu JSON oficial; backend usa `summary.coveredbranches/summary.totalbranches` do `Summary.json` no artefato HTML, agregando todos os assemblies. O JSON consumido pelo gate deve repetir a contagem e a identidade desse artefato; o gate decide somente por branches, mantém 70% por módulo e compara a razão sem arredondamento. O artefato backend mais recente disponível é o run #45807072189, SHA `645ea45dc1346d80eb2449f31522b927fdcf373e`: HTML e JSON do gate coincidem em 2883/3610 branches (79,8% no HTML; 79,86% na saída do gate), faltando 5 branches para 2888/3610 (80%). As 28752/30074 linhas (95,6%) são informativas e não determinam o gate ou o avanço da meta. `Coverage policy` passou com o limiar de 70%, mas o run falhou em um teste de Backend quality; T040 registra a correção e T015 aguarda uma execução integral aprovada. Os 69,8% (2521/3610) são do baseline histórico #45727800901, anterior ao aumento e ao alinhamento da medição. Não alterar escopo, filtros ou exclusões para obter o percentual.
 
 **Decisão confirmada pelo mantenedor em 26/11/2026:** selecionar e fechar as tarefas deste plano com base no `Summary.json` entregue junto ao HTML backend; o gate e seu JSON precisam refletir a mesma contagem de branches. Manter 70% como limiar do gate e 80% como meta do PRD.
 
@@ -25,6 +25,9 @@ A meta de conclusão é atingir 80% de branches em cada módulo. Frontend contin
 | 10 | T032–T034 | Testes unitários em três arquivos distintos, sem fixture PostgreSQL compartilhada; usar diretórios de artefato separados e confirmar a cobertura agregada no próximo `Summary.json`. |
 | 11 | T035–T036 | Ampliar cobertura em classes com lacunas no run 14, em arquivos de teste distintos; medir outra vez pelo `Summary.json` antes de criar novas tarefas. |
 | 12 | T037–T038 | Trabalhar em testes de integração separados para cobrir ramos alcançáveis de autenticação e histórico; medir pelo `Summary.json` após a onda. |
+| 13 | T039 | Cobrir decisões restantes do validador em um único arquivo de testes; medir de novo pelo `Summary.json`. |
+| 14 | T040 | Corrigir o uso inconsistente do relógio em notificações de validade que reprova um teste do Backend quality na PR para `main`. |
+| 15 | T015 | Revalidar a PR completa, confirmar pelo menos 80% nos dois módulos, a igualdade de contagens backend e o gate de 70%; só então concluir a issue. |
 
 ## T001 — Alinhar a medição do gate backend ao artefato e fixar a baseline
 
@@ -436,7 +439,7 @@ Atualizar README e Plano de Testes para identificar 80% de branches por módulo 
 
 - Status: em andamento
 - Issue: #512
-- Dependências: T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T012, T013, T014, T016, T017, T018, T019, T020, T021, T022, T023, T024, T025
+- Dependências: T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T012, T013, T014, T016, T017, T018, T019, T020, T021, T022, T023, T024, T025, T026, T027, T028, T029, T030, T031, T032, T033, T034, T035, T036, T037, T038, T039, T040
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-005, CA-006
 - Caminhos sob responsabilidade: `.codex/docs/specs/aumento-cobertura-branches-80/evidencias/T015.md`
@@ -1057,7 +1060,7 @@ Adicionados cenários para payload adulterado, UTF-8 inválido, destinatário in
 
 ## T037 — Cobrir ramos observáveis de PasswordChangeRateLimitService
 
-- Status: em andamento
+- Status: concluída
 - Issue: #512
 - Dependências: T001, T015, T034
 - Paralela: sim
@@ -1088,11 +1091,11 @@ Usar o artefato oficial do run `45787172610`, tentativa 1: `PasswordChangeRateLi
 
 ### Evidência da execução
 
-Adicionados dois casos: cancelamento da dependência sem cancelamento do pedido, que deve retornar indisponibilidade preservando credencial/sessão, e cancelamento do pedido após a admissão, que deve propagar sem alteração de credencial/sessão. Evitei fabricar os estados default e `Allowed` sem tentativa, pois não são alcançáveis pelo contrato. O comando focal com o SDK pinado parou antes do build porque 8.0.428 não está instalado; com SDK 10.0.401 o projeto compilou, mas os nove casos focais foram bloqueados no setup PostgreSQL por Docker indisponível (`npipe://./pipe/docker_engine`). `git diff --check` passou; as asserções aguardam CI.
+Adicionados dois casos: cancelamento da dependência sem cancelamento do pedido, que deve retornar indisponibilidade preservando credencial/sessão, e cancelamento do pedido após a admissão, que deve propagar sem alteração de credencial/sessão. Evitei fabricar os estados default e `Allowed` sem tentativa, pois não são alcançáveis pelo contrato. O comando focal com o SDK pinado parou antes do build porque 8.0.428 não está instalado; com SDK 10.0.401 o projeto compilou, mas os nove casos focais foram bloqueados no setup PostgreSQL por Docker indisponível (`npipe://./pipe/docker_engine`). Na Container CI run `45790960272`, Backend quality passou e a suíte integrada validou os cenários; o Summary agregou `PasswordChangeRateLimitService` em 32/43 branches, três acima do run anterior. `git diff --check` passou.
 
 ## T038 — Cobrir ramos observáveis de ProductHistoryAccessService
 
-- Status: em andamento
+- Status: concluída
 - Issue: #512
 - Dependências: T001, T015, T034
 - Paralela: sim
@@ -1123,15 +1126,87 @@ Usar o artefato oficial do run `45787172610`, tentativa 1: `ProductHistoryAccess
 
 ### Evidência da execução
 
-Adicionados cenários de acesso negado para ator comum, IDs inválidos e produto inexistente sem expor dados do histórico; o contrato confirma a nulabilidade do nome do solicitante. O build Release com SDK 10.0.401 passou e os três testes de contrato passaram. As seis integrações pararam no setup por Docker ausente (`npipe://./pipe/docker_engine`); o comando focal exato também não encontra o SDK 8.0.428 requerido pelo `global.json`. `git diff --check` passou. A validação integrada e o ganho agregado dependem da próxima CI.
+Adicionados cenários de acesso negado para ator comum, IDs inválidos e produto inexistente sem expor dados do histórico; o contrato confirma a nulabilidade do nome do solicitante. O build Release com SDK 10.0.401 passou e os três testes de contrato passaram. As seis integrações pararam no setup por Docker ausente (`npipe://./pipe/docker_engine`); o comando focal exato também não encontra o SDK 8.0.428 requerido pelo `global.json`. Na Container CI run `45790960272`, Backend quality passou e a suíte integrada validou os cenários; o Summary agregou `ProductHistoryAccessService` em 41/50 branches, cinco acima do run anterior. `git diff --check` passou.
+
+## T039 — Cobrir decisões restantes do AuthenticationProtectionOptionsValidator
+
+- Status: em andamento
+- Issue: #512
+- Dependências: T001, T037, T038
+- Paralela: não
+- Requisitos: RF-001, RNF-001, CA-002, CA-005
+- Caminhos sob responsabilidade: `backend/Tests/Security/AuthenticationProtectionOptionsTests.cs`
+
+### Escopo
+
+Usar o artefato da Container CI run `45790960272`, tentativa 1, medição SHA `bb6a512382a87df92b33749c69688f461732b5b3`: `AuthenticationProtectionOptionsValidator` aparece com 110/130 branches. A página HTML aponta decisões ainda não exercitadas em `RecoveryRequest.CooldownSeconds > WindowSeconds`, `LockTimeoutSeconds >= OperationTimeoutSeconds`, `Delivery.LeaseSeconds <= SendTimeoutSeconds`, no limite inferior rejeitado (`MaxBucketsPerScope = 0`) por `ValidateBoundedPositive` e em `ForwardedHeaders.ForwardLimit != 1`. A validação da configuração máxima aceita pode ser mantida como caracterização adicional, sem substituir o caso do limite inferior. Acrescentar testes que confirmem as mensagens públicas correspondentes. Não alterar produção, valores de política, escopo do ReportGenerator ou gate. O progresso oficial continua sendo o `Summary.json` agregado.
+
+### Plano TDD
+
+- RED: usar os ramos parcialmente cobertos na página HTML do run citado como lacunas observadas; criar casos que exercitem as relações de limite e seus resultados de validação sem fabricar falhas de produção.
+- GREEN: executar o filtro focal, verificando que as opções válidas continuam aceitas e as combinações inválidas são rejeitadas com mensagens de campo.
+- REFACTOR: compartilhar preparação das opções somente se mantiver explícitas as fronteiras e asserts de cada decisão.
+
+### Critérios de conclusão
+
+- Os novos testes exercitam as cinco decisões descobertas e preservam a política atual.
+- O filtro focal e `git diff --check` passam; CodeQL e quality baseline não encontram alertas novos no arquivo.
+- A Container CI executa a suíte e o próximo `Summary.json` confirma o efeito na contagem agregada de backend; JSON do gate continua idêntico ao HTML.
+
+### Validação
+
+- `dotnet test backend/Tests/Tests.csproj -c Release --artifacts-path .tmp/T039 --filter "FullyQualifiedName~AuthenticationProtectionOptionsTests" --nologo --disable-build-servers`.
+- `git diff --check`.
+
+### Evidência da execução
+
+O filtro focal passou 31/31 com SDK 10.0.401 executado fora da árvore que fixa o SDK 8.0.428. O relatório local do filtro mostra cobertos os ramos-alvo das linhas 154 (CooldownSeconds), 177 (LockTimeoutSeconds), 197 (LeaseSeconds), 221 (limite inferior) e 239 (ForwardLimit); o caso adicional de máximos aceitos também passou. `git diff --check` passou. A confirmação agregada depende da próxima CI e deve usar exclusivamente o `Summary.json` do artefato HTML.
+
+## T040 — Usar o relógio injetado na classificação de notificações
+
+- Status: em andamento
+- Issue: #512 (bloqueio encontrado durante T015)
+- Dependências: T013
+- Paralela: não
+- Requisitos: RNF-002, CA-002, CA-005
+- Caminhos sob responsabilidade: `backend/LabSolos-Server-DotNet8/Services/NotificacaoService.cs`, `backend/Tests/Services/NotificacaoServiceTests.cs`
+
+### Escopo
+
+Desbloquear T015 corrigindo a falha oficial do Backend quality na Container CI run `45807072189`: `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` esperou `ProdutoProximoVencimento`, mas recebeu `ProdutoVencido`. O teste já injeta `FixedTimeProvider(FixedInstant = 2026-11-24T09:30Z)` e define a validade em três dias depois; a implementação usa `DateTime.UtcNow` e ignora o relógio que já recebe pelo construtor. Usar o `TimeProvider` injetado nas janelas e classificações de validade; nos avisos de empréstimo, usar o instante já calculado e passado ao método. Preservar as regras de negócio, a janela de dez dias e a deduplicação de 24 horas. Não ampliar o escopo da coleta ou do gate.
+
+### Plano TDD
+
+- RED: executar `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` com o relógio congelado; o resultado atual classifica o item de três dias como vencido.
+- GREEN: calcular o instante por `TimeProvider` nas operações de validade e usar o argumento `now` no filtro de deduplicação de empréstimos; o cenário deve produzir `ProdutoProximoVencimento` de forma determinística.
+- REFACTOR: centralizar o instante por operação sem alterar as mensagens, janelas, persistência ou idempotência.
+
+### Critérios de conclusão
+
+- O teste que falhou na CI passa com o relógio fixo e verifica o tipo e o destinatário da notificação; testes de validade vencida/próxima e de empréstimos afetados continuam passando.
+- Não há nova falha de qualidade no arquivo; `git diff --check` passa.
+- A próxima execução oficial passa no Backend quality e publica o artefato necessário para T015.
+
+### Validação
+
+- `dotnet test backend/Tests/Tests.csproj -c Release --artifacts-path .tmp/T040 --filter "FullyQualifiedName~NotificacaoServiceTests" --nologo --disable-build-servers`.
+- `git diff --check`.
+
+### Evidência da execução
+
+RED: o cenário `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` falhou 1/1 antes da correção, esperando `ProdutoProximoVencimento` e recebendo `ProdutoVencido` com o relógio do sistema. GREEN: após usar `TimeProvider` no fluxo, o filtro `NotificacaoServiceTests` passou 21/21 com SDK 10.0.401; `git diff --check` passou. A confirmação do Backend quality completo e do artefato oficial aguarda CI.
 
 ## Log de execução
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
 | ---- | ------ | --------- | ----------------- | ----------- |
-| 2026-11-26 | T015 | em andamento | Run #45787172610, tentativa 1, head `d2a51377`, SHA de medição `ea81004a`: frontend 2833/3525 (80,37%); backend 2875/3610 (79,64%). `Summary.json` e JSON do gate coincidem; todos os checks do Container CI passaram. | Restam 13 branches backend. T035–T036 acrescentaram 18 branches agregados; T037–T038 derivadas do mesmo Summary. |
+| 2026-11-26 | T015 | em andamento | Run #45790960272, tentativa 1, head `9325b751`, SHA de medição `bb6a5123`: frontend 2833/3525 (80,36%); backend 2883/3610 (79,80%). `Summary.json` e JSON do gate coincidem; todos os checks da Container CI passaram. | Restam 5 branches backend. T037–T038 acrescentaram 8 branches agregados e foram confirmadas por Backend quality; T039 foi derivada das cinco decisões restantes no HTML. |
+| 2026-11-30 | T039 | implementação local; CI pendente | `AuthenticationProtectionOptionsTests`: 31/31; os cinco ramos do HTML escolhidos estão cobertos no relatório focal; `git diff --check` passou. | SDK local pinado 8.0.428 ausente; teste executado com SDK 10.0.401 fora da árvore do repositório. A medida global aguarda `Summary.json` da CI. |
+| 2026-11-30 | T040 | implementação local; CI pendente | RED reproduzido 1/1; depois do uso do relógio injetado, `NotificacaoServiceTests` passou 21/21; `git diff --check` passou. | Backend quality na PR #514 falhou no mesmo cenário em run #45807072189. A CI da nova revisão deve confirmar a correção e publicar cobertura válida. |
+| 2026-11-30 | T015 | aguardando validação integrada | O artefato mais recente, run #45807072189, mede backend em 2883/3610 branches no `Summary.json` e no JSON usado pelo gate; `Coverage policy` reportou 79,86% e aprovou em 70%. | O run falhou em um teste de Backend quality; a medição atualiza a linha de base, mas T015 só será concluída quando uma nova execução completa passar e os dois módulos atingirem 80%. A cobertura de linhas (95,6%) é informativa. |
 | 2026-11-26 | T035–T036 | concluídas | Backend quality passou na run #45787172610: `UserProfileUpdateService` 125→132/153 (+7) e `EmailChangeNoticeService` 55→66/78 (+11). Build Release e quality baseline passaram; CodeQL e Browser security E2E passaram. | A medida agregada de backend continua sendo 2875/3610 no `Summary.json`; os filtros locais não substituem esse relatório. Os filtros focais integrados precisaram da CI por falta de Docker local. |
-| 2026-11-26 | T037–T038 | implementação local; CI pendente | T037 acrescentou dois cenários de cancelamento; T038 acrescentou cenários de permissão/privacidade e três testes de contrato passaram. SDK 10.0.401 compilou os projetos; `git diff --check` passou. | As integrações focais (9 de T037 e 6 de T038) foram barradas antes das asserções pelo Docker local indisponível; o SDK 8.0.428 pinado não está instalado. A CI precisa validar os cenários, CodeQL/quality baseline e recalcular o saldo pelo `Summary.json`. |
+| 2026-11-26 | T037–T038 | concluídas | Container CI run #45790960272 aprovou Backend quality; `PasswordChangeRateLimitService` subiu de 29 para 32/43 (+3) e `ProductHistoryAccessService` de 36 para 41/50 (+5). `Summary.json` e JSON do gate coincidem em 2883/3610; `git diff --check` passou. | As integrações foram executadas pela CI porque Docker/Testcontainers local não estava disponível. Permanecem 5 branches backend até 2888/3610. |
+| 2026-11-30 | T040 | bloqueio reproduzido antes da correção | `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` falhou 1/1 local e na CI run #45807072189: esperava `ProdutoProximoVencimento`, recebeu `ProdutoVencido`. | O teste usa relógio fixo, mas a implementação compara com `DateTime.UtcNow`; corrigir para usar `TimeProvider` antes da revalidação integrada. |
 | 2026-11-26 | T032–T034 | concluídas | Filtros focais passaram 21/21, 23/23 e 46/46; Container CI run #45783004144 confirmou Backend quality, quality baseline e CodeQL. | A métrica agregada continua em 2857/3610, medida pelo `Summary.json`; recortes focais não substituem a fonte oficial. Browser security E2E passou. |
 | 2026-11-26 | T035–T036 | implementação local; CI pendente | T035 adicionou cinco casos integrados; T036 adicionou cenários de payload inválido, deadline/retenção e reclaim. Build Release com SDK 10.0.401 passou sem erros; `git diff --check` passou. | Os filtros focais dependem da fixture PostgreSQL, mas Docker local está indisponível; T035 também não encontrou o SDK 8.0.428 pinado. O próximo CI deve executar as asserções, quality baseline/CodeQL e recalcular o saldo pelo `Summary.json`. |
 | 2026-11-26 | T015 | em andamento | Run #45767363080, tentativa 1: Backend quality passou com 1061/1061 testes; frontend 2833/3525 (80,37%), backend HTML 2776/3610 (76,90%); JSON do gate coincide exatamente; Coverage policy e demais checks passaram com gate de 70%. | Faltam 112 branches backend para 2888/3610 (80%). Essa contagem do artefato HTML é a medida oficial para selecionar e verificar as próximas tarefas; T021–T024 deixam de estar bloqueadas. |
