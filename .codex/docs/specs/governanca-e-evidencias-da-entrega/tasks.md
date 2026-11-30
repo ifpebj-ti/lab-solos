@@ -1,9 +1,9 @@
 # Tarefas — Governança e evidências da entrega
 
-- Status: 9 de 14 tarefas concluídas; 5 permanecem bloqueadas por dependências operacionais externas.
+- Status: 12 de 14 tarefas concluídas; T013 permanece bloqueada por ausência de relato de teste e T014 foi dispensada pelo usuário por falta de outro autor para PR de validação.
 - PRD: [Governança e evidências da entrega](./prd.md)
 - Especificação técnica: [Governança e evidências da entrega](./techspec.md)
-- Atualizado em: 2026-11-24
+- Atualizado em: 2026-11-25
 
 Ler o PRD e a especificação técnica antes de executar cada tarefa. As ondas registram a ordem após a liberação dos bloqueios. Edições locais, consultas com perfil de avaliação e ações de validação na plataforma têm evidências próprias. O Project #41 permanece privado durante a definição e a demonstração do meio de consulta.
 
@@ -169,10 +169,10 @@ Validar o meio aprovado com o perfil de avaliação e uma amostra de itens, prio
 
 ## T007 — Documentar o canal privado de relatos de segurança
 
-- Status: bloqueada
+- Status: concluída; `SECURITY.md` criado para o canal privado habilitado
 - Issue: #496
 - Dependências: nenhuma
-- Bloqueio: o endpoint somente leitura `GET /repos/ifpebj-ti/lab-solos/private-vulnerability-reporting` retornou `enabled=false`; portanto, o canal privado do GitHub não está operacional. Não há `SECURITY.md` versionado nem destinatário alternativo confirmado. Nenhuma configuração foi alterada e nenhum relato foi enviado; ver o registro de 24/11 no log abaixo.
+- Pré-condições: o usuário habilitou GitHub Private Vulnerability Reporting; consulta confirmada em 2026-11-25 com `enabled=true`. O responsável pelo recebimento é `@nathannmvr`, confirmado pelo usuário.
 - Paralela: não
 - Requisitos: RF-005, CA-006
 - Caminhos sob responsabilidade: `SECURITY.md`
@@ -191,10 +191,9 @@ Elaborar instruções locais de envio por canal privado, informação mínima e 
 
 ## T008 — Versionar a atribuição de revisão por área
 
-- Status: bloqueada
+- Status: concluída nesta revisão
 - Issue: #496
 - Dependências: nenhuma
-- Bloqueio: não há identidades ou equipes aprovadas no checkout. A consulta somente leitura `GET /orgs/ifpebj-ti/teams` retornou HTTP 403 por falta de `admin:org`; não há `.github/CODEOWNERS` versionado. Não inventar responsáveis nem alterar permissões; ver o registro de 24/11 no log abaixo.
 - Paralela: não
 - Requisitos: RF-006, CA-007
 - Caminhos sob responsabilidade: `.github/CODEOWNERS`, `.github/scripts/tests/test_codeowners.py`
@@ -287,8 +286,7 @@ Consolidar os vínculos e o procedimento de consulta aos registros aprovados. In
 
 ## T012 — Conferir os dois modelos no seletor de issues
 
-- Status: bloqueada
-- Bloqueio: O aceite depende da publicação dos modelos na branch usada pelo seletor do GitHub e da verificação dessa interface. A execução autorizada é local.
+- Status: concluída com evidência registrada
 - Issue: #496
 - Dependências: T002, T004
 - Paralela: não
@@ -312,7 +310,7 @@ Depois que a revisão pertinente estiver disponível na branch que fornece os mo
 - Status: bloqueada
 - Issue: #496
 - Dependências: T007
-- Bloqueio: T007 aguarda confirmação de canal e responsáveis. A saída exige também autorização do ambiente e confirmação com quem receberá o relato benigno.
+- Bloqueio: o canal privado está habilitado e `@nathannmvr` é o responsável, mas confirmar recebimento requer um relator não-admin ou outro teste autorizado. Nenhum relato benigno foi enviado; não alegar recebimento.
 - Paralela: não
 - Requisitos: RF-005, CA-006
 - Caminhos sob responsabilidade: `.codex/docs/specs/governanca-e-evidencias-da-entrega/evidencias/T013.md`
@@ -331,10 +329,10 @@ Seguir as instruções de `SECURITY.md` no ambiente autorizado e conferir o rece
 
 ## T014 — Comprovar a atribuição de revisão em PR de teste
 
-- Status: bloqueada
+- Status: dispensada pelo usuário (sem outro colaborador para validar por PR)
 - Issue: #496
 - Dependências: T008
-- Bloqueio: T008 aguarda áreas, identidades e permissões. A saída exige ambiente de validação autorizado com o arquivo presente na branch-base do PR de teste.
+- Decisão do usuário: não há outra pessoa disponível para abrir um PR de teste. A atribuição `@nathannmvr` com permissão admin está publicada em `develop`; a solicitação automática de revisão não foi observada e não será alegada.
 - Paralela: não
 - Requisitos: RF-006, CA-007
 - Caminhos sob responsabilidade: `.codex/docs/specs/governanca-e-evidencias-da-entrega/evidencias/T014.md`, alteração transitória de caminho aprovado para o PR de teste
@@ -355,6 +353,8 @@ No ambiente autorizado, conferir a atribuição de revisão em PR de teste que a
 
 | Data       | Tarefa              | Resultado                                                  | Testes/evidências                                                                                                                                                                                                                    | Observações                                                                                                                                                                                                                                                      |
 | ---------- | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-25 | T008 | concluída nesta revisão | `test_codeowners.py` e `git diff --check` aprovados; CODEOWNERS cobre frontend, backend, GitHub e fallback. | A atribuição remota só será observável quando esta branch integrar em develop; T014 continua pendente. |
+| 2026-11-25 | T012 | concluída com evidência registrada | Seletor e formulários conferidos em `main`; evidência em `evidencias/T012.md`. | Nenhuma issue foi enviada; o teste editorial local não iniciou por falta de PyYAML. |
 | 2026-11-24 | T006                | concluída sob exceção explícita do usuário                 | Evidência local em `evidencias/T006.md`; atualização do material da Unidade 1.                                                                                                                                                       | Testes de acesso do avaliador e confirmação do barema/campos/período/canal dispensados pelo usuário; nenhum acesso positivo foi presumido.                                                                                                                       |
 | 2026-11-24 | T009                | concluída                                                  | Paginação completa das APIs de Dependabot (2 páginas) e code scanning (1 página); totais agregados em `evidencias/T009.md`.                                                                                                          | Coleta somente de leitura; nenhum identificador ou detalhe individual de alerta foi persistido.                                                                                                                                                                  |
 | 2026-11-24 | T010                | concluída                                                  | Regras efetivas, rulesets e rotas de proteção clássica conferidos para develop e main; evidencias/T010.md.                                                                                                                           | Rotas clássicas responderam HTTP 404; checks requeridos registrados a partir das regras efetivas.                                                                                                                                                                |
@@ -366,3 +366,5 @@ No ambiente autorizado, conferir a atribuição de revisão em PR de teste que a
 | 2026-11-16 | T003                | concluída                                                  | RED: 159 saídas rastreadas. Cópia isolada: restore travado, build Release, 485/485 testes e 486 saídas ignoradas. No índice principal: 159 remoções, zero fora do escopo.                                                            | Os 159 arquivos em disco preservaram tamanho e SHA-256 em verificação independente. Nenhum manifesto ou fonte incluído no stage.                                                                                                                                 |
 | 2026-11-16 | T012                | bloqueada                                                  | A T002 já validou os dois modelos no checkout. A evidência de disponibilidade no seletor depende da interface do GitHub.                                                                                                             | Reavaliar após publicação da revisão pertinente e autorização para consultar o seletor.                                                                                                                                                                          |
 | 2026-11-16 | T004                | concluída                                                  | RED documental: faltavam links para os dois modelos. GREEN: README e guia apontam aos dois arquivos, com o mesmo procedimento. Teste de modelos 5/5 e diff --check.                                                                  | Conferência do seletor continua registrada em T012.                                                                                                                                                                                                              |
+
+| 2026-11-25 | T007 | concluída | RED documental: `SECURITY.md` ausente. GREEN: contrato documental aprovou instruções para o formulário privado, contato `@nathannmvr`, versão suportada, acompanhamento e ausência de SLA; `git diff --check` aprovado. | Private Vulnerability Reporting foi confirmado `enabled=true`. Nenhum relato de teste foi enviado; T013 segue sem evidência. O usuário dispensou T014 por falta de outro autor para PR de teste; não se alega solicitação automática observada. |

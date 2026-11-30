@@ -4,6 +4,11 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+- Corrigir a classificação de notificações de validade para usar o relógio injetado e não marcar produtos próximos do vencimento como vencidos ([#512](https://github.com/ifpebj-ti/lab-solos/issues/512)).
+- Aplicar gate mínimo de 70% em branches por módulo e publicar badges automáticos de linhas e branches, além de relatórios HTML de frontend e backend ([#505](https://github.com/ifpebj-ti/lab-solos/issues/505)).
+
+- Padronizar exibição e seleção das datas civis de produtos no formato brasileiro, com contratos ISO e validação consistente ([#507](https://github.com/ifpebj-ti/lab-solos/issues/507), [#508](https://github.com/ifpebj-ti/lab-solos/issues/508)).
+
 ## [2.8.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.8.0) — 2026-11-25
 
 - Consolidar a entrega dos 11 PRDs, integrada pelas PRs [#501](https://github.com/ifpebj-ti/lab-solos/pull/501) e [#502](https://github.com/ifpebj-ti/lab-solos/pull/502).
