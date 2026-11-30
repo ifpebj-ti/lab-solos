@@ -1,11 +1,11 @@
 # Tarefas — Aumentar a cobertura de branches para 80%
 
-- Status: T001–T014, T016–T040 concluídas; T015 e T041 em andamento
+- Status: T001–T041 concluídas
 - PRD: [Aumento da cobertura de branches para 80%](./prd.md)
 - Especificação técnica: [Aumento da cobertura de branches para 80%](./techspec.md)
 - Atualizado em: 2026-11-30
 
-A meta de conclusão é atingir 80% de branches em cada módulo. Frontend continua usando seu JSON oficial; backend usa `summary.coveredbranches/summary.totalbranches` do `Summary.json` no artefato HTML, agregando todos os assemblies. O JSON consumido pelo gate deve repetir a contagem e a identidade desse artefato; o gate decide somente por branches, mantém 70% por módulo e compara a razão sem arredondamento. A Container CI da PR #515 (run #46474706498, tentativa 1) terminou com todos os checks aprovados; `Summary.json` e JSON do gate coincidem em 2884/3610 branches (79,8% no HTML; 79,89% na saída do gate), faltando 4 branches para 2888/3610 (80%). As 28753/30076 linhas (95,60%) são informativas e não determinam o gate ou o avanço da meta. Os 69,8% (2521/3610) são do baseline histórico #45727800901, anterior ao aumento e ao alinhamento da medição. Não alterar escopo, filtros ou exclusões para obter o percentual.
+A meta de conclusão é atingir 80% de branches em cada módulo. Frontend continua usando seu JSON oficial; backend usa `summary.coveredbranches/summary.totalbranches` do `Summary.json` no artefato HTML, agregando todos os assemblies. O JSON consumido pelo gate repete a contagem e identidade desse artefato; o gate decide somente por branches, mantém 70% por módulo e compara a razão sem arredondamento. Na Container CI da PR #515, run #46478645673, o artefato da tentativa 1 registrou 2897/3610 branches backend (80,2% no HTML; 80,25% exatos) e 2833/3525 no frontend (80,37%). HTML e JSON do gate backend coincidem em contagem, SHA, run e tentativa. A tentativa 2 concluiu a reexecução do Browser security E2E e a run terminou aprovada; o gate de 70% permaneceu inalterado. As 28757/30076 linhas (95,60%) são informativas e não determinam o gate ou a meta. Os 69,8% (2521/3610) são do baseline histórico #45727800901. Nenhuma exclusão ou alteração de escopo foi usada para obter o percentual.
 
 **Decisão confirmada pelo mantenedor em 26/11/2026:** selecionar e fechar as tarefas deste plano com base no `Summary.json` entregue junto ao HTML backend; o gate e seu JSON precisam refletir a mesma contagem de branches. Manter 70% como limiar do gate e 80% como meta do PRD.
 
@@ -438,7 +438,7 @@ Atualizar README e Plano de Testes para identificar 80% de branches por módulo 
 
 ## T015 — Validar a meta por módulo e preservar o gate de 70%
 
-- Status: em andamento
+- Status: concluída
 - Issue: #512
 - Dependências: T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T012, T013, T014, T016, T017, T018, T019, T020, T021, T022, T023, T024, T025, T026, T027, T028, T029, T030, T031, T032, T033, T034, T035, T036, T037, T038, T039, T040, T041
 - Paralela: não
@@ -480,6 +480,8 @@ Se a cobertura de qualquer módulo permanecer abaixo de 80%, registrar o gap e d
 O primeiro artefato oficial da PR, run `45749677986`, SHA `4a42688cc480da157606981b09634a61335af928`, tentativa 1, confirma que o gate backend lê a mesma contagem do `Summary.json`: 2702/3610 (74,85%). O backend passa no gate de 70%, mas permanece abaixo da meta de 80%. Para chegar a 80% com o total oficial de 3610 branches, são necessários 2888 cobertos; faltam 186. As tarefas focais T016–T019 foram derivadas das lacunas do mesmo relatório, sem alterar o escopo do ReportGenerator.
 
 O run oficial mais recente disponível para orientar esta onda é `45758251729`, tentativa 1, head `eab7b7d8b01909d85ccf498acf6ad66c199c96e8`, identidade do artefato `8b4fef0b451a50aa44a79af32893b131632a3def`: frontend 2833/3525 (80,37%) e backend 2754/3610 (76,29%). Para o backend, os campos `coveredbranches`/`totalbranches` de `Summary.json` coincidem exatamente com `metrics.branches.covered`/`total` do JSON do gate e badge. O gate oficial de 70% passou; faltam 134 branches para alcançar os 2888 necessários à meta de 80%. T009 e T018 passaram na suíte backend completa desse run e foram concluídas. As tarefas T020–T024 priorizam classes ainda parcialmente cobertas, usando a mesma medição oficial e sem alterar filtros ou exclusões.
+
+Na validação final da PR #515, o artefato oficial da run `46478645673` (tentativa 1, medição SHA `e1a380f3db55765c40779d207088e0800bd02ce4`) registrou 2897/3610 branches backend (80,25% exatos) e 2833/3525 frontend (80,37%). `backend-coverage.json` repetiu as contagens do `Summary.json`; `Coverage policy` passou no limiar de 70%. O Browser security E2E foi repetido na tentativa 2 e passou, concluindo a run com todos os checks aprovados. T015 fica concluída.
 
 ## T016 — Aumentar cobertura dos fluxos de credencial
 
@@ -1199,7 +1201,7 @@ RED: o cenário `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredR
 
 ## T041 — Cobrir caminhos reconhecidos e inesperados de leitura de segredos
 
-- Status: em andamento
+- Status: concluída
 - Issue: #512
 - Dependências: T039
 - Paralela: não; compartilha o arquivo de testes de T039
@@ -1229,7 +1231,7 @@ O artefato oficial da Container CI run `46474706498`, SHA de medição `27c5ad1b
 
 ### Evidência da execução
 
-A tarefa foi derivada do artefato mais recente da PR #515, que mostra 2884/3610 branches backend e `IsSecretReadException` em 1/10. Os quatro casos de tipos reconhecidos e o caso de exceção não reconhecida foram adicionados; o filtro `AuthenticationProtectionOptionsTests` passou 36/36. A cobertura focal local da classe subiu para 122/130 branches (93,84%); a medição agregada oficial fica pendente da próxima Container CI.
+A tarefa foi derivada do artefato da PR #515 que mostrava 2884/3610 branches backend e `IsSecretReadException` em 1/10. Os quatro casos dos tipos reconhecidos e o caso de exceção não reconhecida foram adicionados; `AuthenticationProtectionOptionsTests` passou 36/36, e a cobertura focal local da classe subiu para 122/130 branches (93,84%). A Container CI confirmou o ganho agregado: `Summary.json` e JSON do gate têm 2897/3610 branches, com a meta de 80% alcançada; toda a run concluiu aprovada.
 
 ## Log de execução
 
@@ -1241,6 +1243,8 @@ A tarefa foi derivada do artefato mais recente da PR #515, que mostra 2884/3610 
 | 2026-11-30 | T015 | medição histórica; correção validada depois | O run #45807072189 mediu 2883/3610 branches no `Summary.json` e no JSON do gate; `Coverage policy` aprovou em 70%. | Backend quality falhou em um teste e originou T040. A execução posterior #46474706498 passou integralmente, com 2884/3610 branches. |
 | 2026-11-30 | T015 | em andamento | Container CI run #46474706498 passou em todos os checks; `Summary.json` e JSON do gate registram backend 2884/3610 branches (79,89%) e frontend 2833/3525 (80,37%). | O gate em 70% passou; a meta backend de 2888 ainda está quatro branches acima. T041 foi derivada do gap de `IsSecretReadException` no mesmo artefato. |
 | 2026-11-30 | T041 | implementação local; CI pendente | `AuthenticationProtectionOptionsTests`: 36/36; cobertura focal de `AuthenticationProtectionOptionsValidator` 122/130 (93,84%); `git diff --check` passou. | Foram cobertos quatro tipos de exceção reconhecidos e o caminho de propagação de exceção inesperada. O ganho agregado precisa ser confirmado no `Summary.json` da CI. |
+| 2026-11-30 | T041 | concluída | `AuthenticationProtectionOptionsTests`: 36/36; Container CI run #46478645673 confirmou 2897/3610 branches backend no `Summary.json`, acima dos 2888 necessários. Browser security E2E passou na tentativa 2; run concluído com sucesso. | HTML e JSON de gate mantêm contagens idênticas. Gate permanece em 70%; frontend ficou em 2833/3525 (80,37%). |
+| 2026-11-30 | T015 | concluída | Container CI run #46478645673: backend 2897/3610 (80,25% pela razão exata; 80,2% no HTML), frontend 2833/3525 (80,37%); cobertura backend e JSON do gate têm a mesma identidade. Todos os checks passaram após reexecução do Browser security E2E na tentativa 2. | Meta de 80% atingida nos dois módulos; gate preservado em 70%; cobertura de linhas informativa. |
 | 2026-11-26 | T035–T036 | concluídas | Backend quality passou na run #45787172610: `UserProfileUpdateService` 125→132/153 (+7) e `EmailChangeNoticeService` 55→66/78 (+11). Build Release e quality baseline passaram; CodeQL e Browser security E2E passaram. | A medida agregada de backend continua sendo 2875/3610 no `Summary.json`; os filtros locais não substituem esse relatório. Os filtros focais integrados precisaram da CI por falta de Docker local. |
 | 2026-11-26 | T037–T038 | concluídas | Container CI run #45790960272 aprovou Backend quality; `PasswordChangeRateLimitService` subiu de 29 para 32/43 (+3) e `ProductHistoryAccessService` de 36 para 41/50 (+5). `Summary.json` e JSON do gate coincidem em 2883/3610; `git diff --check` passou. | As integrações foram executadas pela CI porque Docker/Testcontainers local não estava disponível. Permanecem 5 branches backend até 2888/3610. |
 | 2026-11-30 | T040 | bloqueio reproduzido antes da correção | `AutomaticGenerationEmitsLowStockAndUpcomingExpiryForConfiguredRecipients` falhou 1/1 local e na CI run #45807072189: esperava `ProdutoProximoVencimento`, recebeu `ProdutoVencido`. | O teste usa relógio fixo, mas a implementação compara com `DateTime.UtcNow`; corrigir para usar `TimeProvider` antes da revalidação integrada. |
