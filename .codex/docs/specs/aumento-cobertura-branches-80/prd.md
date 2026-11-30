@@ -1,8 +1,8 @@
 # PRD — Aumentar a cobertura de branches para 80%
 
-- **Status** em execução
+- **Status** concluído
 - **Responsável** a definir
-- **Atualizado em** 2026-11-26
+- **Atualizado em** 2026-11-30
 - **Validação de descoberta** dispensada pelo usuário
 
 ## Contexto e problema
@@ -14,6 +14,14 @@ A meta de 80% é um objetivo de qualidade para ampliar os testes. O usuário esc
 **Decisão confirmada pelo mantenedor em 26/11/2026:** durante toda a execução deste PRD, avaliar a cobertura de branches do backend exclusivamente pelas contagens `coveredbranches/totalbranches` do `Summary.json` publicado no artefato HTML do backend. O JSON consumido pelo gate deve repetir essas contagens no mesmo run e tentativa. Essa referência define tanto a seleção das tarefas seguintes quanto a verificação da meta de 80%; cobertura de linhas e qualquer contagem normalizada com escopo diferente não substituem essa medida. O gate permanece em 70%.
 
 Na execução da PR [#513](https://github.com/ifpebj-ti/lab-solos/pull/513), Container CI run `45787172610`, tentativa 1, o frontend registrou 2833/3525 branches (80,37%) e o backend 2875/3610 (79,64% pela razão exata das contagens) no `Summary.json` do artefato HTML. O JSON backend do gate e dos badges registra os mesmos 2875/3610, no mesmo run e tentativa; `Coverage policy` aprovou com o limiar de 70%. O artefato identifica o SHA de medição `ea81004acaddb8fc6c10c022f3330c584b87f1c9` (a cabeça da PR é `d2a51377b1bd5bc87236356c3454073ffd951e1f`). O backend ainda precisa de 13 branches cobertos para chegar a 2888/3610 (80%). Todos os checks da Container CI passaram, inclusive Backend quality, quality baseline, CodeQL, Browser security E2E e Authentication E2E. Essa medição do artefato HTML é a referência para selecionar as próximas tarefas e avaliar o cumprimento da meta deste PRD.
+
+Na execução mais recente da PR #513, Container CI run [#45790960272](https://github.com/ifpebj-ti/lab-solos/actions/runs/45790960272), tentativa 1, o frontend mediu 2833/3525 branches (80,36%) e o backend 2883/3610 (79,80% pela razão exata; 79,8% exibidos no HTML). O `backend-coverage.json` usado pelo gate repetiu as contagens e a identidade do mesmo run; `Coverage policy` aprovou com o limiar de 70%, e todos os checks da PR passaram. Para chegar a pelo menos 80% no backend são necessários 2888 branches cobertos; faltam 5.
+
+No push para `develop` na Container CI run [#45807072189](https://github.com/ifpebj-ti/lab-solos/actions/runs/45807072189), SHA `645ea45dc1346d80eb2449f31522b927fdcf373e`, tentativa 1, o artefato `backend-html-coverage/Summary.json` mostrou 2883/3610 branches (79,8%). O JSON consumido pelo gate repetiu os contadores e a identidade dessa execução; a política de 70% passou. As linhas foram 28752/30074 (95,6%), apenas informativas. O Backend quality falhou em um teste, que T040 corrigiu e validou em execução posterior. Os 69,8% (2521/3610) referem-se ao baseline histórico do run #45727800901, anterior ao alinhamento do gate e à ampliação da cobertura.
+
+A validação completa da PR [#515](https://github.com/ifpebj-ti/lab-solos/pull/515), Container CI run [#46474706498](https://github.com/ifpebj-ti/lab-solos/actions/runs/46474706498), tentativa 1, head `71e1ad809ec0a6e092b81595303b8d7c480c749d`, passou em todos os checks. O `Summary.json` e o `backend-coverage.json` usado pelo gate identificam a mesma medição (`27c5ad1bc96dd81fb092fa1526afd8f05e5df541`) e contam 2884/3610 branches backend (79,89% pela razão exata; 79,8% exibidos no HTML). `Coverage policy` aprovou com o gate de 70%. O frontend está em 2833/3525 branches (80,37%). Para o backend chegar a 80% são necessários 2888 branches; faltam 4. As linhas backend (28753/30076, 95,60%) permanecem informativas e não substituem a métrica de branches.
+
+Na Container CI run [#46478645673](https://github.com/ifpebj-ti/lab-solos/actions/runs/46478645673), o artefato de cobertura da tentativa 1, SHA `e1a380f3db55765c40779d207088e0800bd02ce4`, confirma backend em 2897/3610 branches (80,25% pela razão exata; 80,2% no HTML) e frontend em 2833/3525 (80,37%). O `Summary.json` e o JSON do gate coincidem em contagem e identidade; `Coverage policy` passou mantendo o gate de 70%. Backend quality e os demais checks passaram. O Browser security E2E teve uma correspondência concorrente não pareada na primeira tentativa; a repetição dos jobs falhos na tentativa 2 passou, e a run terminou com sucesso. A linha backend ficou em 28757/30076 (95,60%), apenas informativa. Assim, ambos os módulos alcançaram a meta de 80% sem alterar filtros, exclusões ou o limiar da CI.
 
 Sem essa distinção, a equipe pode tratar a meta como uma nova condição de bloqueio da CI ou não conseguir demonstrar quanto os testes avançaram. Também é importante evitar que o percentual suba por exclusões ou mudanças no escopo contabilizado, em vez de cobrir mais decisões relevantes.
 
