@@ -178,6 +178,49 @@ def _compose_environment(password_path: Path) -> dict[str, str]:
     return environment
 
 
+def _compose_container_states(environment: dict[str, str]) -> str:
+    """Return fixed-shape service states without forwarding arbitrary Docker output."""
+    services = {"backend", "e2e-seed", "otel-collector", "prometheus", "tempo",
+                "node-exporter", "grafana"}
+    try:
+        result = _run(
+            _compose_command() + ["ps", "--all", "--format", "json"],
+            env=environment,
+            timeout=30,
+            label="Synthetic Compose status",
+            check=False,
+        )
+    except LabError:
+        return "unavailable"
+    output = result.stdout.strip()
+    try:
+        records = json.loads(output) if output else []
+        if isinstance(records, dict):
+            records = [records]
+        if not isinstance(records, list):
+            return "unavailable"
+    except json.JSONDecodeError:
+        try:
+            records = [json.loads(line) for line in output.splitlines() if line.strip()]
+        except json.JSONDecodeError:
+            return "unavailable"
+    states = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        service = record.get("Service")
+        if service not in services:
+            continue
+        state = record.get("State")
+        health = record.get("Health")
+        state = state if state in {"created", "running", "paused", "restarting", "exited", "removing", "dead"} else "unknown"
+        health = health if health in {"healthy", "unhealthy", "starting"} else "none"
+        exit_code = record.get("ExitCode")
+        exit_suffix = f",exit={exit_code}" if isinstance(exit_code, int) else ""
+        states.append(f"{service}:{state},health={health}{exit_suffix}")
+    return ";".join(sorted(states)) if states else "no containers reported"
+
+
 def _run(command: list[str], *, env: dict[str, str] | None = None,
          timeout: int = 600, label: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     try:
@@ -577,6 +620,11 @@ def _run_lab() -> Path:
         report_path = _write_report(report)
         print("Sanitized aggregate summary is ready for the CI artifact.")
         return report_path
+    except LabError as error:
+        if lab_started and "safe container states:" not in str(error):
+            states = _compose_container_states(environment)
+            raise LabError(f"{error}; safe container states: {states}") from error
+        raise
     finally:
         if lab_started:
             print("Removing the disposable Compose project and its volumes.")

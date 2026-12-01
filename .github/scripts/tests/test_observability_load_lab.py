@@ -4,7 +4,10 @@ from __future__ import annotations
 import unittest
 import copy
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
+from unittest import mock
 
 import yaml
 
@@ -21,10 +24,7 @@ class ObservabilityLoadLabTests(unittest.TestCase):
 
     def test_workflow_runs_on_develop_pull_requests_with_read_only_permissions(self):
         workflow = self.required_yaml(WORKFLOW)
-        push = workflow["on"]["push"]
-        self.assertEqual(["codex/**"], push["branches"])
-        self.assertIn(".github/scripts/run_observability_load_lab.py", push["paths"])
-        self.assertIn("backend/**", push["paths"])
+        self.assertNotIn("push", workflow["on"])
         trigger = workflow["on"]["pull_request"]
         self.assertEqual(["develop"], trigger["branches"])
         self.assertTrue({"opened", "synchronize", "reopened"} <= set(trigger["types"]))
@@ -138,6 +138,23 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             unsafe = copy.deepcopy(report)
             unsafe["trace_payload"] = {"spans": []}
             runner.validate_report(unsafe)
+
+    def test_compose_failure_diagnostic_keeps_only_allowlisted_service_state(self):
+        runner = self.load_runner()
+        docker_output = json.dumps([{
+            "Service": "backend",
+            "State": "exited",
+            "Health": "unhealthy",
+            "ExitCode": 1,
+            "Name": "container-name-with-private-data",
+            "Command": "echo secret",
+        }])
+        completed = subprocess.CompletedProcess([], 0, docker_output, "")
+        with mock.patch.object(runner, "_run", return_value=completed):
+            diagnostic = runner._compose_container_states({})
+        self.assertEqual("backend:exited,health=unhealthy,exit=1", diagnostic)
+        self.assertNotIn("private-data", diagnostic)
+        self.assertNotIn("secret", diagnostic)
 
     @staticmethod
     def load_runner():
