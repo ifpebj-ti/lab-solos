@@ -421,6 +421,22 @@ class ReleasePublicationWorkflowTests(unittest.TestCase):
         self.assertLess(finalize["steps"].index(publish), finalize["steps"].index(verify))
         self.assertIn("release-proof.json", recovery["run"])
 
+    def test_draft_release_publication_resolves_id_from_release_view(self):
+        finalize = self.jobs["finalize-release"]
+        script = self.step(
+            finalize, "Verify release draft and version channels before stable publication"
+        )["run"]
+        self.assertIn(
+            "gh release view \"$VERSION\" --json databaseId --jq '.databaseId'",
+            script,
+        )
+        patch_reference = (
+            "gh api --method PATCH \"repos/" + chr(36)
+            + "{REPOSITORY}/releases/" + chr(36) + "{RELEASE_ID}\""
+        )
+        self.assertIn(patch_reference, script)
+        self.assertNotIn("releases/tags/" + chr(36) + "{VERSION}", script)
+
     def test_preserve_newer_plan_cannot_execute_a_latest_write(self):
         finalize = self.jobs["finalize-release"]
         script = self.step(finalize, "Plan and execute the verified sequence")["run"]
