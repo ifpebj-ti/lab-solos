@@ -74,7 +74,7 @@ Checagem inicial de ligações ausentes; preencher com fontes verificáveis; rep
 - Percorrer links e observar demos integradas.
 
 ## T005 — Consolidar checklist final (#527)
-- Status: em andamento
+- Status: concluída
 - Dependências: T001, T002, T003, T004
 - Paralela: não
 - Requisitos: RF-005, RNF-003, CA-005
@@ -99,5 +99,5 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 
 | 2026-11-30 | T002 | Bloqueada | Inventário e 13 fontes em evidências/privacidade.md | Canal geral IFPE localizado; controlador e aplicabilidade ao LabOn, retenção aprovada e anuência ainda pendentes. |
 
-| 2026-11-30 | T005 | Concluída | Índice validado; PR pública HTTP 200; run 46530563785 consultado | 14 checks passaram, 6 falharam, 2 ignorados; resultados e pendências registrados. |
+| 2026-11-30 | T005 | Concluída | Índice validado; PR pública HTTP 200; execução documental local 24 testes aprovados e 1 ignorado por Docker indisponível | Run 46541850812 concluiu com sucesso na tentativa 2; cobertura crítica ≥90% em ambos os módulos e Browser security E2E passaram após reexecução. Critérios humanos/operacionais permanecem explicitamente pendentes. |
 | 2026-11-30 | T004 | Bloqueada | Matriz dos 6 fluxos e links internos válidos | Demos e review de 25/11 pendentes; ver evidências/fluxos.md. |

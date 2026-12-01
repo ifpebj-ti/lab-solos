@@ -1,6 +1,6 @@
 # Tarefas: Cobertura crítica e acessibilidade
 
-- Status: parcial — T001, T002, T004–T006 concluídas; T003 em andamento para revalidação remota; T007 bloqueada.
+- Status: parcial — T001–T006 concluídas; T007 bloqueada por validação humana assistiva.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-11-30
@@ -65,7 +65,7 @@ Implementar verificador para o inventário e relatórios detalhados V8/Cobertura
 
 ## T003 — Cobrir decisões críticas do backend (#518)
 
-- Status: em andamento
+- Status: concluída
 - Dependências: T001
 - Paralela: sim
 - Requisitos: RF-001, RF-002, RNF-001, CA-001, CA-002
@@ -202,8 +202,10 @@ Executar e registrar avaliação real de teclado e leitor de tela, identificando
 | 2026-11-30 | T003 (final antes da expansão) | Bloqueada | 765 testes passaram; cobertura crítica backend 742/1390 (53,38%), ante 495/1390 (35,61%); +247 branches | 487 falhas `DockerUnavailableException` em `npipe://./pipe/docker_engine`. Artefato remoto: 1.227/1.390 (88,27%); a validação inicial também rejeitou a fonte branchless ProductStockAlertRule.cs. |
 | 2026-11-30 | T003 (expansão) | Em andamento | 75/75 testes direcionados passaram sem Docker; `git diff --check` passou | +24 arcos estimados em PasswordRecovery/ProdutosController e +11 em LoanReturnService sobre o artefato remoto base; projeção 1.262/1.390 (90,79%) ainda precisa ser confirmada no novo run, pois a Cobertura local é Windows e a base é Linux. |
 
+| 2026-12-01 | T003 | Concluída | Artefato crítico do run 46541850812: backend 1.258/1.390 (90,50%); frontend 584/646 (90,40%); cinco grupos de testes afetados 53/53 verdes | Coverage policy passou na tentativa 1; CI foi concluída com sucesso na tentativa 2 após reexecução do Browser security E2E. A fonte branchless `ProductStockAlertRule.cs` foi marcada não aplicável sem reduzir o limiar. |
+
 | 2026-11-30 | T005 | Concluída | 9 achados reproduzidos; 31/31 E2E Axe verdes, 2 temas × 2 larguras | Leitor de tela fica pendente em T007. |
 
-| 2026-11-30 | T006 | Concluída | RED contract; 15 testes CI, 6 checker, YAML verde | No run 46530563785, Frontend e Backend quality passaram; Coverage policy parou na classe branchless ProductStockAlertRule.cs. Correção explícita sem mudança do limiar aguarda novo run. |
+| 2026-11-30 | T006 | Concluída | RED contract; 15 testes CI, 6 checker, YAML verde | No run 46530563785, Frontend e Backend quality passaram; Coverage policy parou na classe branchless ProductStockAlertRule.cs. Correção explícita sem mudança do limiar foi validada no run 46541850812. |
 
-| 2026-11-30 | T007 | Bloqueada | 31 E2E passaram após iniciar Vite; axe e teclado automáticos OK | Narrator presente sem sessão observada; A sessão humana com Narrator continua pendente; o critério de cobertura backend aguarda revalidação CI após os novos testes. |
+| 2026-11-30 | T007 | Bloqueada | 31 E2E passaram após iniciar Vite; axe e teclado automáticos OK; cobertura crítica frontend/backend aprovada no run 46541850812 | Narrator presente sem sessão observada; uma sessão humana com Narrator continua pendente. |
