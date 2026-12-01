@@ -66,63 +66,25 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          mkdir -p .tmp/prior-intent .tmp/prior-proof
-          intent_restored=false
-          proof_restored=false
-
-          restore_artifact() {
-            local name=$1
-            local destination=$2
-            local artifact_id
-            artifact_id="$(gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts" \
-              --paginate --jq ".artifacts[] | select(.name == \"${name}\" and .expired == false) | .id" \
-              | sed -n '1p')"
+          mkdir -p .tmp
+          gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --paginate --slurp > .tmp/run-artifacts.json
+          previous_attempt=$((RUN_ATTEMPT - 1))
+          for kind in intent proof; do
+            optional=()
+            if [[ "$kind" == proof ]]; then
+              optional+=(--allow-missing-artifact)
+            fi
+            artifact_id="$(python .github/scripts/release_publication_sequence.py \
+              --artifact-list .tmp/run-artifacts.json --run-attempt "$previous_attempt" \
+              --artifact-kind "$kind" "${optional[@]}")"
             if [[ -z "$artifact_id" ]]; then
-              return 1
+              continue
             fi
-            gh api "repos/${REPOSITORY}/actions/artifacts/${artifact_id}/zip" > .tmp/previous-artifact.zip
-            python - "$destination" <<'PY'
-          from pathlib import Path
-          import sys
-          from zipfile import ZipFile
-
-          target = Path(sys.argv[1])
-          target.mkdir(parents=True, exist_ok=True)
-          with ZipFile(".tmp/previous-artifact.zip") as archive:
-              names = [name for name in archive.namelist() if Path(name).name in {
-                  "release-intent.json", "release-proof.json"
-              }]
-              if len(names) != 1:
-                  raise SystemExit("release state artifact is missing or ambiguous")
-              archive.extract(names[0], target)
-              extracted = target / names[0]
-              extracted.replace(target / Path(names[0]).name)
-          PY
-          }
-
-          for ((previous_attempt = RUN_ATTEMPT - 1; previous_attempt >= 1; previous_attempt--)); do
-            if [[ "$intent_restored" == false ]]; then
-              destination=".tmp/prior-intent-${previous_attempt}"
-              if restore_artifact "release-intent-${previous_attempt}" "$destination"; then
-                cp "$destination/release-intent.json" .tmp/release-intent.json
-                intent_restored=true
-              fi
-            fi
-            if [[ "$proof_restored" == false ]]; then
-              destination=".tmp/prior-proof-${previous_attempt}"
-              if restore_artifact "release-proof-${previous_attempt}" "$destination"; then
-                if [[ -f "$destination/release-proof.json" ]]; then
-                  cp "$destination/release-proof.json" .tmp/release-proof.json
-                  proof_restored=true
-                fi
-              fi
-            fi
+            gh api "repos/${REPOSITORY}/actions/artifacts/${artifact_id}/zip" > ".tmp/${kind}-artifact.zip"
+            python .github/scripts/release_publication_sequence.py --extract-artifact ".tmp/${kind}-artifact.zip" \
+              --artifact-kind "$kind" --artifact-destination ".tmp/release-${kind}.json"
+            echo "Restored release-${kind} artifact id ${artifact_id} from run ${RUN_ID}"
           done
-
-          if [[ "$intent_restored" != true ]]; then
-            echo "The original release intent artifact is unavailable; refusing to recalculate the version" >&2
-            exit 1
-          fi
 
       - name: Resolve release metadata
         id: release
@@ -313,6 +275,7 @@ jobs:
     permissions:
       contents: write
       packages: write
+      actions: read
     steps:
       - name: Check out the selected main commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -320,17 +283,52 @@ jobs:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
 
-      - name: Download the original release intent
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-intent-${{ github.run_attempt }}
-          path: .tmp/release-intent
+      - name: Restore run-scoped release artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          EVENT_NAME: ${{ github.event_name }}
+          EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+          EXPECTED_CHANGE_TYPE: ${{ needs.prepare.outputs.change-type }}
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp/release-intent .tmp/release-proof-artifact
+          gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --paginate --slurp > .tmp/run-artifacts.json
+          for kind in intent proof; do
+            artifact_id="$(python .github/scripts/release_publication_sequence.py \
+              --artifact-list .tmp/run-artifacts.json --run-attempt "$RUN_ATTEMPT" --artifact-kind "$kind")"
+            gh api "repos/${REPOSITORY}/actions/artifacts/${artifact_id}/zip" > ".tmp/${kind}-artifact.zip"
+            if [[ "$kind" == intent ]]; then
+              destination=.tmp/release-intent/release-intent.json
+            else
+              destination=.tmp/release-proof-artifact/release-proof.json
+            fi
+            python .github/scripts/release_publication_sequence.py --extract-artifact ".tmp/${kind}-artifact.zip" \
+              --artifact-kind "$kind" --artifact-destination "$destination"
+            echo "Restored release-${kind} artifact id ${artifact_id} from run ${RUN_ID}"
+          done
+          python - proof <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from release_publication_sequence import validate_run_state
 
-      - name: Download the verified release proof
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-proof-${{ github.run_attempt }}
-          path: .tmp/release-proof-artifact
+          records = json.loads(Path(".tmp/release-intent/release-intent.json").read_text(encoding="utf-8"))
+          expected = {"repository": os.environ["REPOSITORY"], "run_id": os.environ["RUN_ID"],
+                      "event": os.environ["EVENT_NAME"], "version": os.environ["EXPECTED_VERSION"],
+                      "sha": os.environ["EXPECTED_SHA"], "change_type": os.environ["EXPECTED_CHANGE_TYPE"],
+                      "release": "true"}
+          proof = None
+          if sys.argv[1] == "proof":
+              proof = json.loads(Path(".tmp/release-proof-artifact/release-proof.json").read_text(encoding="utf-8"))
+          validate_run_state(records, expected, proof, require_proof=sys.argv[1] == "proof")
+          PY
 
       - name: Materialize release intent and proof
         shell: bash
@@ -1382,12 +1380,60 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - name: Check out the selected main commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
+
+      - name: Restore run-scoped release artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          EVENT_NAME: ${{ github.event_name }}
+          EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+          EXPECTED_CHANGE_TYPE: ${{ needs.prepare.outputs.change-type }}
+        run: |
+          set -euo pipefail
+          mkdir -p .tmp/release-intent .tmp/release-proof-artifact
+          gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts" --paginate --slurp > .tmp/run-artifacts.json
+          for kind in intent; do
+            artifact_id="$(python .github/scripts/release_publication_sequence.py \
+              --artifact-list .tmp/run-artifacts.json --run-attempt "$RUN_ATTEMPT" --artifact-kind "$kind")"
+            gh api "repos/${REPOSITORY}/actions/artifacts/${artifact_id}/zip" > ".tmp/${kind}-artifact.zip"
+            if [[ "$kind" == intent ]]; then
+              destination=.tmp/release-intent/release-intent.json
+            else
+              destination=.tmp/release-proof-artifact/release-proof.json
+            fi
+            python .github/scripts/release_publication_sequence.py --extract-artifact ".tmp/${kind}-artifact.zip" \
+              --artifact-kind "$kind" --artifact-destination "$destination"
+            echo "Restored release-${kind} artifact id ${artifact_id} from run ${RUN_ID}"
+          done
+          python - intent <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          from release_publication_sequence import validate_run_state
+
+          records = json.loads(Path(".tmp/release-intent/release-intent.json").read_text(encoding="utf-8"))
+          expected = {"repository": os.environ["REPOSITORY"], "run_id": os.environ["RUN_ID"],
+                      "event": os.environ["EVENT_NAME"], "version": os.environ["EXPECTED_VERSION"],
+                      "sha": os.environ["EXPECTED_SHA"], "change_type": os.environ["EXPECTED_CHANGE_TYPE"],
+                      "release": "true"}
+          proof = None
+          if sys.argv[1] == "proof":
+              proof = json.loads(Path(".tmp/release-proof-artifact/release-proof.json").read_text(encoding="utf-8"))
+          validate_run_state(records, expected, proof, require_proof=sys.argv[1] == "proof")
+          PY
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -1572,12 +1618,6 @@ jobs:
             echo "- Revision: ${{ needs.prepare.outputs.sha }}"
             echo "- Platforms: linux/amd64, linux/arm64"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Download the original release intent
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-intent-${{ github.run_attempt }}
-          path: .tmp/release-intent
 
       - name: Build the immutable release proof
         shell: bash

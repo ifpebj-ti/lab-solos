@@ -13,6 +13,9 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
@@ -29,6 +32,20 @@ public partial class Program
 {
     private static void ConfigureServices(WebApplicationBuilder builder)
     {
+        if (builder.Configuration.GetValue<bool>("Observability:Enabled"))
+        {
+            var address = builder.Configuration["Observability:OtlpEndpoint"];
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var endpoint) ||
+                endpoint.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(endpoint.UserInfo) ||
+                !string.IsNullOrEmpty(endpoint.Query) || !string.IsNullOrEmpty(endpoint.Fragment))
+                throw new InvalidOperationException("Observability:OtlpEndpoint must be an HTTP(S) endpoint without credentials or query.");
+            builder.Services.AddOpenTelemetry()
+                .WithTracing(tracing => tracing.AddSource(ObservabilityMiddleware.SourceName)
+                    .AddOtlpExporter(options => { options.Endpoint = endpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }))
+                .WithMetrics(metrics => metrics.AddMeter(ObservabilityMiddleware.SourceName)
+                    .AddOtlpExporter(options => { options.Endpoint = endpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }));
+        }
+
         // Adicionar suporte para controladores
         builder.Services.AddControllers(options =>
         {
@@ -297,6 +314,8 @@ public partial class Program
 
         app.UseRouting();
         app.UseMiddleware<ApiResponseHeadersMiddleware>();
+        if (configuration.GetValue<bool>("Observability:Enabled"))
+            app.UseMiddleware<ObservabilityMiddleware>();
         app.UseMiddleware<ApiErrorContractMiddleware>();
         app.Use(async (context, next) =>
         {

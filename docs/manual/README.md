@@ -12,11 +12,11 @@ As telas podem pedir espera quando há tentativas demais de login ou de validaç
 
 ### Metadados deste manual
 
-Versão do manual: `2026-10-13.1`
+Versão do manual: `2026-11-30.1`
 
 Produto validado: `8c2a8bd173723b8b154aad03da2f511499fbb83b`
 
-Atualizado em: `2026-10-13`
+Atualizado em: `2026-11-30`
 
 Responsável pela revisão: `nathannmvr`
 

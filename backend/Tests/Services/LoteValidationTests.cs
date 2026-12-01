@@ -10,6 +10,7 @@ public sealed class LoteValidationTests
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly int[] ZeroProductIds = [0];
     private static readonly int[] DuplicateProductIds = [10, 10];
+    private static readonly string[] MultipleErrorFields = ["codigoLote", "dataValidade", "formulaQuimica"];
     private readonly LoteService _service = new(NullLogger<LoteService>.Instance);
 
     [Theory]
@@ -149,6 +150,74 @@ public sealed class LoteValidationTests
         Assert.False(result.Validado);
         Assert.NotNull(result.ErrosPorCampo);
         Assert.Contains("capacidade", result.ErrosPorCampo.Keys);
+    }
+
+    [Theory]
+    [InlineData("pesoMolecular", 0f)]
+    [InlineData("pesoMolecular", -1f)]
+    [InlineData("pesoMolecular", float.NaN)]
+    [InlineData("densidade", 0f)]
+    [InlineData("densidade", -1f)]
+    [InlineData("densidade", float.PositiveInfinity)]
+    public void ChemicalOptionalMeasurementsMustBePositiveAndFiniteWhenPresent(string field, float value)
+    {
+        var dto = CreateDto("Quimico");
+        if (field == "pesoMolecular") dto.PesoMolecular = value;
+        else dto.Densidade = value;
+
+        var result = _service.ValidarEstruturaLote(dto);
+
+        Assert.False(result.Validado);
+        Assert.NotNull(result.ErrosPorCampo);
+        Assert.Contains(field, result.ErrosPorCampo.Keys);
+    }
+
+    [Fact]
+    public void ChemicalMayOmitOptionalMeasurementsAndUseEqualManufactureAndExpiryDates()
+    {
+        var dto = CreateDto("Quimico", values =>
+        {
+            values["dataFabricacao"] = "2026-11-30";
+            values["dataValidade"] = "2026-11-30";
+            values["pesoMolecular"] = null;
+            values["densidade"] = null;
+        });
+
+        var result = _service.ValidarEstruturaLote(dto);
+
+        Assert.True(result.Validado, result.Mensagem);
+        Assert.Null(result.ErrosPorCampo);
+    }
+
+    [Fact]
+    public void InvalidFieldsAreReportedTogether()
+    {
+        var dto = CreateDto("Quimico", values =>
+        {
+            values["codigoLote"] = "";
+            values["formulaQuimica"] = " ";
+            values["dataValidade"] = null;
+        });
+
+        var result = _service.ValidarEstruturaLote(dto);
+
+        Assert.False(result.Validado);
+        Assert.NotNull(result.ErrosPorCampo);
+        Assert.Equal(MultipleErrorFields,
+            result.ErrosPorCampo.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public void GlasswareRequiresCapacityEvenWhenOtherFieldsAreValid()
+    {
+        var dto = CreateDto("Vidraria");
+        dto.Capacidade = null;
+
+        var result = _service.ValidarEstruturaLote(dto);
+
+        Assert.False(result.Validado);
+        Assert.NotNull(result.ErrosPorCampo);
+        Assert.Equal("capacidade", Assert.Single(result.ErrosPorCampo).Key);
     }
 
     private static AddLoteDTO CreateDto(string type, Action<Dictionary<string, object?>>? change = null)
