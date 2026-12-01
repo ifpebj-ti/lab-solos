@@ -403,13 +403,18 @@ def _wait_for_http(
     timeout_seconds: int = 120,
 ) -> None:
     deadline = time.monotonic() + timeout_seconds
+    last_failure = "no response yet"
     while time.monotonic() < deadline:
         try:
             _loopback_request(url, auth=auth, timeout=5)
             return
-        except LabError:
+        except LabError as error:
+            last_failure = str(error)
             time.sleep(3)
-    raise LabError(f"{service} at {url} did not become ready within {timeout_seconds} seconds")
+    raise LabError(
+        f"{service} at {url} did not become ready within {timeout_seconds} seconds; "
+        f"last check: {last_failure}"
+    )
 
 
 def _prometheus_query(query: str) -> list[dict[str, Any]]:

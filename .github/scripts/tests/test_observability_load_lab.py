@@ -180,6 +180,17 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertNotIn("abcdef0123456789abcdef0123456789", excerpt)
         self.assertNotIn("a@example.invalid", excerpt)
 
+    def test_http_readiness_failure_preserves_last_safe_response(self):
+        runner = self.load_runner()
+        clock_values = iter((0.0, 0.0, 2.0))
+        with mock.patch.object(runner.time, "monotonic", side_effect=lambda: next(clock_values)), \
+             mock.patch.object(runner.time, "sleep"), \
+             mock.patch.object(runner, "_loopback_request",
+                               side_effect=runner.LabError("a loopback lab service returned unexpected status 302")):
+            with self.assertRaisesRegex(runner.LabError, "last check: .*status 302"):
+                runner._wait_for_http("http://127.0.0.1:3000/api/health", service="Grafana",
+                                      timeout_seconds=2)
+
     @staticmethod
     def load_runner():
         spec = importlib.util.spec_from_file_location("observability_load_lab", RUNNER)
