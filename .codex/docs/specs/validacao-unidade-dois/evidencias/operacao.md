@@ -22,7 +22,7 @@ O arquivo desta evidência não existia. O guia `infra/oci/README.md` continha c
 | `ssh -o BatchMode=yes -o ConnectTimeout=8 ubuntu@labon.nmvr.me true` | Tempo esgotado na porta 22 | Não foi possível consultar a VM; não se conclui que esteja indisponível. |
 | `ssh -i ~/.ssh/labon_oci_ed25519_20261014 -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=yes ubuntu@labon.nmvr.me true` | Tempo esgotado na porta 22 antes da autenticação | A chave dedicada foi selecionada explicitamente; não foi possível consultar a VM. |
 
-Nenhum comando de alteração foi enviado à produção. Não foram coletados valores de configuração, logs, credenciais ou dados pessoais. O Project #41 foi sincronizado com `In Progress`, e a issue foi atribuída ao usuário autenticado; a issue permanece aberta.
+Nenhum comando de deploy, reinício ou alteração foi enviado à VM de produção. A camada OCI recebeu uma regra temporária TCP/22 restrita a um único IP `/32`, depois removida; as quatro regras originais foram confirmadas. Não foram coletados valores de configuração, logs, credenciais ou dados pessoais. O Project #41 foi sincronizado com `In Progress`, e a issue foi atribuída ao usuário autenticado; a issue permanece aberta.
 
 ## Pendências para conclusão
 
@@ -62,3 +62,52 @@ Nenhum deploy, reinício ou alteração de produção foi realizado. Não foram 
 - Primeira execução de `python -B -m unittest discover -s .github/scripts/tests -p 'test_delivery_docs*.py' -v`, sem ajuste de configuração Git: 24 testes, 11 erros em `git init` das fixtures e 1 skip por daemon Docker indisponível.
 - Reexecução com configuração temporária apenas para o processo (`GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=core.autocrlf`, `GIT_CONFIG_VALUE_0=false`): 24 testes executados, 23 aprovados e 1 skip por daemon Docker indisponível.
 - `git diff --check -- infra/oci/README.md .codex/docs/specs/validacao-unidade-dois/evidencias/operacao.md .codex/docs/specs/validacao-unidade-dois/tasks.md`: passou.
+
+## Retomada em 2026-12-01 — SSH recuperado e leitura operacional
+
+- Horário das verificações: 20:06 UTC (17:06 UTC−03:00).
+- A consulta OCI concluída em 2026-12-01 confirmou `labon-prod` e `labon-recovery-20261014` como `RUNNING`. O DNS `labon.nmvr.me` aponta para `167.234.229.133`, a instância distinta `labon-recovery-20261014`; `labon-prod` tem IP público `163.176.49.213`. Não atribuir os resultados SSH obtidos pelo DNS à instância `labon-prod`.
+- Acesso SSH autenticado como `ubuntu` à instância que atende o DNS usando `labon_oci_ed25519_20261014`, `BatchMode=yes` e `StrictHostKeyChecking=yes`. Esse acesso usou a regra temporária TCP/22 para `200.133.7.180/32`.
+
+- Após a coleta, a regra TCP/22 temporária para `200.133.7.180/32` foi removida; a lista de segurança voltou às quatro regras originais. A VNIC de `labon-prod` não tem NSG associado. O SSH direto a `163.176.49.213` continuou expirando mesmo enquanto a regra temporária estava ativa.
+- O histórico de conversas Codex registra recuperação serial anterior para `labon-prod`; isso não muda o fato de que `167.234.229.133` é uma instância OCI separada, `labon-recovery-20261014`, que atende o DNS observado.
+
+### Produção em leitura
+
+| Verificação | Resultado observado | Limitação |
+|---|---|---|
+| `.deployed-version` e imagens ativas | `2.9.0`; backend e frontend usam tags `2.9.0` | Observado na instância de recuperação que atende o DNS, não na instância OCI `labon-prod`. |
+| Serviços | Caddy, frontend, backend e PostgreSQL ativos há cerca de 10 horas; PostgreSQL saudável | A saída contém somente nomes, tags e estados; nenhum ambiente foi alterado. |
+| Atualizador | Docker ativo; `labon-update.service` reporta `Result=success` e `ExecMainStatus=0` | É o último resultado informado pelo systemd, não uma nova implantação executada nesta tarefa. |
+| Health | GET local para `https://labon.nmvr.me/api/System/health` retornou HTTP 200 | Health não comprova a jornada integrada nem a persistência. |
+| Leitura de logs | Leitura de 20 linhas do backend concluída; a evidência registra somente a contagem | Conteúdo bruto não foi exibido nem copiado. |
+| Capacidade | 3.903 MiB totais, 3.129 MiB disponíveis; filesystem Docker 48 GiB, 35 GiB livres | Snapshot pontual; não mede impacto futuro ou picos. |
+| Gerenciamento | Docker Compose `2.40.3+ds1-0ubuntu1~24.04.1`; acesso administrativo por OCI/SSH + Compose | Não foi identificado ou confirmado pelo avaliador se um painel de contêineres específico é exigido. |
+
+### Limite do ensaio
+
+A instância tem somente `docker-compose-prod.yml`; `docker-compose-security-e2e.yml`, `infra/testing/` e `infra/observability/` não estão instalados. Os únicos containers e redes encontrados pertencem à stack ativa do LabOn. Como o host atende o DNS público e o requisito determina que a produção seja consultada somente em leitura, não criei containers, não baixei imagens, não fiz deploy ou restart e não executei carga. Os recursos disponíveis por si só não comprovam isolamento.
+
+O `infra/oci/README.md` já descreve a conferência de produção em modo somente leitura e exige ambiente isolado para ensaiar deploy/reinício; seus comandos continuam válidos e não precisaram de alteração. Fica pendente preparar ambiente de ensaio com volumes, rede, segredos sintéticos e portas próprios, além de esclarecer por que o DNS aponta para a instância `labon-recovery-20261014` enquanto existe outra chamada `labon-prod`.
+
+### RED, GREEN e validação
+
+- **Verificação inicial (RED documental):** antes da retomada, a evidência registrava apenas timeouts e não havia observações atuais de versão, serviços, logs ou capacidade.
+- **GREEN parcial:** a consulta SSH atual preencheu esses fatos somente para o host que serve o DNS; os critérios de deploy/reinício/demonstração isolados continuam pendentes.
+- **REFACTOR:** consolidei os resultados em tabela, registrei a divergência de identidade entre DNS e OCI e omiti o conteúdo dos logs.
+- Nenhum teste de comportamento de produção foi executado; não se aplica à produção um RED artificial.
+- `git diff --check -- .codex/docs/specs/validacao-unidade-dois/evidencias/operacao.md infra/oci/README.md`: passou; o Git avisou somente que a cópia de trabalho LF pode ser normalizada para CRLF.
+- `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false python -B -m unittest discover -s .github/scripts/tests -p 'test_delivery_docs*.py' -v`: 24 testes executados, 21 aprovados e 3 ignorados porque o checkout da Wiki não está disponível ao worktree temporário. Nenhum teste falhou.
+- Não alterei `infra/oci/README.md`: o roteiro já distingue produção somente leitura e ensaio isolado.
+
+**Estado:** T003 continua bloqueada para aceite completo pela ausência de um ambiente preparado e isolado e pelo critério de painel ainda não confirmado. A versão, serviços, health e acesso sanitizado a logs agora têm evidência observada para a instância de recuperação que atende o DNS.
+## Conferência do histórico e nova tentativa em labon-prod — 2026-12-01 17:34 UTC−03:00
+
+- O histórico local do Codex contém a conversa **“Localizar credenciais admin da seed”**, cujo contexto identifica `labon-prod` e registra acesso pela conexão serial, recuperação do Ubuntu e retorno ao boot normal com `exec /sbin/init`. A conversa não registra a instalação de chave pública em `authorized_keys`; valores de credencial presentes naquele histórico não foram reproduzidos nesta evidência.
+- A conversa separada **“Criar VM OCI para Minecraft”** é de outro projeto e descreve um servidor de Minecraft; não é a VM do LabOn. A consulta do histórico ChatGPT disponível não trouxe conversa da VM.
+- O par PEM anexado é chave de assinatura da API OCI, não uma chave SSH de login no Ubuntu. Após restringir a ACL local da chave privada com `oci setup repair-file-permissions`, a autenticação API funcionou: `oci os ns get` retornou o namespace e as consultas OCI listaram `labon-prod` e `labon-recovery-20261014` como `RUNNING`.
+- `labon-prod` tem IP `163.176.49.213`; `labon-recovery-20261014` tem IP `167.234.229.133` e é a instância apontada pelo DNS observado. As duas compartilham o subnet `labon-public-subnet`; a VNIC de `labon-prod` não tem NSG associado.
+- SSH em modo não interativo, com chave local, `StrictHostKeyChecking=yes` e `ConnectTimeout=8` para `ubuntu@163.176.49.213` expirou antes da autenticação. O teste foi repetido durante uma regra TCP/22 temporária para o IP deste ambiente (`200.133.7.180/32`) e também expirou. A regra foi removida imediatamente; nova leitura confirmou somente as quatro regras originais e preservou `187.19.227.18/32`.
+- A checagem não enviou comandos à VM de produção nem alterou seus serviços, contêineres ou dados. Houve apenas a alteração temporária e já revertida da lista OCI acima.
+
+**Conclusão atualizada:** a API OCI está autenticada e o host que atende o DNS foi acessível por SSH na verificação anterior; o `labon-prod` nomeado no histórico não foi acessado por SSH nesta sessão. Para T003, ainda faltam acesso SSH verificável ao alvo, ensaio em ambiente isolado e confirmação do critério de painel.

@@ -1,9 +1,9 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: parcial — T001–T004 concluídas; T005 bloqueada pela indisponibilidade de ensaio operacional.
+- Status: parcial — T001–T004 concluídas; T005 bloqueada, sem laboratório isolado para medir observabilidade e carga (#519, #520).
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-11-30
+- Atualizado em: 2026-12-01
 
 ## Ondas de execução
 
@@ -143,3 +143,4 @@ Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem s
 | 2026-11-30 | T003 | Concluída | 8/8 contratos de stack; `docker compose config --quiet`; README, referências e diff validados | Nenhum container iniciado; validação de configuração não comprova serviço ativo. |
 
 | 2026-11-30 | T005 | Bloqueada | Configuração e testes locais disponíveis; CLI OCI 3.94.0 identificada | API OCI não respondeu em 15 s, SSH à VM expirou e daemon Docker local indisponível; sem métricas, traces, carga real ou publicação. Ver `evidencias/T005.md`. |
+| 2026-12-01 | T005 | Bloqueada | Evidências/T005.md; 8 testes de stack, 5 de cenários e `docker compose config --quiet` passaram | Docker daemon local e k6 ausentes; SSH a `labon-prod` expirou; regra `/32` removida; nenhuma carga foi enviada à produção. Critérios de medição das issues #519 e #520 continuam sem evidência. |
