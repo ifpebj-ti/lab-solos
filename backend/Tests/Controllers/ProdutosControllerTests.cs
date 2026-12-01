@@ -557,7 +557,7 @@ public sealed class ProdutosControllerTests
             QuantidadeMinima = 0
         });
 
-        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.IsType<BadRequestObjectResult>(result);
         service.VerifyAll();
     }
 
@@ -607,7 +607,7 @@ public sealed class ProdutosControllerTests
         var service = new Mock<IProdutoService>(MockBehavior.Strict);
         service.Setup(item => item.ValidarEstruturaProduto(dto))
             .Returns(new ResultadoValidacaoDTO { Validado = true, Mensagem = string.Empty });
-        service.Setup(item => item.AvaliarConfirmacaoValidade(dto)).Returns((ProductExpiryConfirmationRequirement?)null);
+        service.Setup(item => item.AvaliarConfirmacaoValidade(dto)).Returns(() => null!);
         var productRepository = new Mock<IRepository<Produto>>(MockBehavior.Strict);
         productRepository.Setup(item => item.Criar(It.IsAny<Produto>()))
             .Returns((Produto product) => product);
