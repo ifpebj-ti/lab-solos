@@ -1,6 +1,17 @@
 name: Observability load lab
 
 on:
+  push:
+    branches:
+      - codex/**
+    paths:
+      - .github/scripts/run_observability_load_lab.py
+      - .github/workflows/observability-load-lab.yml
+      - docker-compose-e2e.yml
+      - docker-compose-observability-lab.yml
+      - infra/observability/**
+      - infra/testing/load/**
+      - backend/**
   pull_request:
     branches:
       - develop

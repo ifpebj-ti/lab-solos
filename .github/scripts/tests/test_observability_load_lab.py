@@ -21,6 +21,10 @@ class ObservabilityLoadLabTests(unittest.TestCase):
 
     def test_workflow_runs_on_develop_pull_requests_with_read_only_permissions(self):
         workflow = self.required_yaml(WORKFLOW)
+        push = workflow["on"]["push"]
+        self.assertEqual(["codex/**"], push["branches"])
+        self.assertIn(".github/scripts/run_observability_load_lab.py", push["paths"])
+        self.assertIn("backend/**", push["paths"])
         trigger = workflow["on"]["pull_request"]
         self.assertEqual(["develop"], trigger["branches"])
         self.assertTrue({"opened", "synchronize", "reopened"} <= set(trigger["types"]))

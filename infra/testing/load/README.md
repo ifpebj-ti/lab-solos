@@ -46,7 +46,7 @@ k6 inspect -e BASE_URL=http://localhost:8080 infra/testing/load/scenarios.js
 
 ## Laboratório integrado em CI
 
-O workflow `Observability load lab` roda em PRs para `develop`, em um runner Linux descartável. Ele constrói a aplicação e sobe `docker-compose-e2e.yml` com o overlay de observabilidade e `docker-compose-observability-lab.yml`. O seeder cria somente conta e produto sintéticos no Postgres efêmero. Os cenários `health` e `products` rodam em sequência, cada um com 1 VU por 15 segundos e origem fixa `http://127.0.0.1:18080`; o token de produtos fica apenas no ambiente do processo k6.
+O workflow `Observability load lab` roda em PRs para `develop` e em pushes `codex/**` que alterem o runner, os arquivos Compose, a observabilidade, a carga ou o backend. Usa um runner Linux descartável. Ele constrói a aplicação e sobe `docker-compose-e2e.yml` com o overlay de observabilidade e `docker-compose-observability-lab.yml`. O seeder cria somente conta e produto sintéticos no Postgres efêmero. Os cenários `health` e `products` rodam em sequência, cada um com 1 VU por 15 segundos e origem fixa `http://127.0.0.1:18080`; o token de produtos fica apenas no ambiente do processo k6.
 
 Prometheus (`127.0.0.1:9090`), Tempo (`127.0.0.1:3200`) e Grafana (`127.0.0.1:3000`) são consultados pelo loopback do runner. A rede E2E é interna e não tem gateway de saída. O runner confirma que o acesso anônimo ao Grafana é negado, que o contador de requisições cresce durante os cenários, e registra amostras de CPU, carga e memória do host. Também faz uma requisição sintética ao health da API, verifica o mesmo identificador no trace do Tempo e nos logs do backend e descarta as respostas brutas.
 
