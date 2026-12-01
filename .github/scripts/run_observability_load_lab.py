@@ -209,16 +209,73 @@ def _compose_container_states(environment: dict[str, str]) -> str:
         if not isinstance(record, dict):
             continue
         service = record.get("Service")
-        if service not in services:
+        if not isinstance(service, str) or service not in services:
             continue
         state = record.get("State")
         health = record.get("Health")
-        state = state if state in {"created", "running", "paused", "restarting", "exited", "removing", "dead"} else "unknown"
-        health = health if health in {"healthy", "unhealthy", "starting"} else "none"
+        state = state if isinstance(state, str) and state in {
+            "created", "running", "paused", "restarting", "exited", "removing", "dead"
+        } else "unknown"
+        health = health if isinstance(health, str) and health in {
+            "healthy", "unhealthy", "starting"
+        } else "none"
         exit_code = record.get("ExitCode")
         exit_suffix = f",exit={exit_code}" if isinstance(exit_code, int) else ""
         states.append(f"{service}:{state},health={health}{exit_suffix}")
     return ";".join(sorted(states)) if states else "no containers reported"
+
+
+def _safe_diagnostic_excerpt(output: str, secrets_to_redact: list[str]) -> str:
+    error_pattern = re.compile(
+        r"level=(?:error|fatal)|\b(?:ERROR|FATAL|PANIC)\b|permission denied|failed to|"
+        r"error loading|invalid configuration|address already in use",
+        re.IGNORECASE,
+    )
+    lines = []
+    for line in output.splitlines():
+        if not error_pattern.search(line):
+            continue
+        for secret in secrets_to_redact:
+            if secret:
+                line = line.replace(secret, "[redacted]")
+        line = re.sub(r"(?i)\bbearer\s+\S+", "Bearer [redacted]", line)
+        line = re.sub(
+            r"(?i)\b(password|token|secret|authorization)([=:]\s*|\s+)[^\s,;]+",
+            r"\1=[redacted]",
+            line,
+        )
+        line = re.sub(r"\b[0-9a-fA-F]{32,}\b", "[opaque-id]", line)
+        line = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", line)
+        lines.append(line[:240])
+        if len(lines) == 4:
+            break
+    return " | ".join(lines) if lines else "no filtered error lines"
+
+
+def _compose_service_errors(environment: dict[str, str]) -> str:
+    redactions = [SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD]
+    password_file = environment.get("GRAFANA_ADMIN_PASSWORD_FILE")
+    if password_file:
+        try:
+            redactions.append(Path(password_file).read_text(encoding="utf-8").strip())
+        except OSError:
+            pass
+    excerpts = []
+    for service in ("grafana", "tempo"):
+        try:
+            result = _run(
+                _compose_command() + ["logs", "--no-color", "--tail", "80", service],
+                env=environment,
+                timeout=30,
+                label="Synthetic Compose diagnostic logs",
+                check=False,
+            )
+        except LabError:
+            excerpts.append(f"{service}:unavailable")
+            continue
+        excerpt = _safe_diagnostic_excerpt(result.stdout + "\n" + result.stderr, redactions)
+        excerpts.append(f"{service}:{excerpt}")
+    return ";".join(excerpts)
 
 
 def _run(command: list[str], *, env: dict[str, str] | None = None,
@@ -623,7 +680,10 @@ def _run_lab() -> Path:
     except LabError as error:
         if lab_started and "safe container states:" not in str(error):
             states = _compose_container_states(environment)
-            raise LabError(f"{error}; safe container states: {states}") from error
+            logs = _compose_service_errors(environment)
+            raise LabError(
+                f"{error}; safe container states: {states}; filtered service errors: {logs}"
+            ) from error
         raise
     finally:
         if lab_started:

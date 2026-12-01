@@ -156,6 +156,20 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertNotIn("private-data", diagnostic)
         self.assertNotIn("secret", diagnostic)
 
+    def test_diagnostic_excerpt_redacts_credentials_and_opaque_ids(self):
+        runner = self.load_runner()
+        excerpt = runner._safe_diagnostic_excerpt(
+            'level=error msg="invalid configuration" token=synthetic-token trace=abcdef0123456789abcdef0123456789 user=a@example.invalid',
+            ["synthetic-token"],
+        )
+        self.assertIn("level=error", excerpt)
+        self.assertIn("token=[redacted]", excerpt)
+        self.assertIn("[opaque-id]", excerpt)
+        self.assertIn("[email]", excerpt)
+        self.assertNotIn("synthetic-token", excerpt)
+        self.assertNotIn("abcdef0123456789abcdef0123456789", excerpt)
+        self.assertNotIn("a@example.invalid", excerpt)
+
     @staticmethod
     def load_runner():
         spec = importlib.util.spec_from_file_location("observability_load_lab", RUNNER)
