@@ -235,7 +235,18 @@ def _compose_container_states(environment: dict[str, str]) -> str:
         } else "none"
         exit_code = record.get("ExitCode")
         exit_suffix = f",exit={exit_code}" if isinstance(exit_code, int) else ""
-        states.append(f"{service}:{state},health={health}{exit_suffix}")
+        port_suffix = ""
+        if service == "grafana":
+            publishers = record.get("Publishers")
+            port_published = isinstance(publishers, list) and any(
+                isinstance(publisher, dict)
+                and publisher.get("URL") == "127.0.0.1"
+                and publisher.get("TargetPort") == 3000
+                and publisher.get("PublishedPort") == 3000
+                for publisher in publishers
+            )
+            port_suffix = f",loopback_port={'published' if port_published else 'missing'}"
+        states.append(f"{service}:{state},health={health}{exit_suffix}{port_suffix}")
     return ";".join(sorted(states)) if states else "no containers reported"
 
 
@@ -396,7 +407,9 @@ def _loopback_request(url: str, *, auth: tuple[str, str] | None = None,
     if auth is not None:
         credentials = base64.b64encode(f"{auth[0]}:{auth[1]}".encode("utf-8")).decode("ascii")
         request.add_header("Authorization", f"Basic {credentials}")
-    opener = urllib.request.build_opener(_NoRedirectHandler())
+    # Requests are restricted to loopback; never route them through an ambient
+    # HTTP proxy, which can turn a local readiness probe into an external call.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
     try:
         with opener.open(request, timeout=timeout) as response:
             status = response.status
@@ -407,7 +420,14 @@ def _loopback_request(url: str, *, auth: tuple[str, str] | None = None,
         body = error.read(2_000_000)
         headers = error.headers
     except (urllib.error.URLError, TimeoutError, OSError) as error:
-        raise LabError("a loopback lab service did not respond") from error
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if isinstance(reason, ConnectionRefusedError):
+            message = "a loopback lab service refused the connection"
+        elif isinstance(reason, TimeoutError):
+            message = "a loopback lab service request timed out"
+        else:
+            message = "a loopback lab service did not respond"
+        raise LabError(message) from error
     if status not in expected_statuses:
         raise LabError(f"a loopback lab service returned unexpected status {status}")
     return status, body, headers

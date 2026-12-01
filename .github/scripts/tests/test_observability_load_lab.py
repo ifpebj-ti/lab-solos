@@ -192,6 +192,38 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertNotIn("private-data", diagnostic)
         self.assertNotIn("secret", diagnostic)
 
+        grafana_output = json.dumps([{
+            "Service": "grafana",
+            "State": "running",
+            "Health": "healthy",
+            "ExitCode": 0,
+            "Publishers": [{
+                "URL": "127.0.0.1", "TargetPort": 3000,
+                "PublishedPort": 3000, "Protocol": "tcp",
+            }],
+        }])
+        with mock.patch.object(
+            runner,
+            "_run",
+            return_value=subprocess.CompletedProcess([], 0, grafana_output, ""),
+        ):
+            diagnostic = runner._compose_container_states({})
+        self.assertEqual("grafana:running,health=healthy,exit=0,loopback_port=published", diagnostic)
+
+    def test_loopback_requests_bypass_ambient_proxies(self):
+        runner = self.load_runner()
+        response = mock.MagicMock()
+        response.status = 200
+        response.read.return_value = b"{}"
+        response.headers = {}
+        opener = mock.MagicMock()
+        opener.open.return_value.__enter__.return_value = response
+        with mock.patch.object(runner.urllib.request, "build_opener", return_value=opener) as build_opener:
+            runner._loopback_request("http://127.0.0.1:3000/api/health")
+        proxy = next(handler for handler in build_opener.call_args.args
+                     if isinstance(handler, runner.urllib.request.ProxyHandler))
+        self.assertEqual({}, proxy.proxies)
+
     def test_diagnostic_excerpt_redacts_credentials_and_opaque_ids(self):
         runner = self.load_runner()
         excerpt = runner._safe_diagnostic_excerpt(

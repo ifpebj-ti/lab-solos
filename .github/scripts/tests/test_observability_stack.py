@@ -88,6 +88,11 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertTrue(alerting.is_dir())
         self.assertTrue((alerting / "README.md").is_file())
 
+    def test_grafana_plugins_provisioning_path_exists_without_plugins(self):
+        plugins = STACK / "grafana" / "provisioning" / "plugins"
+        self.assertTrue(plugins.is_dir())
+        self.assertTrue((plugins / "README.md").is_file())
+
     def test_collector_receives_otlp_internally_and_exports_to_private_stores(self):
         collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))
         self.assertEqual("0.0.0.0:4317", collector["receivers"]["otlp"]["protocols"]["grpc"]["endpoint"])
