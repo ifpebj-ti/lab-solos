@@ -279,7 +279,13 @@ def _json_response(url: str, *, auth: tuple[str, str] | None = None) -> Any:
     return data
 
 
-def _wait_for_http(url: str, *, auth: tuple[str, str] | None = None, timeout_seconds: int = 120) -> None:
+def _wait_for_http(
+    url: str,
+    *,
+    service: str,
+    auth: tuple[str, str] | None = None,
+    timeout_seconds: int = 120,
+) -> None:
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         try:
@@ -287,7 +293,7 @@ def _wait_for_http(url: str, *, auth: tuple[str, str] | None = None, timeout_sec
             return
         except LabError:
             time.sleep(3)
-    raise LabError("a loopback lab service did not become ready")
+    raise LabError(f"{service} at {url} did not become ready within {timeout_seconds} seconds")
 
 
 def _prometheus_query(query: str) -> list[dict[str, Any]]:
@@ -343,7 +349,7 @@ def _wait_request_count_above(previous: float | None, timeout_seconds: int = 150
 
 
 def _grafana_checks(password: str) -> bool:
-    _wait_for_http(f"{GRAFANA_URL}/api/health")
+    _wait_for_http(f"{GRAFANA_URL}/api/health", service="Grafana")
     status, _, _ = _loopback_request(
         f"{GRAFANA_URL}/api/search", expected_statuses=(401, 403))
     if status not in (401, 403):
@@ -521,9 +527,9 @@ def _run_lab() -> Path:
              env=environment, timeout=900, label="Synthetic Compose startup")
         print("Seeding synthetic users and products.")
         _seed_synthetic_data(environment)
-        _wait_for_http(f"{GRAFANA_URL}/api/health")
-        _wait_for_http(f"{PROMETHEUS_URL}/-/ready")
-        _wait_for_http(f"{TEMPO_URL}/ready")
+        _wait_for_http(f"{GRAFANA_URL}/api/health", service="Grafana")
+        _wait_for_http(f"{PROMETHEUS_URL}/-/ready", service="Prometheus")
+        _wait_for_http(f"{TEMPO_URL}/ready", service="Tempo")
         grafana_denied = _grafana_checks(grafana_password)
         token = _login_synthetic_admin()
         print("Waiting for baseline request and host metrics.")
