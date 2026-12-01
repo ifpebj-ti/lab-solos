@@ -300,6 +300,7 @@ function SearchMaterialComponent({
               <div className='w-full lg:w-2/4 flex justify-end items-center'>
                 <div className='w-full lg:w-1/2 -mt-2 lg:-mt-4'>
                   <SelectInput
+                    label='Filtrar por categoria'
                     options={options}
                     onValueChange={(value) => setValue(value)}
                     value={value}

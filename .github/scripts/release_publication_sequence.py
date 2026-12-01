@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import re
 from typing import Any
+from zipfile import BadZipFile, ZipFile
 
 from resolve_container_version import REPOSITORY_PATTERN, RUN_ID_PATTERN, SHA_PATTERN, SEMVER_PATTERN
 from validate_container_manifest import DIGEST_PATTERN, EXPECTED_PLATFORMS
@@ -25,6 +26,58 @@ LATEST_STATES = {"present", "missing", "conflict", "inconclusive"}
 
 class PlanError(ValueError):
     """Input observations cannot safely determine a publication sequence."""
+
+
+def select_artifact_id(pages: Any, kind: str, attempt: int, *, allow_missing: bool = False) -> int | None:
+    """Select the newest retained artifact produced by this run, failing closed."""
+    if kind not in ("intent", "proof") or type(attempt) is not int or attempt < 1:
+        raise PlanError("invalid artifact type or attempt")
+    if not isinstance(pages, list) or not pages:
+        raise PlanError("artifact listing is invalid")
+    candidates: dict[int, dict[str, Any]] = {}
+    pattern = re.compile(rf"release-{kind}-([1-9][0-9]*)")
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("artifacts"), list):
+            raise PlanError("artifact listing is invalid")
+        for artifact in page["artifacts"]:
+            if not isinstance(artifact, dict) or not isinstance(artifact.get("name"), str):
+                raise PlanError("artifact entry is invalid")
+            match = pattern.fullmatch(artifact["name"])
+            if not match:
+                continue
+            source_attempt = int(match.group(1))
+            if source_attempt > attempt:
+                continue
+            if source_attempt in candidates:
+                raise PlanError("release state artifact is ambiguous")
+            candidates[source_attempt] = artifact
+    if not candidates:
+        if allow_missing:
+            return None
+        raise PlanError(f"release {kind} artifact is unavailable")
+    selected = candidates[max(candidates)]
+    if selected.get("expired") is not False:
+        raise PlanError(f"release {kind} artifact is expired or its state is unknown")
+    artifact_id = selected.get("id")
+    if type(artifact_id) is not int or artifact_id < 1:
+        raise PlanError("release state artifact ID is invalid")
+    return artifact_id
+
+
+def extract_artifact(archive_path: Path, kind: str, destination: Path) -> None:
+    if kind not in ("intent", "proof"):
+        raise PlanError("invalid artifact type")
+    filename = f"release-{kind}.json"
+    try:
+        with ZipFile(archive_path) as archive:
+            members = archive.infolist()
+            if len(members) != 1 or members[0].filename != filename or members[0].file_size > 1_048_576:
+                raise PlanError("release state archive is missing, oversized, or ambiguous")
+            payload = archive.read(members[0])
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(payload)
+    except (OSError, BadZipFile) as error:
+        raise PlanError("release state archive cannot be read") from error
 
 
 def _matches(pattern: re.Pattern[str], value: Any) -> bool:
@@ -95,6 +148,21 @@ def _validate_proof(proof: Any, identity: dict[str, Any]) -> None:
             or not all(_matches(DIGEST_PATTERN, digest) for digest in platforms.values())
         ):
             raise PlanError(f"release proof for {component} has invalid platform digests")
+
+
+def validate_run_state(records: Any, expected: Any, proof: Any = None, *, require_proof: bool = False) -> dict[str, Any]:
+    """Bind restored state to the active run and successful preparation outputs."""
+    keys = ("repository", "run_id", "event", "version", "sha", "change_type", "release")
+    if not isinstance(records, list) or len(records) != 1 or not _identity_valid(records[0]):
+        raise PlanError("release intent is invalid or ambiguous")
+    if not _identity_valid(expected) or expected["release"] != "true":
+        raise PlanError("expected release producer identity is invalid")
+    identity = records[0]
+    if any(identity.get(key) != expected[key] for key in keys):
+        raise PlanError("release intent does not match the current run and producer outputs")
+    if require_proof or proof is not None:
+        _validate_proof(proof, identity)
+    return identity
 
 
 def _latest_states(observations: Any) -> dict[str, dict[str, Any]]:
@@ -230,9 +298,37 @@ def plan_publication(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--artifact-list", type=Path)
+    parser.add_argument("--run-attempt", type=int)
+    parser.add_argument("--artifact-kind", choices=("intent", "proof"))
+    parser.add_argument("--extract-artifact", type=Path)
+    parser.add_argument("--artifact-destination", type=Path)
+    parser.add_argument("--allow-missing-artifact", action="store_true")
     args = parser.parse_args()
+    if args.artifact_list is not None:
+        if args.input or args.output or args.extract_artifact or args.artifact_destination or args.run_attempt is None or not args.artifact_kind:
+            parser.error("invalid artifact selection arguments")
+        try:
+            pages = json.loads(args.artifact_list.read_text(encoding="utf-8"))
+            artifact_id = select_artifact_id(pages, args.artifact_kind, args.run_attempt,
+                                             allow_missing=args.allow_missing_artifact)
+            if artifact_id is not None:
+                print(artifact_id)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, PlanError) as error:
+            parser.error(str(error))
+        return 0
+    if args.extract_artifact is not None:
+        if args.input or args.output or args.run_attempt is not None or not args.artifact_kind or not args.artifact_destination or args.allow_missing_artifact:
+            parser.error("invalid artifact extraction arguments")
+        try:
+            extract_artifact(args.extract_artifact, args.artifact_kind, args.artifact_destination)
+        except PlanError as error:
+            parser.error(str(error))
+        return 0
+    if not args.input or not args.output or args.run_attempt is not None or args.artifact_kind or args.artifact_destination or args.allow_missing_artifact:
+        parser.error("--input and --output are required for publication planning")
     try:
         request = json.loads(args.input.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):

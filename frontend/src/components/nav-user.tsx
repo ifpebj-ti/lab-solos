@@ -71,7 +71,7 @@ export function NavUser({
               className='data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-focus'
             >
               <Avatar className='h-8 w-8 rounded-lg'>
-                <AvatarFallback className='rounded-lg text-black'>
+                <AvatarFallback className='rounded-lg text-white'>
                   {user.name
                     .split(' ')
                     .map((n) => n[0])

@@ -19,7 +19,9 @@ public sealed class ApiErrorContractMiddleware(RequestDelegate next, ILogger<Api
             return;
         }
 
-        context.TraceIdentifier = Guid.NewGuid().ToString("N");
+        context.TraceIdentifier = context.Items.TryGetValue(ObservabilityMiddleware.TraceKey, out var trace) && trace is string correlation
+            ? correlation
+            : Guid.NewGuid().ToString("N");
         context.Response.OnStarting(() =>
         {
             context.Response.Headers["X-Correlation-ID"] = context.TraceIdentifier;

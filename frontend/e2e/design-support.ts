@@ -85,5 +85,12 @@ export async function runDesignAxeAudit(
       findings.length > 0 ? ` — ${findings.join(', ')}` : ''
     }`
   );
-  expect(Array.isArray(results.violations)).toBe(true);
+  const regressions = results.violations.filter((violation) =>
+    ['button-name', 'color-contrast'].includes(violation.id)
+  );
+  expect(regressions.map((violation) => ({
+    id: violation.id,
+    impact: violation.impact,
+    nodes: violation.nodes.map((node) => ({ target: node.target, html: node.html, summary: node.failureSummary })),
+  }))).toEqual([]);
 }

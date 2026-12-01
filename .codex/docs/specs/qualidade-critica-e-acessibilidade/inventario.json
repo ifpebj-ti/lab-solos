@@ -1,0 +1,514 @@
+{
+  "versao": 1,
+  "metrica": "branches cobertos / branches totais por módulo, soma de arquivos distintos; fontes explicitamente documentadas sem ramos são reportadas como 0/0 não aplicável e não alteram os denominadores",
+  "limiarPercentual": 90,
+  "fluxos": [
+    {
+      "id": "F01",
+      "nome": "Acesso e cadastro"
+    },
+    {
+      "id": "F02",
+      "nome": "Empréstimo e devolução"
+    },
+    {
+      "id": "F03",
+      "nome": "Materiais e estoque"
+    },
+    {
+      "id": "F04",
+      "nome": "Consulta e acompanhamento"
+    },
+    {
+      "id": "F05",
+      "nome": "Equipe e turma"
+    },
+    {
+      "id": "F06",
+      "nome": "Conta e credenciais"
+    }
+  ],
+  "arquivos": [
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/Login.tsx",
+      "fluxos": [
+        "F01"
+      ],
+      "testes": [
+        "frontend/src/pages/Login.test.tsx"
+      ],
+      "justificativa": "Autenticação da pessoa usuária."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/CreateAccount.tsx",
+      "fluxos": [
+        "F01"
+      ],
+      "testes": [
+        "frontend/src/pages/CreateAccount.test.tsx"
+      ],
+      "justificativa": "Entrada e validação de cadastro."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/RegistrationRequests.tsx",
+      "fluxos": [
+        "F01",
+        "F05"
+      ],
+      "testes": [
+        "frontend/src/pages/RegistrationRequests.critical.test.tsx",
+        "frontend/src/pages/RegistrationRequests.responsive.test.tsx"
+      ],
+      "justificativa": "Aprovação administrativa de acesso."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/integration/Auth.ts",
+      "fluxos": [
+        "F01",
+        "F06"
+      ],
+      "testes": [
+        "frontend/src/integration/Auth.integration.test.ts",
+        "frontend/src/integration/Auth.sessionCritical.test.ts"
+      ],
+      "justificativa": "Contratos de autenticação e credenciais."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/integration/Users.ts",
+      "fluxos": [
+        "F01",
+        "F05",
+        "F06"
+      ],
+      "testes": [
+        "frontend/src/integration/Users.errors.test.ts"
+      ],
+      "justificativa": "Operações e erros de usuário compartilhados."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/mentor/LoanCreation.tsx",
+      "fluxos": [
+        "F02"
+      ],
+      "testes": [
+        "frontend/src/pages/mentor/LoanCreation.critical.test.tsx"
+      ],
+      "justificativa": "Criação de empréstimo pelo mentor."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/admin/LoansRequest.tsx",
+      "fluxos": [
+        "F02"
+      ],
+      "testes": [
+        "frontend/src/pages/admin/LoansRequest.critical.test.tsx",
+        "frontend/src/pages/admin/LoansRequest.responsive.test.tsx",
+        "frontend/src/pages/admin/LoansRequest.errors.test.tsx"
+      ],
+      "justificativa": "Decisão administrativa sobre solicitação."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/admin/ReturnLoan.tsx",
+      "fluxos": [
+        "F02"
+      ],
+      "testes": [
+        "frontend/src/pages/admin/ReturnLoan.errors.test.tsx"
+      ],
+      "justificativa": "Devolução e falhas."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/integration/Loans.ts",
+      "fluxos": [
+        "F02",
+        "F04"
+      ],
+      "testes": [
+        "frontend/src/integration/Loans.contract.test.ts"
+      ],
+      "justificativa": "Fronteira dos contratos de empréstimos e histórico."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/integration/Product.ts",
+      "fluxos": [
+        "F03",
+        "F04"
+      ],
+      "testes": [
+        "frontend/src/integration/Product.errors.test.ts"
+      ],
+      "justificativa": "Fronteira dos contratos de produtos, estoque e consulta."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/insert/Register.tsx",
+      "fluxos": [
+        "F03"
+      ],
+      "testes": [
+        "frontend/src/integration/Product.errors.test.ts"
+      ],
+      "justificativa": "Entrada de cadastro de materiais; teste indicado cobre integração, não a tela."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/products/ProductHistory.tsx",
+      "fluxos": [
+        "F03",
+        "F04"
+      ],
+      "testes": [
+        "frontend/src/pages/products/ProductHistory.errors.test.tsx",
+        "frontend/src/pages/products/ProductHistory.navigation.test.tsx"
+      ],
+      "justificativa": "Histórico e consulta de materiais."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/FollowUp.tsx",
+      "fluxos": [
+        "F04"
+      ],
+      "testes": [
+        "frontend/src/pages/FollowUp.responsive.test.tsx"
+      ],
+      "justificativa": "Acompanhamento; teste indicado cobre responsividade, não todos os ramos."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/loan/LoanHistory.tsx",
+      "fluxos": [
+        "F04"
+      ],
+      "testes": [
+        "frontend/src/pages/loan/LoanHistory.errors.test.tsx",
+        "frontend/src/pages/loan/LoanHistory.responsive.test.tsx"
+      ],
+      "justificativa": "Consulta de empréstimos."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/integration/Class.ts",
+      "fluxos": [
+        "F05"
+      ],
+      "testes": [
+        "frontend/src/integration/Class.contract.test.ts",
+        "frontend/src/integration/Class.sessionCritical.test.ts"
+      ],
+      "justificativa": "Contratos de equipe e turma."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/ViewClass.tsx",
+      "fluxos": [
+        "F05"
+      ],
+      "testes": [
+        "frontend/src/pages/ViewClass.errors.test.tsx"
+      ],
+      "justificativa": "Consulta e erros da turma."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/RegisteredUsers.tsx",
+      "fluxos": [
+        "F05"
+      ],
+      "testes": [
+        "frontend/src/pages/RegisteredUsers.errors.test.tsx",
+        "frontend/src/pages/RegisteredUsers.responsive.test.tsx"
+      ],
+      "justificativa": "Consulta e administração da equipe."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/Profile.tsx",
+      "fluxos": [
+        "F06"
+      ],
+      "testes": [
+        "frontend/src/pages/Profile.test.tsx"
+      ],
+      "justificativa": "Consulta e alteração de perfil."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/ChangePassword.tsx",
+      "fluxos": [
+        "F06"
+      ],
+      "testes": [
+        "frontend/src/pages/ChangePassword.test.tsx"
+      ],
+      "justificativa": "Mudança de credencial."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/ForgotPassword.tsx",
+      "fluxos": [
+        "F06"
+      ],
+      "testes": [
+        "frontend/src/pages/ForgotPassword.test.tsx"
+      ],
+      "justificativa": "Recuperação de credencial."
+    },
+    {
+      "modulo": "frontend",
+      "caminho": "frontend/src/pages/ResetPassword.tsx",
+      "fluxos": [
+        "F06"
+      ],
+      "testes": [
+        "frontend/src/pages/ResetPassword.test.tsx"
+      ],
+      "justificativa": "Redefinição de credencial."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Controllers/AuthController.cs",
+      "fluxos": [
+        "F01",
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Controllers/AuthLoginContractTests.cs"
+      ],
+      "justificativa": "Autenticação e contratos de credenciais."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Controllers/UsuariosController.cs",
+      "fluxos": [
+        "F01",
+        "F05",
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Integration/CriticalRegistrationTests.cs"
+      ],
+      "justificativa": "Cadastro, conta, permissões e usuários."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/UsuarioService.cs",
+      "fluxos": [
+        "F01",
+        "F05",
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Services/UsuarioServiceValidationTests.cs"
+      ],
+      "justificativa": "Validações e operações de usuários."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/Security/PostgresAuthenticationThrottle.cs",
+      "fluxos": [
+        "F01",
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Integration/LoginThrottleTests.cs",
+        "backend/Tests/Security/PostgresAuthenticationThrottleValidationTests.cs"
+      ],
+      "justificativa": "Limite de tentativas de autenticação compartilhado."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/Security/PasswordPolicy.cs",
+      "fluxos": [
+        "F01",
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Security/PasswordPolicyTests.cs"
+      ],
+      "justificativa": "Política de senha."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/Security/PasswordRecoveryRequestService.cs",
+      "fluxos": [
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Controllers/PasswordRecoveryTests.cs"
+      ],
+      "justificativa": "Tratamento de recuperação."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/Security/UserProfileUpdateService.cs",
+      "fluxos": [
+        "F06"
+      ],
+      "testes": [
+        "backend/Tests/Integration/UserProfileMutationTests.cs",
+        "backend/Tests/Services/UserProfileUpdateServiceGuardTests.cs"
+      ],
+      "justificativa": "Autorização e alteração de perfil."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Controllers/EmprestimosController.cs",
+      "fluxos": [
+        "F02",
+        "F04"
+      ],
+      "testes": [
+        "backend/Tests/Integration/CriticalLoanCreationTests.cs",
+        "backend/Tests/Controllers/EmprestimosControllerReadTests.cs",
+        "backend/Tests/Controllers/EmprestimosControllerValidationTests.cs"
+      ],
+      "justificativa": "Entrada das operações e consultas de empréstimo."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/LoanDomainRules.cs",
+      "fluxos": [
+        "F02"
+      ],
+      "testes": [
+        "backend/Tests/Services/LoanDomainRulesTests.cs"
+      ],
+      "justificativa": "Regras centrais de empréstimo."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/LoanDecisionService.cs",
+      "fluxos": [
+        "F02"
+      ],
+      "testes": [
+        "backend/Tests/Integration/LoanDecisionPersistenceTests.cs",
+        "backend/Tests/Services/LoanDecisionServiceTests.cs"
+      ],
+      "justificativa": "Decisão e persistência."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/LoanReturnService.cs",
+      "fluxos": [
+        "F02"
+      ],
+      "testes": [
+        "backend/Tests/Integration/LoanReturnCharacterizationTests.cs"
+      ],
+      "justificativa": "Devolução e estoque."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Controllers/ProdutosController.cs",
+      "fluxos": [
+        "F03",
+        "F04"
+      ],
+      "testes": [
+        "backend/Tests/Controllers/ProdutosControllerTests.cs"
+      ],
+      "justificativa": "Operações e autorização de produtos."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Controllers/LotesController.cs",
+      "fluxos": [
+        "F03"
+      ],
+      "testes": [
+        "backend/Tests/Integration/LoteInventoryLinkTests.cs",
+        "backend/Tests/Services/LoteValidationTests.cs",
+        "backend/Tests/Controllers/LoteControllerBranchTests.cs"
+      ],
+      "justificativa": "Operações de lotes e estoque."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/ProdutoService.cs",
+      "fluxos": [
+        "F03",
+        "F04"
+      ],
+      "testes": [
+        "backend/Tests/Integration/ProductLifecycleTests.cs",
+        "backend/Tests/Services/ProdutoServiceBranchTests.cs"
+      ],
+      "justificativa": "Gestão e consulta de produtos."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/LoteService.cs",
+      "fluxos": [
+        "F03"
+      ],
+      "testes": [
+        "backend/Tests/Services/LoteValidationTests.cs"
+      ],
+      "justificativa": "Validação dos lotes."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/ProductStockAlertRule.cs",
+      "fluxos": [
+        "F03",
+        "F04"
+      ],
+      "testes": [
+        "backend/Tests/Services/ProductStockAlertRuleTests.cs"
+      ],
+      "justificativa": "Decisões de alertas de estoque.",
+      "coberturaRamos": {
+        "status": "nao-aplicavel",
+        "justificativa": "A regra contém somente a expressão de comparação Quantidade < QuantidadeMinima em uma expression tree, sem if, switch ou ternário; os relatórios Cobertura confirmam apenas branch=false. Os testes cobrem valores abaixo, iguais e acima do mínimo, mas a métrica de branches não se aplica a esta fonte."
+      }
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/ProductLifecycleService.cs",
+      "fluxos": [
+        "F03"
+      ],
+      "testes": [
+        "backend/Tests/Integration/ProductLifecycleTests.cs",
+        "backend/Tests/Services/ProductLifecycleServiceTests.cs"
+      ],
+      "justificativa": "Transições de materiais."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/ProductEffectiveOutflowQuery.cs",
+      "fluxos": [
+        "F03",
+        "F04"
+      ],
+      "testes": [
+        "backend/Tests/Integration/ProductEffectiveOutflowTests.cs"
+      ],
+      "justificativa": "Consulta de saídas efetivas."
+    },
+    {
+      "modulo": "backend",
+      "caminho": "backend/LabSolos-Server-DotNet8/Services/Security/ProductHistoryAccessService.cs",
+      "fluxos": [
+        "F04"
+      ],
+      "testes": [
+        "backend/Tests/Integration/ProductHistoryScopeTests.cs",
+        "backend/Tests/Services/ProductHistoryAccessServiceTests.cs"
+      ],
+      "justificativa": "Permissão de consulta de histórico."
+    }
+  ]
+}

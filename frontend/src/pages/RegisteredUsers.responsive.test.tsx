@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -156,6 +156,66 @@ describe('usuarios cadastrados responsivos', () => {
       screen.getByRole('button', { name: 'Alterar e-mail de Bruno Souza' })
     );
     expect(screen.getByLabelText('Novo e-mail')).toHaveValue('bruno.novo@example.com');
+  });
+
+  it('filtra por status e nível, busca sem diferenciar maiúsculas e inverte a ordem', async () => {
+    renderPage();
+
+    const list = await screen.findByRole('list', { name: 'Usuários cadastrados' });
+    const filter = screen.getByRole('combobox', { name: 'Filtrar usuários' });
+    const search = screen.getByRole('textbox', { name: 'Pesquisar' });
+
+    fireEvent.change(filter, { target: { value: 'Desabilitado' } });
+    expect(within(list).getByText('Bruno Souza')).toBeInTheDocument();
+    expect(within(list).queryByText('Ana Silva')).not.toBeInTheDocument();
+
+    fireEvent.change(filter, { target: { value: 'Mentor' } });
+    expect(within(list).getByText('Bruno Souza')).toBeInTheDocument();
+    expect(within(list).queryByText('Carla Lima')).not.toBeInTheDocument();
+
+    fireEvent.change(filter, { target: { value: 'todos' } });
+    fireEvent.change(search, { target: { value: 'ANA' } });
+    expect(within(list).getByText('Ana Silva')).toBeInTheDocument();
+    expect(within(list).queryByText('Bruno Souza')).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'ninguém' } });
+    expect(within(list).getByText('Nenhum dado disponível para exibição.')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+
+    const firstRowBeforeSort = within(list).getAllByRole('listitem')[0];
+    expect(firstRowBeforeSort).toHaveTextContent('Ana Silva');
+    fireEvent.click(screen.getByRole('button', { name: 'Inverter ordem' }));
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Carla Lima');
+  });
+
+  it('usa os rótulos neutros do relatório quando os dados da pessoa responsável estão ausentes', async () => {
+    usersApi.getUserById.mockResolvedValueOnce({});
+    renderPage();
+
+    await screen.findByText('Ana Silva');
+    fireEvent.click(screen.getByRole('button', { name: 'Opções de exportação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
+
+    await waitFor(() => expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), 'usuarios_cadastrados.pdf'));
+  });
+
+  it('mantém a lista quando a consulta da assinatura falha e usa a rota padrão para outro papel', async () => {
+    usersApi.getRegisteredUsers.mockResolvedValueOnce([
+      ...users,
+      { ...users[0], id: 44, nomeCompleto: 'Outro perfil', nivelUsuario: 'Visitante' },
+    ]);
+    usersApi.getUserById.mockRejectedValueOnce(new Error('Falha sintética'));
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar o usuário'
+    );
+    expect(screen.getByText('Outro perfil')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Abrir Outro perfil' })).toHaveAttribute(
+      'href',
+      '/admin/view-class?id=44'
+    );
   });
 
   it('preserva e mostra o e-mail vigente quando a alteração administrativa cai em carência', async () => {

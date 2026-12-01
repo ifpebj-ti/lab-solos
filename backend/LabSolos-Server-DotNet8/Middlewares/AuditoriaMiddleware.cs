@@ -146,10 +146,6 @@ public sealed class AuditoriaMiddleware
 
     private static string ObterCorrelationId(HttpContext context)
     {
-        var traceId = Activity.Current?.TraceId.ToString();
-        if (!string.IsNullOrWhiteSpace(traceId))
-            return traceId;
-
         var requestId = context.TraceIdentifier;
         return AuditoriaEventCatalog.ReferenciaSegura(requestId)
             ? requestId

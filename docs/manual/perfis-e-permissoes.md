@@ -4,11 +4,11 @@ Esta página resume as áreas e opções que aparecem para cada perfil. O menu �
 
 Volte ao [índice do manual](README.md#visao-geral), consulte [Acesso e conta](acesso-e-conta.md#j04-primeiro-acesso) ou abra [Solução de problemas](solucao-de-problemas.md#j11-falhas) quando uma opção não puder ser usada.
 
-Versão do manual: `2026-10-13.1`
+Versão do manual: `2026-11-30.1`
 
 Produto validado: `8c2a8bd173723b8b154aad03da2f511499fbb83b`
 
-Atualizado em: `2026-10-13`
+Atualizado em: `2026-11-30`
 
 Responsável pela revisão: `nathannmvr`
 
@@ -31,8 +31,8 @@ As linhas abaixo consolidam o que cada perfil pode encontrar no menu e nas telas
 | Perfil | Entrada visível | Opções ou ações que podem aparecer | Limite para o leitor |
 | --- | --- | --- | --- |
 | Administrador | **Produtos** | **Meus Produtos**, **Adicionar**, **Alertas**; consultar material, adicionar e editar quando o controle estiver disponível | O histórico do material pode ser consultado, mas este manual não promete gráficos ou filtros que ainda não foram confirmados. Veja [gerenciar materiais](administrador.md#j07-materiais-admin). |
-| Administrador | **Usuários** | **Ver todos**, **Aprovar/Reprovar**; pesquisar, ordenar, filtrar e usar **Habilitar** ou **Desabilitar** para outro usuário quando a tela oferecer o controle | O alcance exato das solicitações retornadas pela tela de aprovação ainda depende de exercício. Não trate essa tela como garantia de que todos os cadastros pendentes aparecerão. Veja [aprovar cadastros](administrador.md#j03-aprovacao-admin). |
-| Administrador | **Empréstimos** | **Solicitações**, **Histórico**; **Aprovar**, **Recusar** e **Registrar Devolução** quando a situação do registro permitir | A decisão e a devolução são ações administrativas. Confira o status antes de confirmar e veja [decidir empréstimos](administrador.md#j09-emprestimos-admin). |
+| Administrador | **Usuários** | **Ver todos**, **Solicitações de cadastro**; pesquisar, ordenar, filtrar e usar **Habilitar** ou **Desabilitar** para outro usuário quando a tela oferecer o controle | O alcance exato das solicitações retornadas pela tela de aprovação ainda depende de exercício. Não trate essa tela como garantia de que todos os cadastros pendentes aparecerão. Veja [aprovar cadastros](administrador.md#j03-aprovacao-admin). |
+| Administrador | **Empréstimos** | **Pedidos de empréstimo**, **Histórico**; **Aprovar**, **Recusar** e **Registrar Devolução** quando a situação do registro permitir | A decisão e a devolução são ações administrativas. Confira o status antes de confirmar e veja [decidir empréstimos](administrador.md#j09-emprestimos-admin). |
 | Administrador | **Auditoria** | A opção pode aparecer no menu | O escopo desta opção não está definido para as jornadas J01–J11. Ela fica registrada como pendência e não recebe instrução operacional neste manual. |
 | Administrador | **Conta** | Consultar a conta e selecionar **Sair** | **Sair** encerra a sessão; para primeiro acesso e credenciais, veja [Acesso e conta](acesso-e-conta.md#j04-primeiro-acesso). |
 | Mentor | **Minha turma** | Consultar dependentes e vínculos; **Desativar Mentorado** quando o controle estiver disponível; abrir histórico ou perfil relacionado | A tela destinada a desativados apresenta uma incompatibilidade conhecida e não deve ser tratada como garantia de que a lista correta será exibida. Veja [turma e vínculos](mentor.md#j10-turma-mentor). |
@@ -67,7 +67,7 @@ Sem sessão válida, os recursos protegidos exigem novo login. Em consultas indi
 
 **Pré-requisitos:** sessão habilitada e solicitação pendente no conjunto retornado pela tela; para o Mentor, o pedido deve pertencer ao vínculo sob sua responsabilidade.
 
-**Onde começar:** Administrador em **Usuários > Aprovar/Reprovar**; Mentor em **Solicitações**.
+**Onde começar:** Administrador em **Usuários > Solicitações de cadastro**; Mentor em **Solicitações**.
 
 **Passos:**
 
@@ -87,7 +87,7 @@ Sem sessão válida, os recursos protegidos exigem novo login. Em consultas indi
 
 **Pré-requisitos:** haver uma solicitação dentro do conjunto retornado pela tela de aprovação.
 
-**Onde começar:** **Usuários > Aprovar/Reprovar**.
+**Onde começar:** **Usuários > Solicitações de cadastro**.
 
 **Ação visível:** revisar a linha e selecionar **Aprovar** ou **Recusar**.
 

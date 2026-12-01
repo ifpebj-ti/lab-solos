@@ -173,6 +173,37 @@ describe('acompanhamento responsivo', () => {
     expect(within(list).getByText('Produto somente em estoque')).toBeInTheDocument();
     expect(within(list).getByText('Produto com os dois motivos')).toBeInTheDocument();
     expect(within(list).queryByText('Produto somente em validade')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inverter ordem' }));
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Produto com os dois motivos'
+    );
+  });
+
+  it('diferencia inventário sem alertas de alerta sem correspondência e conserva o rótulo neutro', async () => {
+    productApi.getAdminProductCatalog.mockResolvedValueOnce([]);
+    const { unmount } = render(
+      <MemoryRouter>
+        <FollowUp />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Nenhum alerta de produto encontrado.')).toBeInTheDocument();
+    expect(screen.getByText(/Os alertas aparecerão aqui/)).toBeInTheDocument();
+    unmount();
+
+    productApi.getAdminProductCatalog.mockResolvedValueOnce([
+      product(301, '', ['validade']),
+    ]);
+    render(
+      <MemoryRouter>
+        <FollowUp />
+      </MemoryRouter>
+    );
+
+    const list = await screen.findByRole('list', { name: 'Produtos em alerta' });
+    expect(within(list).getByText('Não corresponde')).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum alerta de produto encontrado.')).not.toBeInTheDocument();
   });
 
   it('apresenta estado vazio para busca sem correspondência', async () => {

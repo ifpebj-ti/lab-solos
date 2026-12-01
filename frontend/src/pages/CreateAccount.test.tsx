@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApplicationError } from '@/errors/applicationError';
 import { createMentor } from '@/integration/Auth';
+import { ThemeContext } from '@/theme/themeContext';
 import CreateAccount from './CreateAccount';
 
 vi.mock('@/integration/Auth', () => ({
@@ -37,6 +38,9 @@ vi.mock('@/components/ui/select', () => ({
       <button type='button' onClick={() => onValueChange('mentorado')}>
         Selecionar Mentorado
       </button>
+      <button type='button' onClick={() => onValueChange('coordenador')}>
+        Selecionar papel inválido
+      </button>
       {children}
     </div>
   ),
@@ -56,8 +60,14 @@ function renderCreateAccount() {
   return render(
     <MemoryRouter>
       <CreateAccount />
+      <LocationProbe />
     </MemoryRouter>
   );
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid='location'>{location.pathname}</div>;
 }
 
 function fillValidForm({
@@ -271,6 +281,91 @@ describe('CreateAccount', () => {
 
     expect(await screen.findByText(/As senhas n.o coincidem/i)).toBeVisible();
     expect(createMentor).not.toHaveBeenCalled();
+  });
+
+  it('não associa campos remotos desconhecidos nem mensagens vazias a campos do cadastro', async () => {
+    vi.mocked(createMentor).mockRejectedValue(
+      createApplicationError({
+        category: 'validation',
+        message: 'SENTINELA_REMOTA',
+        fieldErrors: {
+          campoInterno: ['Não deve aparecer no cadastro.'],
+          email: [],
+        },
+        retryable: false,
+      })
+    );
+    renderCreateAccount();
+    fillValidForm();
+
+    fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
+
+    const summary = await screen.findByRole('alert', {
+      name: /N.o foi poss.vel cadastrar o usu.rio/i,
+    });
+    expect(summary).not.toHaveTextContent('SENTINELA_REMOTA');
+    expect(screen.getByRole('textbox', { name: /^email$/i })).not.toHaveAttribute(
+      'aria-invalid',
+      'true'
+    );
+  });
+
+  it('ignora um papel que não faz parte das opções de cadastro', () => {
+    renderCreateAccount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar papel inválido' }));
+
+    expect(
+      screen.queryByRole('textbox', { name: /email do responsável/i })
+    ).not.toBeInTheDocument();
+    expect(createMentor).not.toHaveBeenCalled();
+  });
+
+  it('conclui o fluxo quando a integração responde sem o status de criação', async () => {
+    vi.mocked(createMentor).mockResolvedValue({ status: 202 } as never);
+    renderCreateAccount();
+    fillValidForm();
+
+    fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/'));
+    expect(createMentor).toHaveBeenCalledOnce();
+  });
+
+  it('preserva um erro específico de responsável enviado pelo servidor', async () => {
+    vi.mocked(createMentor).mockRejectedValueOnce(
+      createApplicationError({
+        category: 'validation',
+        code: 'registration_responsible_invalid',
+        message: 'Os dados informados precisam de revisão.',
+        fieldErrors: { emailMentor: ['O vínculo informado precisa ser revisado.'] },
+        retryable: false,
+      })
+    );
+    renderCreateAccount();
+    fillValidForm({ type: 'mentorado', responsibleEmail: 'mentor@example.org' });
+
+    fireEvent.click(screen.getByRole('button', { name: /criar conta/i }));
+
+    expect(
+      await screen.findByText('O vínculo informado precisa ser revisado.', {
+        selector: '#emailMentor-error',
+      })
+    ).toBeVisible();
+  });
+
+  it('mostra o controle de tema quando o contexto do aplicativo está disponível', () => {
+    render(
+      <ThemeContext.Provider
+        value={{ theme: 'light', setTheme: vi.fn(), toggleTheme: vi.fn() }}
+      >
+        <MemoryRouter>
+          <CreateAccount />
+        </MemoryRouter>
+      </ThemeContext.Provider>
+    );
+
+    expect(screen.getByRole('button', { name: 'Mudar para tema escuro' })).toBeInTheDocument();
   });
 
   it('não solicita responsável para Mentor e envia o papel escolhido', async () => {

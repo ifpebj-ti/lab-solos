@@ -1,0 +1,126 @@
+# Observabilidade local do LabOn
+
+Este overlay prepara Prometheus para métricas, Tempo para traces, Grafana para consulta e node-exporter para sinais de CPU, memória, disco e carga do host. O OpenTelemetry Collector recebe OTLP somente pela rede privada já usada pelo backend e aplica uma lista explícita de remoção de atributos antes de exportar. As imagens são fixadas por versão e digest.
+
+## Rede e acesso
+
+`compose.yml` é um arquivo de extensão de `docker-compose-prod.yml`. Execute os comandos a partir de `/opt/labon` e sempre liste o Compose de produção primeiro. A definição parcial de `backend` ativa a instrumentação e define `http://otel-collector:4318`; as demais opções e redes do backend continuam vindo do arquivo de produção. O collector conecta-se à rede Docker privada `labon_private_network` por padrão. Se o projeto Compose foi criado com outro nome, configure `LABON_PRIVATE_NETWORK` no arquivo privado de ambiente.
+
+Grafana publica somente `127.0.0.1:3000`. Prometheus, Tempo, node-exporter e as portas OTLP/Prometheus do collector não têm portas no host. A rede `observability` é interna ao Docker. O Grafana exige login, desativa acesso anônimo e cadastro, e recebe a senha inicial por um arquivo Compose secret. Não exponha a porta 3000 em outra interface nem configure uma rota no Caddy.
+
+O node-exporter roda sem privilégios, com capabilities removidas, filesystem de contêiner somente leitura e mounts de `/proc`, `/sys` e `/` do host em leitura. Não monta o socket do Docker. O perfil define limites de memória total de aproximadamente 800 MiB e CPU total de 1,85 núcleo. Isso é um teto de configuração, não uma medição de consumo ou prova de que a VM tem capacidade disponível. Confirme memória e disco antes de ativar o overlay.
+
+## Preparar segredo e configuração
+
+1. Armazene uma senha administrativa forte no gerenciador aprovado pela equipe. Não coloque o valor em argumentos, histórico do shell, repositório, issue ou relatório.
+2. Na VM, crie um arquivo legível pelo UID 472 usado pelo Grafana e restrito aos operadores:
+
+   ```bash
+   sudo install -d -o root -g 472 -m 0750 /opt/labon/secrets
+   sudoedit /opt/labon/secrets/grafana-admin-password
+   sudo chown root:472 /opt/labon/secrets/grafana-admin-password
+   sudo chmod 0440 /opt/labon/secrets/grafana-admin-password
+   ```
+
+3. Copie `infra/observability/.env.example` para `infra/observability/.env`, confirme o caminho do arquivo e o nome real da rede privada, e restrinja a leitura:
+
+   ```bash
+   install -m 0600 infra/observability/.env.example infra/observability/.env
+   ```
+
+   O arquivo contém apenas caminhos e nomes de rede; não adicione a senha nele. O Compose lê o secret diretamente do arquivo indicado por `GRAFANA_ADMIN_PASSWORD_FILE`.
+
+## Conferir e ativar em ambiente preparado
+
+Use uma janela aprovada, confirme o backup e a capacidade disponível. Teste primeiro em ambiente isolado com dados sintéticos. A configuração combinada pode ser validada sem iniciar contêineres:
+
+```bash
+docker compose \
+  --env-file /opt/labon/.env \
+  --env-file /opt/labon/infra/observability/.env \
+  -f /opt/labon/docker-compose-prod.yml \
+  -f /opt/labon/infra/observability/compose.yml \
+  config --quiet
+```
+
+Depois de revisar a saída sem imprimir configuração não sanitizada, ative o backend instrumentado e os serviços de consulta:
+
+```bash
+docker compose \
+  --env-file /opt/labon/.env \
+  --env-file /opt/labon/infra/observability/.env \
+  -f /opt/labon/docker-compose-prod.yml \
+  -f /opt/labon/infra/observability/compose.yml \
+  up -d backend otel-collector prometheus tempo node-exporter grafana
+```
+
+O `backend` será recriado com a exportação ligada. Não execute esse comando em produção sem a janela e a verificação de capacidade aprovadas. O overlay não foi implantado como parte desta tarefa.
+
+Confira o estado sem imprimir variáveis de ambiente ou configuração:
+
+```bash
+docker compose --env-file /opt/labon/.env --env-file /opt/labon/infra/observability/.env \
+  -f /opt/labon/docker-compose-prod.yml -f /opt/labon/infra/observability/compose.yml ps
+ss -ltn | grep '127.0.0.1:3000'
+curl --fail --silent --show-error http://127.0.0.1:3000/api/health
+curl --silent --output /dev/null --write-out '%{http_code}\n' \
+  http://127.0.0.1:3000/api/admin/settings
+```
+
+O listener deve aparecer em `127.0.0.1:3000`, nunca em `0.0.0.0:3000` ou no
+endereço público. A saúde deve responder HTTP 200 e a chamada anônima ao
+endpoint administrativo deve responder HTTP 401. Esses são comandos de
+verificação pós-implantação; a validação local do Compose não comprova esses
+resultados.
+Para consultar a interface, abra um túnel SSH autenticado a partir da estação do operador:
+
+```bash
+ssh -N -L 3000:127.0.0.1:3000 ubuntu@<endereco-da-vm>
+```
+
+Então acesse `http://127.0.0.1:3000` e entre com a conta administrativa Grafana. O dashboard provisionado `LabOn — Operação` apresenta volume por rota/status, latência p95, CPU e memória do host. O datasource Tempo permite pesquisar traces por trace ID. Registre apenas identificadores sintéticos e resultados agregados; não anexe traces brutos ou dados de usuários.
+
+Antes de ativar a stack, verifique os recursos disponíveis na VM e o espaço do
+filesystem onde o Docker mantém os volumes:
+
+```bash
+free -h
+df -h /var/lib/docker
+```
+
+## Retenção e exclusões
+
+Prometheus retém no máximo sete dias e 1 GiB, o que ocorrer primeiro. Tempo retém traces por 168 horas. Os três armazenamentos usam volumes separados. O collector remove caminho/query de URL, IP, usuário, SQL, corpo, mensagem de exceção e cabeçalhos de autorização. A instrumentação da API também usa somente método, rota parametrizada, status, duração e correlação criada no servidor. Esses filtros devem ser preservados ao atualizar a configuração.
+
+Retenção limitada não substitui revisão periódica do espaço em disco. A remoção dos serviços preserva os volumes; a exclusão dos volumes apaga o histórico operacional e exige decisão explícita do responsável.
+
+## Reversão e diagnóstico
+
+Para desligar a instrumentação da API, recrie apenas o backend usando o Compose de produção, sem o override, e em seguida pare os serviços de observabilidade:
+
+```bash
+docker compose --env-file /opt/labon/.env -f /opt/labon/docker-compose-prod.yml up -d backend
+docker compose --env-file /opt/labon/.env --env-file /opt/labon/infra/observability/.env \
+  -f /opt/labon/docker-compose-prod.yml -f /opt/labon/infra/observability/compose.yml \
+  stop otel-collector prometheus tempo node-exporter grafana
+```
+
+Para diagnóstico local, consulte logs limitados dos serviços sem acompanhar
+indefinidamente nem copiar valores de ambiente:
+
+```bash
+docker compose --env-file /opt/labon/.env --env-file /opt/labon/infra/observability/.env \
+  -f /opt/labon/docker-compose-prod.yml -f /opt/labon/infra/observability/compose.yml \
+  logs --tail 200 --timestamps grafana prometheus tempo otel-collector node-exporter
+```
+Isso mantém os volumes para eventual retomada. Não use `down -v`. Consulte localmente os logs de cada serviço e compartilhe somente o código de falha, horário, versão e resumo sanitizado. Ausência de amostras pode indicar collector inativo, rota não resolvida, endpoint incorreto ou scrape indisponível; confirme a saúde de cada componente sem copiar saída que contenha ambiente ou segredos.
+
+## Validação local
+
+Os contratos estáticos ficam em `../../.github/scripts/tests/test_observability_stack.py` e podem ser executados com:
+
+```bash
+python -m unittest discover -s .github/scripts/tests -p test_observability_stack.py -v
+```
+
+O teste de configuração deve combinar o Compose de produção e este overlay, com as variáveis de exemplo e um arquivo de senha temporário vazio. `config --quiet` valida o merge e a sintaxe do Compose; não comprova que as imagens iniciam, que a capacidade é suficiente, nem que há métricas ou traces no ambiente.
