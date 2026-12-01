@@ -166,7 +166,7 @@ def _compose_command() -> list[str]:
 def _compose_environment(password_path: Path) -> dict[str, str]:
     environment = os.environ.copy()
     environment.update({
-        "LABON_PRIVATE_NETWORK": f"{PROJECT_NAME}_e2e_private",
+        "LABON_PRIVATE_NETWORK": f"{PROJECT_NAME}_e2e_private_{secrets.token_hex(6)}",
         "GRAFANA_ADMIN_PASSWORD_FILE": str(password_path),
         "E2E_BACKEND_PORT": "18080",
         "E2E_SMTP_PORT": "18025",
@@ -176,6 +176,20 @@ def _compose_environment(password_path: Path) -> dict[str, str]:
         "E2E_SEED_ADMIN_PASSWORD": SEED_ADMIN_PASSWORD,
     })
     return environment
+
+
+def _create_private_network(environment: dict[str, str]) -> None:
+    """Create the shared Compose network as an internal, disposable network."""
+    name = environment.get("LABON_PRIVATE_NETWORK", "")
+    expected_prefix = f"{PROJECT_NAME}_e2e_private_"
+    if not re.fullmatch(re.escape(expected_prefix) + r"[0-9a-f]{12}", name):
+        raise LabError("private Compose network name is invalid")
+    _run(
+        ["docker", "network", "create", "--driver", "bridge", "--internal", name],
+        env=environment,
+        timeout=30,
+        label="Private Compose network creation",
+    )
 
 
 def _compose_container_states(environment: dict[str, str]) -> str:
@@ -336,7 +350,17 @@ def _validate_compose_config(config: dict[str, Any]) -> None:
     networks = config.get("networks", {})
     if set(networks) != {"e2e_private", "e2e_public", "observability", "observability_backend"}:
         raise LabError("Compose config contains an unexpected network")
-    for name in ("e2e_private", "e2e_public", "observability"):
+    private_network = networks.get("e2e_private", {})
+    if private_network.get("external") is not True or private_network.get("internal") is not True:
+        raise LabError("synthetic private network must be external and internal")
+    if not re.fullmatch(
+        re.escape(f"{PROJECT_NAME}_e2e_private_") + r"[0-9a-f]{12}",
+        str(private_network.get("name", "")),
+    ):
+        raise LabError("synthetic private network name is invalid")
+    if networks.get("observability_backend", {}).get("external") is not True:
+        raise LabError("observability backend network must use the isolated external network")
+    for name in ("e2e_public", "observability"):
         if networks.get(name, {}).get("internal") is not True:
             raise LabError("Compose config includes a network with external egress")
     if networks["observability_backend"].get("name") != networks["e2e_private"].get("name"):
@@ -644,10 +668,14 @@ def _run_lab() -> Path:
     password_path, grafana_password = _create_password_file()
     environment = _compose_environment(password_path)
     lab_started = False
+    private_network_created = False
     cleanup_failed = False
     try:
         print("Validating the isolated Compose configuration.")
         _validate_compose_files(environment)
+        print("Creating an internal network for the synthetic lab.")
+        _create_private_network(environment)
+        private_network_created = True
         print("Building and starting the synthetic stack.")
         lab_started = True
         _run(_compose_command() + ["up", "--detach", "--build", "--wait", "--wait-timeout", "300"],
@@ -719,6 +747,16 @@ def _run_lab() -> Path:
                 _run(_compose_command() + ["down", "--volumes", "--remove-orphans", "--timeout", "30"],
                      env=environment, timeout=90, label="Compose teardown")
             except LabError:
+                cleanup_failed = True
+        if private_network_created:
+            result = _run(
+                ["docker", "network", "rm", environment["LABON_PRIVATE_NETWORK"]],
+                env=environment,
+                timeout=30,
+                label="Private Compose network cleanup",
+                check=False,
+            )
+            if result.returncode != 0:
                 cleanup_failed = True
         if not cleanup_failed:
             try:

@@ -9,5 +9,8 @@ services:
 
 networks:
   # Keep every E2E container on an isolated network with no external gateway.
+  e2e_private:
+    name: ${LABON_PRIVATE_NETWORK:?the isolated private lab network must be named}
+    external: true
   e2e_public:
     internal: true

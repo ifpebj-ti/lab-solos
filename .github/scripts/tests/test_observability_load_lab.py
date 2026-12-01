@@ -77,6 +77,23 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))
         self.assertEqual(["127.0.0.1:3000:3000"],
                          observability["services"]["grafana"]["ports"])
+        self.assertIn("--internal", RUNNER.read_text(encoding="utf-8"))
+        self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
+        network_contract = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]["e2e_private"]
+        self.assertTrue(network_contract["external"])
+
+    def test_private_network_creation_is_internal_and_uses_unique_name(self):
+        runner = self.load_runner()
+        environment = runner._compose_environment(Path("/tmp/password"))
+        network_name = environment["LABON_PRIVATE_NETWORK"]
+        self.assertRegex(network_name, r"^labon-observability-lab_e2e_private_[0-9a-f]{12}$")
+        with mock.patch.object(runner, "_run") as run:
+            runner._create_private_network(environment)
+        command = run.call_args.args[0]
+        self.assertEqual(
+            ["docker", "network", "create", "--driver", "bridge", "--internal", network_name],
+            command,
+        )
 
     def test_tempo_config_matches_monolithic_v3_schema_and_keeps_seven_day_retention(self):
         tempo = self.required_yaml(TEMPO_CONFIG)
