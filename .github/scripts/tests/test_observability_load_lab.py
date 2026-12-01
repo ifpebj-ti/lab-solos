@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / ".github/workflows/observability-load-lab.yml"
 COMPOSE = ROOT / "docker-compose-observability-lab.yml"
 RUNNER = ROOT / ".github/scripts/run_observability_load_lab.py"
+TEMPO_CONFIG = ROOT / "infra/observability/tempo.yml"
 
 
 class ObservabilityLoadLabTests(unittest.TestCase):
@@ -76,6 +77,15 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))
         self.assertEqual(["127.0.0.1:3000:3000"],
                          observability["services"]["grafana"]["ports"])
+
+    def test_tempo_config_matches_monolithic_v3_schema_and_keeps_seven_day_retention(self):
+        tempo = self.required_yaml(TEMPO_CONFIG)
+        self.assertNotIn("ingester", tempo)
+        self.assertNotIn("compactor", tempo)
+        self.assertEqual("5m", tempo["live_store"]["max_block_duration"])
+        compaction = tempo["backend_scheduler"]["provider"]["compaction"]["compaction"]
+        self.assertEqual("168h", compaction["block_retention"])
+        self.assertEqual("1h", compaction["compacted_block_retention"])
 
     def test_runner_is_local_only_runs_bounded_scenarios_and_tears_down(self):
         self.assertTrue(RUNNER.is_file(), "lab runner is missing")
