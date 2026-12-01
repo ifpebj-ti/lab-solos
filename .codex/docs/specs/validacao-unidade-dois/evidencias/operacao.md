@@ -37,3 +37,27 @@ Até obter essas evidências, a tarefa permanece bloqueada; o HTTP 200 não repr
 
 - `git diff --check -- infra/oci/README.md`: passou.
 - `python -m unittest discover -s .github/scripts/tests -p "test_delivery_docs*.py" -v`: 24 testes, 11 erros ao executar `git init` em repositórios temporários e um teste ignorado por daemon Docker indisponível. A falha ocorreu na preparação das fixtures; não comprova regressão no guia. O workflow `documentation-quality.yml` é acionado em pull requests para `develop`.
+
+## Retomada da verificação em 2026-12-01
+
+- Horário: 04:35 UTC−03:00.
+- Repositório: `ifpebj-ti/lab-solos`; revisão local de trabalho da PR #528.
+- Verificação objetiva inicial: o registro anterior cobria somente 30/11; não havia evidência de uma nova tentativa em 01/12. Os critérios operacionais continuavam sem confirmação atual.
+- Project #41: item #526 encontrado como `In Progress`, atribuído a `nathannmvr`; status persistido antes da verificação.
+
+| Verificação somente de leitura | Resultado atual | Limitação |
+|---|---|---|
+| `oci --version` | OCI CLI 3.94.0 | Presença do executável não comprova autenticação ou alcance da API. |
+| `oci os ns get --profile DEFAULT --connection-timeout 5 --read-timeout 5 --no-retry` | No PowerShell, falhou no preflight local ao carregar `Get-Acl` de `Microsoft.PowerShell.Security`; não houve resposta com namespace. O processo permaneceu ativo por mais de 35 s e foi interrompido. Em `cmd.exe`, a mesma consulta ficou sem saída por mais de 20 s e foi interrompida com código 1. | As falhas ocorreram antes de confirmar autenticação ou conectividade da API; não são evidência de indisponibilidade OCI. Nenhum comando de alteração foi enviado. |
+| SSH em modo não interativo com chave local, `StrictHostKeyChecking=yes` e `ConnectTimeout=8` para `ubuntu@labon.nmvr.me` | Conexão expirou na porta 22 (exit 255). | Não chegou à autenticação da chave; não permite concluir que a VM esteja indisponível. |
+| `docker version --format '{{.Server.Version}}'` | Não conectou ao daemon Docker Desktop local; o endpoint `npipe://./pipe/dockerDesktopLinuxEngine` não existe. | Nenhum ambiente controlado de ensaio foi identificado; deploy e reinício não foram executados. |
+| GET de `https://labon.nmvr.me/api/System/health`, limite de 15 s, corpo descartado | Timeout após 15 s (HTTP 000; curl 28). | O HTTP 200 observado em 30/11 não foi confirmado nesta tentativa; nenhum status de produção pode ser inferido. |
+
+Nenhum deploy, reinício ou alteração de produção foi realizado. Não foram coletados valores de configuração, saídas brutas, segredos, logs ou dados pessoais. A tarefa permanece bloqueada por dois pré-requisitos acionáveis: corrigir o preflight local de ACL/configuração da CLI OCI e restaurar um caminho SSH verificável; depois, identificar um ambiente isolado com daemon disponível para o ensaio. A versão implantada, serviços, leitura de logs e critério de painel continuam sem evidência.
+
+### Validação documental desta retomada
+
+- `git diff --check -- infra/oci/README.md .codex/docs/specs/validacao-unidade-dois/evidencias/operacao.md`: passou.
+- Primeira execução de `python -B -m unittest discover -s .github/scripts/tests -p 'test_delivery_docs*.py' -v`, sem ajuste de configuração Git: 24 testes, 11 erros em `git init` das fixtures e 1 skip por daemon Docker indisponível.
+- Reexecução com configuração temporária apenas para o processo (`GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=core.autocrlf`, `GIT_CONFIG_VALUE_0=false`): 24 testes executados, 23 aprovados e 1 skip por daemon Docker indisponível.
+- `git diff --check -- infra/oci/README.md .codex/docs/specs/validacao-unidade-dois/evidencias/operacao.md .codex/docs/specs/validacao-unidade-dois/tasks.md`: passou.

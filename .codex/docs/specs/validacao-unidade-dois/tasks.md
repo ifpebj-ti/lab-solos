@@ -3,7 +3,7 @@
 - Status: parcial — T001–T004 bloqueadas; T005 concluída com snapshot de CI e alternativa pública verificada.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-11-30
+- Atualizado em: 2026-12-01
 
 ## Ondas de execução
 | Onda | Tarefas | Segurança |
@@ -101,3 +101,4 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 
 | 2026-11-30 | T005 | Concluída | Índice validado; PR pública HTTP 200; execução documental local 24 testes aprovados e 1 ignorado por Docker indisponível | Run 46541850812 concluiu com sucesso na tentativa 2; cobertura crítica ≥90% em ambos os módulos e Browser security E2E passaram após reexecução. Critérios humanos/operacionais permanecem explicitamente pendentes. |
 | 2026-11-30 | T004 | Bloqueada | Matriz dos 6 fluxos e links internos válidos | Demos e review de 25/11 pendentes; ver evidências/fluxos.md. |
+| 2026-12-01 | T003 (retomada) | Bloqueada | OCI falhou no preflight local; SSH/health expiraram; sem daemon Docker; suíte documental 24 testes aprovados e 1 ignorado após configurar `core.autocrlf=false` somente no processo | Nenhuma alteração de produção. Ver retomada em evidências/operacao.md; item #526 permanece `In Progress`. |

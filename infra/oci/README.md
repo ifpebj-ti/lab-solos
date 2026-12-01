@@ -166,7 +166,7 @@ Revise os logs localmente e registre apenas resumo sanitizado. Para a saúde pú
 
 Para ensaiar deploy, reinício e demonstração, prepare um ambiente isolado e identificado com dados sintéticos, configuração e volumes próprios. Após conferir backup e pré-condições, execute o deploy da versão existente conforme a seção anterior. No ambiente de ensaio, execute `docker compose --env-file .env -f docker-compose-prod.yml restart` e repita `ps`, health e a jornada integrada; anote versão, data, perfis e resultado. O comando de reinício não aplica mudanças de configuração de contêiner. Não execute o ensaio ou reinício na produção como parte desta conferência.
 
-O gerenciamento descrito usa console OCI para a VM e Docker Compose por SSH para a stack; confirme separadamente se a avaliação exige um painel de contêineres específico. Registre também falhas e acesso indisponível, sem tratá-los como aprovação.
+O gerenciamento descrito usa console OCI para a VM e Docker Compose por SSH para a stack; confirme separadamente se a avaliação exige um painel de contêineres específico. Antes do ensaio, valide o perfil OCI com uma chamada somente de leitura e teste a conectividade SSH em modo não interativo, com verificação de host habilitada e limite de tempo. Se algum pré-requisito falhar, registre a saída sanitizada na evidência específica, mantenha a produção em modo somente leitura e não deduza versão, serviços ou logs a partir do health público. Não desabilite a verificação de host para contornar problemas de conexão. Registre falhas e acesso indisponível sem tratá-los como aprovação.
 
 ## Rollback e banco de dados
 
