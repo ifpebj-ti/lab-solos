@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using LabSolos_Server_DotNet8.Data.Context;
 using LabSolos_Server_DotNet8.Enums;
@@ -12,6 +13,10 @@ public sealed class ProductHistoryAccessServiceTests
 {
     private const int ProductId = 50;
     private static readonly DateTime FirstOutflow = new(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc);
+    private static readonly int[] AdministratorLoanIds = [104, 103, 102, 101, 100];
+    private static readonly int[] MentorLoanIds = [104, 102, 101];
+    private static readonly int[] MenteeLoanIds = [104, 102];
+    private static readonly int[] UnrelatedMenteeLoanIds = [103];
 
     [Fact]
     public async Task InvalidProductAndUntrustedOrAmbiguousSubjectsDoNotRevealHistory()
@@ -44,7 +49,7 @@ public sealed class ProductHistoryAccessServiceTests
         Assert.Equal(nameof(UnidadeMedida.Grama), administrator.UnidadeMedida);
         Assert.Equal(5, administrator.TotalEmprestimos);
         Assert.Equal(15m, administrator.TotalQuantidadeEmprestada);
-        Assert.Equal(new[] { 104, 103, 102, 101, 100 },
+        Assert.Equal(AdministratorLoanIds,
             administrator.Historico.Select(line => line.EmprestimoId).ToArray());
         Assert.Equal("Solicitante admin", RequesterName(administrator, 100));
         Assert.Equal("Mentor responsável", RequesterName(administrator, 101));
@@ -63,7 +68,7 @@ public sealed class ProductHistoryAccessServiceTests
         Assert.NotNull(mentor);
         Assert.Equal(3, mentor.TotalEmprestimos);
         Assert.Equal(10m, mentor.TotalQuantidadeEmprestada);
-        Assert.Equal(new[] { 104, 102, 101 }, mentor.Historico.Select(line => line.EmprestimoId).ToArray());
+        Assert.Equal(MentorLoanIds, mentor.Historico.Select(line => line.EmprestimoId).ToArray());
         Assert.Null(RequesterName(mentor, 101));
         Assert.Equal("Mentorada vinculada", RequesterName(mentor, 102));
         Assert.Equal("Mentorada vinculada", RequesterName(mentor, 104));
@@ -72,12 +77,12 @@ public sealed class ProductHistoryAccessServiceTests
         Assert.NotNull(mentee);
         Assert.Equal(2, mentee.TotalEmprestimos);
         Assert.Equal(8m, mentee.TotalQuantidadeEmprestada);
-        Assert.Equal(new[] { 104, 102 }, mentee.Historico.Select(line => line.EmprestimoId).ToArray());
+        Assert.Equal(MenteeLoanIds, mentee.Historico.Select(line => line.EmprestimoId).ToArray());
         Assert.All(mentee.Historico, line => Assert.Null(line.SolicitanteNome));
 
         var unrelatedMentee = await service.GetHistoryAsync(ProductId, Principal("4"));
         Assert.NotNull(unrelatedMentee);
-        Assert.Equal(new[] { 103 }, unrelatedMentee.Historico.Select(line => line.EmprestimoId).ToArray());
+        Assert.Equal(UnrelatedMenteeLoanIds, unrelatedMentee.Historico.Select(line => line.EmprestimoId).ToArray());
         Assert.Null(RequesterName(unrelatedMentee, 103));
     }
 
@@ -94,7 +99,9 @@ public sealed class ProductHistoryAccessServiceTests
         context.Produtos.Add(Product());
         await context.SaveChangesAsync();
 
-        var result = await CreateService(context).GetHistoryAsync(ProductId, Principal(actorId.ToString()));
+        var result = await CreateService(context).GetHistoryAsync(
+            ProductId,
+            Principal(actorId.ToString(CultureInfo.InvariantCulture)));
 
         Assert.Null(result);
     }
@@ -225,7 +232,7 @@ public sealed class ProductHistoryAccessServiceTests
         ResponsavelId = responsibleId
     };
 
-    private static Produto Product() => new Quimico
+    private static Quimico Product() => new()
     {
         Id = ProductId,
         NomeProduto = "Produto de histórico",

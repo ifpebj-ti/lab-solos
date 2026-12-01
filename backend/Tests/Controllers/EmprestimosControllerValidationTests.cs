@@ -19,6 +19,8 @@ namespace Tests.Controllers;
 
 public sealed class EmprestimosControllerValidationTests
 {
+    private static readonly int[] ExpectedLockedProductIds = [44];
+
     [Fact]
     public async Task CreationRequiresAnIdentifierClaim()
     {
@@ -224,7 +226,7 @@ public sealed class EmprestimosControllerValidationTests
     {
         harness.UnitOfWork.Verify(item => item.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Once);
         harness.UnitOfWork.Verify(item => item.LockProductsForMutationAsync(
-            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 44 })),
+            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(ExpectedLockedProductIds)),
             It.IsAny<CancellationToken>()), Times.Once);
         harness.UnitOfWork.Verify(item => item.CommitAsync(), Times.Never);
         harness.Transaction.Verify(item => item.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);

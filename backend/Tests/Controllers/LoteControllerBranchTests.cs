@@ -1,3 +1,4 @@
+using System.Globalization;
 using AutoMapper;
 using LabSolos_Server_DotNet8.Controllers;
 using LabSolos_Server_DotNet8.Data.Context;
@@ -19,6 +20,8 @@ namespace Tests.Controllers;
 
 public sealed class LoteControllerBranchTests
 {
+    private static readonly int[] MissingProductIds = [41];
+
     [Fact]
     public async Task InvalidLoteIsRejectedBeforeOpeningTransaction()
     {
@@ -48,7 +51,7 @@ public sealed class LoteControllerBranchTests
 
         AssertProductValidationError(result);
         unitOfWork.Verify(item => item.LockProductsForMutationAsync(
-            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 41 })),
+            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(MissingProductIds)),
             It.IsAny<CancellationToken>()), Times.Once);
         unitOfWork.Verify(item => item.CommitAsync(), Times.Never);
     }
@@ -165,7 +168,7 @@ public sealed class LoteControllerBranchTests
 
         var result = id == 404
             ? await controller.ObterLotePeloId(id)
-            : await controller.ObterLotePeloCodigo(id.ToString());
+            : await controller.ObterLotePeloCodigo(id.ToString(CultureInfo.InvariantCulture));
 
         Assert.IsType<NotFoundResult>(result);
     }

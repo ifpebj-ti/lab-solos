@@ -14,6 +14,8 @@ namespace Tests.Services;
 public sealed class LoanDecisionServiceTests
 {
     private static readonly DateTimeOffset FixedNow = new(2026, 11, 30, 16, 45, 0, TimeSpan.Zero);
+    private static readonly int[] ExpectedProductIds = [2, 3, 4];
+    private static readonly int[] ExpectedMovementQuantities = [4, 2, 1];
 
     [Fact]
     public async Task ApprovalDebitsAllProductsAndRecordsTheirMovementsInProductOrder()
@@ -22,7 +24,7 @@ public sealed class LoanDecisionServiceTests
         var expired = Product(3, 10, expiration: new DateTime(2026, 11, 29));
         var available = Product(4, 4, expiration: new DateTime(2026, 12, 1));
         var loan = PendingLoan(Item(4, available, 1), Item(3, expired, 2), Item(2, exhausted, 4));
-        var harness = CreateHarness(loan, [2, 3, 4]);
+        var harness = CreateHarness(loan, ExpectedProductIds);
         await using var context = harness.Context;
 
         var result = await harness.Service.DecideAsync(loan.Id, actorId: 77, approve: true);
@@ -40,8 +42,8 @@ public sealed class LoanDecisionServiceTests
         Assert.All(loan.Produtos, item => Assert.Equal(FixedNow.UtcDateTime, item.Produto.UltimaModificacao));
 
         var movements = context.MovimentacoesEstoque.Local.OrderBy(item => item.ProdutoId).ToArray();
-        Assert.Equal(new[] { 2, 3, 4 }, movements.Select(item => item.ProdutoId).ToArray());
-        Assert.Equal(new[] { 4, 2, 1 }, movements.Select(item => item.Quantidade).ToArray());
+        Assert.Equal(ExpectedProductIds, movements.Select(item => item.ProdutoId).ToArray());
+        Assert.Equal(ExpectedMovementQuantities, movements.Select(item => item.Quantidade).ToArray());
         Assert.All(movements, movement =>
         {
             Assert.Equal(loan.Id, movement.EmprestimoId);
@@ -50,7 +52,7 @@ public sealed class LoanDecisionServiceTests
             Assert.Equal(TipoMovimentacaoEstoque.SaidaEmprestimo, movement.Tipo);
         });
         harness.ProductRepository.Verify(item => item.LockForLoanDecisionAsync(
-            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { 2, 3, 4 })),
+            It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(ExpectedProductIds)),
             It.IsAny<CancellationToken>()), Times.Once);
         harness.UnitOfWork.Verify(item => item.CommitAsync(), Times.Once);
         harness.Transaction.Verify(item => item.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);

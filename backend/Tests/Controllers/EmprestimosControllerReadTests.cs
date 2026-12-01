@@ -19,6 +19,8 @@ namespace Tests.Controllers;
 public sealed class EmprestimosControllerReadTests
 {
     private static readonly DateTime SyntheticDate = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly int[] AdministratorLoanIds = [10, 11];
+    private static readonly int[] BorrowerRequestedLoanIds = [20];
 
     [Fact]
     public async Task UserLoanLookupHidesUnknownUsersAndReturnsTheirRequestedAndApprovedLoans()
@@ -38,7 +40,7 @@ public sealed class EmprestimosControllerReadTests
         Assert.IsType<NotFoundObjectResult>(missing);
         var ok = Assert.IsType<OkObjectResult>(result);
         var loans = Assert.IsType<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value, exactMatch: false);
-        Assert.Equal(new[] { 10, 11 }, loans.Select(item => item.Id).Order().ToArray());
+        Assert.Equal(AdministratorLoanIds, loans.Select(item => item.Id).Order().ToArray());
     }
 
     [Fact]
@@ -57,7 +59,7 @@ public sealed class EmprestimosControllerReadTests
 
         var ok = Assert.IsType<OkObjectResult>(result);
         var loans = Assert.IsType<IEnumerable<LabSolos_Server_DotNet8.DTOs.Emprestimos.EmprestimoAcompanhamentoDTO>>(ok.Value, exactMatch: false);
-        Assert.Equal(new[] { 20 }, loans.Select(item => item.Id).ToArray());
+        Assert.Equal(BorrowerRequestedLoanIds, loans.Select(item => item.Id).ToArray());
     }
 
     [Fact]
