@@ -7,6 +7,14 @@ services:
     ports:
       - "127.0.0.1:3200:3200"
 
+  grafana:
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+
 networks:
   # Keep every E2E container on an isolated network with no external gateway.
   e2e_private:

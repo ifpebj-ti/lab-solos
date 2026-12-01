@@ -81,6 +81,15 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
         network_contract = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]["e2e_private"]
         self.assertTrue(network_contract["external"])
+        grafana_healthcheck = compose["services"]["grafana"]["healthcheck"]
+        self.assertIn("/api/health", grafana_healthcheck["test"][1])
+        self.assertLessEqual(int(grafana_healthcheck["retries"]), 30)
+        grafana_environment = yaml.safe_load(
+            (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))[
+                "services"]["grafana"]["environment"]
+        for setting in ("GF_ANALYTICS_REPORTING_ENABLED", "GF_ANALYTICS_CHECK_FOR_UPDATES",
+                        "GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES"):
+            self.assertEqual("false", str(grafana_environment[setting]).lower())
 
     def test_private_network_creation_is_internal_and_uses_unique_name(self):
         runner = self.load_runner()

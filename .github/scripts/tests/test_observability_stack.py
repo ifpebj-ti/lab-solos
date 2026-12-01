@@ -41,6 +41,9 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertNotIn("GF_SECURITY_ADMIN_PASSWORD", env)
         self.assertEqual("false", str(env["GF_AUTH_ANONYMOUS_ENABLED"]).lower())
         self.assertEqual("false", str(env["GF_USERS_ALLOW_SIGN_UP"]).lower())
+        self.assertEqual("false", str(env["GF_ANALYTICS_REPORTING_ENABLED"]).lower())
+        self.assertEqual("false", str(env["GF_ANALYTICS_CHECK_FOR_UPDATES"]).lower())
+        self.assertEqual("false", str(env["GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES"]).lower())
         self.assertIn("grafana_admin_password", grafana["secrets"])
         secret = self.compose["secrets"]["grafana_admin_password"]
         self.assertRegex(secret["file"], r"\$\{GRAFANA_ADMIN_PASSWORD_FILE:\?[^}]+\}")

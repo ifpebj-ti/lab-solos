@@ -250,8 +250,12 @@ def _safe_diagnostic_excerpt(output: str, secrets_to_redact: list[str]) -> str:
     matching_lines = [line for line in output_lines if error_pattern.search(line)]
     # Docker Compose sometimes exits non-zero with a plain status or validation
     # message that does not contain a conventional error marker. In that case,
-    # keep only a tiny sanitized tail so CI still has a useful clue.
-    source_lines = matching_lines or [line for line in output_lines if line.strip()][-3:]
+    # or a service stays running without opening its HTTP port, keep a tiny
+    # sanitized tail so CI still has a useful clue.
+    tail_lines = [line for line in output_lines if line.strip()][-2:]
+    source_lines = list(dict.fromkeys((matching_lines[-2:] if matching_lines else []) + tail_lines))
+    if not source_lines:
+        source_lines = ["no diagnostic output"]
     lines = []
     for line in source_lines:
         line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line)
