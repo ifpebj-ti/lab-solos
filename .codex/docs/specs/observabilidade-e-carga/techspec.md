@@ -29,6 +29,8 @@ Sem migração de banco de negócio. Volumes próprios têm retenção de sete d
 
 Revisar configurações e limites de recursos em ambiente controlado antes do deploy. Ativar inicialmente por configuração explícita e validar saúde, acesso e amostras. Reverter desativando instrumentação e overlay; preservar volumes até decisão de retenção, sem modificar dados do negócio. Não comprovar o cenário operacional apenas com testes simulados.
 
+Para produzir evidência repetível sem depender da VM pública, a CI terá um job separado que constrói o `docker-compose-e2e.yml` com usuários e dados sintéticos, anexa o overlay de observabilidade à rede privada descartável e executa os dois cenários k6 com limites mínimos. O job consultará Grafana, Prometheus e Tempo somente em loopback, verificará o trace e sua correlação com logs sem guardar saída bruta, registrará agregados junto ao SHA e intervalo e removerá todo o projeto Compose ao final. Essa execução mede o runner Linux efêmero; não comprova capacidade da VM de produção nem autoriza tráfego em destino público.
+
 ## Estratégia TDD e pirâmide de testes
 
 RED: teste de integração exige trace ID igual ao cabeçalho/log e atributos seguros, além de continuidade com coletor indisponível. Testes de configuração devem rejeitar exposição externa e retenção ausente. Teste de contrato do cenário verifica limites e ausência de segredos. GREEN: instrumentação/overlay/cenários mínimos; REFACTOR: centralizar configuração e reduzir atributos mantendo testes verdes. Validação operacional separada confirma métricas, trace, correlação, restrição de rede e carga real; não afirmar que teste de unidade comprova implantação.
@@ -40,7 +42,7 @@ RED: teste de integração exige trace ID igual ao cabeçalho/log e atributos se
 | Backend | `dotnet test backend/Tests/Tests.csproj` | `container-ci.yml` em PR para develop executa testes do projeto | Acrescentar testes ao projeto existente; solução inclui Tests. |
 | Contratos de infraestrutura | `python -m unittest discover -s .github/scripts/tests -p 'test_*.py'` | Confirmar inclusão de novos testes no job de scripts e adicionar gate dedicado se ausente | Execução k6 real não deve ocorrer automaticamente em produção. |
 | Frontend | `npm --prefix frontend run test -- --run` | Testes Vitest, lint e build em PR | Fora do escopo; infraestrutura existe. |
-| Carga | `k6 run infra/testing/load/scenarios.js` com variáveis documentadas | Não executar carga em ambiente público na CI | Contratos e sintaxe devem ser validados em pré-merge, se necessário adicionar job explícito. |
+| Carga e observabilidade integradas | `k6 run infra/testing/load/scenarios.js` com variáveis documentadas | `Observability load lab` executa `health` e `products` (1 VU, 15 s) contra stack E2E sintética na rede privada do runner; nenhum alvo público | O artefato contém apenas SHA, intervalo, volume, p95, erros, sinais agregados, estado de acesso, trace ID sintético e correlação observada; não representa desempenho da VM de produção. |
 
 ## Matriz de rastreabilidade
 

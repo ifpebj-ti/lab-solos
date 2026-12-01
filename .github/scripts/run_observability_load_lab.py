@@ -1,0 +1,602 @@
+"""Run the bounded synthetic observability lab on an ephemeral Linux runner."""
+from __future__ import annotations
+
+import base64
+import json
+import math
+import os
+import re
+import secrets
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PROJECT_NAME = "labon-observability-lab"
+SCENARIOS = ("health", "products")
+SCENARIO_VUS = "1"
+SCENARIO_DURATION_SECONDS = "15"
+E2E_BASE_URL = "http://127.0.0.1:18080"
+GRAFANA_URL = "http://127.0.0.1:3000"
+PROMETHEUS_URL = "http://127.0.0.1:9090"
+TEMPO_URL = "http://127.0.0.1:3200"
+SEED_SCENARIO = "observability-load-lab"
+SEED_ADMIN_EMAIL = "synthetic-admin-observability-load-lab@example.invalid"
+SEED_ADMIN_PASSWORD = "synthetic-observability-load-lab-admin-password"
+COMPOSE_FILES = (
+    "docker-compose-e2e.yml",
+    "infra/observability/compose.yml",
+    "docker-compose-observability-lab.yml",
+)
+REQUEST_COUNT_QUERY = "sum(labon_http_requests_total)"
+HOST_RESOURCE_QUERIES = {
+    "cpu_count": 'count(node_cpu_seconds_total{mode="idle"})',
+    "load_1m": "node_load1",
+    "memory_total_bytes": "node_memory_MemTotal_bytes",
+    "memory_available_bytes": "node_memory_MemAvailable_bytes",
+}
+TRACE_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+UTC_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+class LabError(RuntimeError):
+    """A safe, user-facing lab failure without command output or secret values."""
+
+
+def validate_report(report: dict[str, Any]) -> None:
+    """Reject any report shape that can carry raw telemetry or credentials."""
+    expected = {
+        "schema_version",
+        "commit_sha",
+        "started_at_utc",
+        "finished_at_utc",
+        "environment",
+        "scenarios",
+        "request_metrics",
+        "host_resources",
+        "grafana_anonymous_access_denied",
+        "trace_id",
+        "trace_found",
+        "log_correlation_found",
+        "production_vm_measurement",
+    }
+    if not isinstance(report, dict) or set(report) != expected:
+        raise ValueError("report fields do not match the sanitized schema")
+    if report["schema_version"] != 1 or not SHA_PATTERN.fullmatch(str(report["commit_sha"])):
+        raise ValueError("report identity is invalid")
+    if not _valid_utc(report["started_at_utc"]) or not _valid_utc(report["finished_at_utc"]):
+        raise ValueError("report interval is invalid")
+    if report["finished_at_utc"] < report["started_at_utc"]:
+        raise ValueError("report interval is reversed")
+    if report["environment"] != "github-hosted-linux-runner" or report["production_vm_measurement"] is not False:
+        raise ValueError("report environment is invalid")
+    if not isinstance(report["scenarios"], list) or len(report["scenarios"]) != 2:
+        raise ValueError("report must contain both load scenarios")
+    scenario_fields = {
+        "name", "started_at_utc", "finished_at_utc", "vus", "duration_seconds",
+        "requests", "p95_ms", "error_rate",
+    }
+    for expected_name, scenario in zip(SCENARIOS, report["scenarios"], strict=True):
+        if not isinstance(scenario, dict) or set(scenario) != scenario_fields:
+            raise ValueError("scenario report fields are not sanitized")
+        if not _valid_utc(scenario["started_at_utc"]) or not _valid_utc(scenario["finished_at_utc"]):
+            raise ValueError("scenario interval is invalid")
+        if scenario["finished_at_utc"] < scenario["started_at_utc"]:
+            raise ValueError("scenario interval is reversed")
+        if scenario["name"] != expected_name or scenario["vus"] != 1 or scenario["duration_seconds"] != 15:
+            raise ValueError("scenario limits do not match the lab profile")
+        if not _finite_number(scenario["requests"]) or scenario["requests"] < 1:
+            raise ValueError("scenario request count is invalid")
+        if not _finite_number(scenario["p95_ms"]) or scenario["p95_ms"] < 0:
+            raise ValueError("scenario p95 is invalid")
+        if not _finite_number(scenario["error_rate"]) or not 0 <= scenario["error_rate"] < 0.05:
+            raise ValueError("scenario error rate is invalid")
+    if not isinstance(report["request_metrics"], dict) or set(report["request_metrics"]) != {
+        "before", "after_health", "after_products"
+    }:
+        raise ValueError("request metric report fields are invalid")
+    metric_values = report["request_metrics"].values()
+    if not all(_finite_number(value) for value in metric_values):
+        raise ValueError("request metric values are invalid")
+    if not (report["request_metrics"]["before"] < report["request_metrics"]["after_health"]
+            < report["request_metrics"]["after_products"]):
+        raise ValueError("request metric did not increase during both scenarios")
+    resource_fields = {
+        "cpu_count", "load_1m_before", "load_1m_after_health", "load_1m_after_products",
+        "memory_total_bytes", "memory_available_bytes_before", "memory_available_bytes_after_health",
+        "memory_available_bytes_after_products",
+    }
+    resources = report["host_resources"]
+    if not isinstance(resources, dict) or set(resources) != resource_fields:
+        raise ValueError("host resource report fields are invalid")
+    if not all(_finite_number(value) and value >= 0 for value in resources.values()):
+        raise ValueError("host resource values are invalid")
+    if resources["cpu_count"] < 1 or resources["memory_total_bytes"] < 1:
+        raise ValueError("host resource samples are incomplete")
+    if report["grafana_anonymous_access_denied"] is not True:
+        raise ValueError("anonymous Grafana access was not denied")
+    if not TRACE_ID_PATTERN.fullmatch(str(report["trace_id"])):
+        raise ValueError("synthetic trace identifier is invalid")
+    if report["trace_found"] is not True or report["log_correlation_found"] is not True:
+        raise ValueError("synthetic trace or log correlation was not observed")
+
+
+def _finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _valid_utc(value: Any) -> bool:
+    if not isinstance(value, str) or not UTC_PATTERN.fullmatch(value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _commit_sha() -> str:
+    value = os.environ.get("GITHUB_SHA", "")
+    if not SHA_PATTERN.fullmatch(value):
+        raise LabError("GITHUB_SHA must be the 40-character revision tested by CI")
+    return value
+
+
+def _compose_command() -> list[str]:
+    command = ["docker", "compose", "--project-name", PROJECT_NAME]
+    for compose_file in COMPOSE_FILES:
+        command.extend(("--file", compose_file))
+    return command
+
+
+def _compose_environment(password_path: Path) -> dict[str, str]:
+    environment = os.environ.copy()
+    environment.update({
+        "LABON_PRIVATE_NETWORK": f"{PROJECT_NAME}_e2e_private",
+        "GRAFANA_ADMIN_PASSWORD_FILE": str(password_path),
+        "E2E_BACKEND_PORT": "18080",
+        "E2E_SMTP_PORT": "18025",
+        "E2E_FRONTEND_PORT": "4173",
+        "E2E_SEED_SCENARIO": SEED_SCENARIO,
+        "E2E_SEED_ADMIN_EMAIL": SEED_ADMIN_EMAIL,
+        "E2E_SEED_ADMIN_PASSWORD": SEED_ADMIN_PASSWORD,
+    })
+    return environment
+
+
+def _run(command: list[str], *, env: dict[str, str] | None = None,
+         timeout: int = 600, label: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    try:
+        result = subprocess.run(
+            command,
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise LabError(f"{label} did not complete; raw output was suppressed") from error
+    if check and result.returncode != 0:
+        raise LabError(f"{label} failed with exit code {result.returncode}; raw output was suppressed")
+    return result
+
+
+def _validate_compose_config(config: dict[str, Any]) -> None:
+    services = config.get("services")
+    if not isinstance(services, dict) or not {
+        "backend", "e2e-seed", "otel-collector", "prometheus", "tempo", "node-exporter", "grafana"
+    } <= set(services):
+        raise LabError("Compose config is missing a required synthetic lab service")
+    for name, service in services.items():
+        if service.get("network_mode") or service.get("privileged") is True:
+            raise LabError("Compose config violates the isolated lab network contract")
+        for port in service.get("ports", []):
+            if port.get("host_ip") != "127.0.0.1":
+                raise LabError("Compose config publishes a service outside loopback")
+    networks = config.get("networks", {})
+    if set(networks) != {"e2e_private", "e2e_public", "observability", "observability_backend"}:
+        raise LabError("Compose config contains an unexpected network")
+    for name in ("e2e_private", "e2e_public", "observability"):
+        if networks.get(name, {}).get("internal") is not True:
+            raise LabError("Compose config includes a network with external egress")
+    if networks["observability_backend"].get("name") != networks["e2e_private"].get("name"):
+        raise LabError("observability collector is not attached to the synthetic private network")
+    allowed_service_networks = set(networks)
+    for service in services.values():
+        attached = service.get("networks")
+        if not isinstance(attached, dict) or not attached or not set(attached) <= allowed_service_networks:
+            raise LabError("Compose service has an unapproved network attachment")
+
+
+def _validate_compose_files(environment: dict[str, str]) -> None:
+    base_command = _compose_command() + ["--profile", "seed"]
+    _run(base_command + ["config", "--quiet"], env=environment, label="Compose config validation")
+    rendered = _run(base_command + ["config", "--format", "json"], env=environment,
+                    label="Compose contract validation")
+    try:
+        _validate_compose_config(json.loads(rendered.stdout))
+    except (json.JSONDecodeError, TypeError, AttributeError) as error:
+        raise LabError("Compose contract could not be inspected; raw config was suppressed") from error
+
+
+def _loopback_request(url: str, *, auth: tuple[str, str] | None = None,
+                      expected_statuses: tuple[int, ...] = (200,), timeout: int = 10) -> tuple[int, bytes, Any]:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.username or parsed.password:
+        raise LabError("refusing a request that is not limited to loopback")
+    request = urllib.request.Request(url, method="GET")
+    if auth is not None:
+        credentials = base64.b64encode(f"{auth[0]}:{auth[1]}".encode("utf-8")).decode("ascii")
+        request.add_header("Authorization", f"Basic {credentials}")
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            status = response.status
+            body = response.read(2_000_000)
+            headers = response.headers
+    except urllib.error.HTTPError as error:
+        status = error.code
+        body = error.read(2_000_000)
+        headers = error.headers
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise LabError("a loopback lab service did not respond") from error
+    if status not in expected_statuses:
+        raise LabError(f"a loopback lab service returned unexpected status {status}")
+    return status, body, headers
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
+def _json_response(url: str, *, auth: tuple[str, str] | None = None) -> Any:
+    _, body, _ = _loopback_request(url, auth=auth)
+    try:
+        data = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise LabError("a loopback lab service returned invalid JSON") from error
+    if not isinstance(data, (dict, list)):
+        raise LabError("a loopback lab service returned an unexpected response")
+    return data
+
+
+def _wait_for_http(url: str, *, auth: tuple[str, str] | None = None, timeout_seconds: int = 120) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            _loopback_request(url, auth=auth, timeout=5)
+            return
+        except LabError:
+            time.sleep(3)
+    raise LabError("a loopback lab service did not become ready")
+
+
+def _prometheus_query(query: str) -> list[dict[str, Any]]:
+    url = f"{PROMETHEUS_URL}/api/v1/query?{urllib.parse.urlencode({'query': query})}"
+    data = _json_response(url)
+    if not isinstance(data, dict) or data.get("status") != "success" or not isinstance(data.get("data"), dict):
+        raise LabError("Prometheus query failed")
+    result = data["data"].get("result")
+    if not isinstance(result, list):
+        raise LabError("Prometheus returned an unexpected result")
+    return result
+
+
+def _query_value(query: str, *, required: bool = True) -> float | None:
+    result = _prometheus_query(query)
+    if not result:
+        if required:
+            raise LabError("a required Prometheus metric was not available")
+        return None
+    sample = result[0].get("value")
+    if not isinstance(sample, list) or len(sample) != 2:
+        raise LabError("Prometheus returned an invalid metric sample")
+    try:
+        value = float(sample[1])
+    except (TypeError, ValueError) as error:
+        raise LabError("Prometheus returned a non-numeric metric sample") from error
+    if not math.isfinite(value):
+        raise LabError("Prometheus returned a non-finite metric sample")
+    return value
+
+
+def _wait_host_resources(timeout_seconds: int = 120) -> dict[str, float]:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            up = _query_value('up{job="labon-host"}', required=False)
+            if up == 1:
+                return {name: _query_value(query) for name, query in HOST_RESOURCE_QUERIES.items()}
+        except LabError:
+            pass
+        time.sleep(3)
+    raise LabError("Prometheus did not expose host resource samples")
+
+
+def _wait_request_count_above(previous: float | None, timeout_seconds: int = 150) -> float:
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        current = _query_value(REQUEST_COUNT_QUERY, required=False)
+        if current is not None and (previous is None or current > previous):
+            return current
+        time.sleep(5)
+    raise LabError("the request counter did not increase during the load scenario")
+
+
+def _grafana_checks(password: str) -> bool:
+    _wait_for_http(f"{GRAFANA_URL}/api/health")
+    status, _, _ = _loopback_request(
+        f"{GRAFANA_URL}/api/search", expected_statuses=(401, 403))
+    if status not in (401, 403):
+        raise LabError("anonymous Grafana access was not denied")
+    _json_response(f"{GRAFANA_URL}/api/search", auth=("admin", password))
+    return True
+
+
+def _seed_synthetic_data(environment: dict[str, str]) -> None:
+    _run(_compose_command() + ["--profile", "seed", "run", "--rm", "--no-deps", "e2e-seed"],
+         env=environment, label="Synthetic E2E seed", timeout=180)
+
+
+def _login_synthetic_admin() -> str:
+    payload = json.dumps({"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{E2E_BASE_URL}/api/Auth/login",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            body = response.read(100_000)
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise LabError("synthetic E2E authentication failed") from error
+    try:
+        result = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise LabError("synthetic E2E authentication returned an invalid response") from error
+    token = result.get("token") if isinstance(result, dict) else None
+    if not isinstance(token, str) or not token or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
+        raise LabError("synthetic E2E authentication did not return a bearer token")
+    if result.get("requiresPasswordChange") is True:
+        raise LabError("synthetic E2E account requires a password change")
+    return token
+
+
+def _parse_k6_summary(stdout: str) -> dict[str, float]:
+    for line in reversed(stdout.splitlines()):
+        try:
+            result = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(result, dict) and set(result) == {"requests", "p95_ms", "error_rate"}:
+            if (_finite_number(result["requests"]) and _finite_number(result["p95_ms"])
+                    and _finite_number(result["error_rate"])):
+                return result
+    raise LabError("k6 did not produce the expected aggregate summary")
+
+
+def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
+    if scenario not in SCENARIOS:
+        raise LabError("unsupported synthetic load scenario")
+    scenario_started = _utc_now()
+    safe_environment = {
+        key: os.environ[key]
+        for key in ("PATH", "HOME", "LANG", "LC_ALL", "SSL_CERT_FILE", "SSL_CERT_DIR")
+        if key in os.environ
+    }
+    safe_environment.update({
+        "BASE_URL": E2E_BASE_URL,
+        "SCENARIO": scenario,
+        "VUS": SCENARIO_VUS,
+        "DURATION_SECONDS": SCENARIO_DURATION_SECONDS,
+        "K6_NO_USAGE_REPORT": "true",
+    })
+    if scenario == "products":
+        if not token:
+            raise LabError("products scenario requires a synthetic bearer token")
+        safe_environment["TOKEN"] = token
+    command = ["k6", "run", "--include-system-env-vars", str(ROOT / "infra/testing/load/scenarios.js")]
+    result = _run(command, env=safe_environment, timeout=120, label=f"k6 {scenario} scenario")
+    summary = _parse_k6_summary(result.stdout)
+    if summary["requests"] < 1 or not 0 <= summary["error_rate"] < 0.05:
+        raise LabError(f"k6 {scenario} scenario did not meet the load contract")
+    return {
+        "name": scenario,
+        "started_at_utc": scenario_started,
+        "finished_at_utc": _utc_now(),
+        "vus": 1,
+        "duration_seconds": 15,
+        "requests": int(summary["requests"]),
+        "p95_ms": float(summary["p95_ms"]),
+        "error_rate": float(summary["error_rate"]),
+    }
+
+
+def _synthetic_trace() -> tuple[str, bool, bool]:
+    try:
+        with urllib.request.urlopen(f"{E2E_BASE_URL}/api/System/health", timeout=15) as response:
+            status = response.status
+            trace_id = response.headers.get("X-Correlation-ID", "")
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise LabError("synthetic trace request failed") from error
+    if status != 200 or not TRACE_ID_PATTERN.fullmatch(trace_id):
+        raise LabError("synthetic trace request did not return a valid correlation identifier")
+
+    deadline = time.monotonic() + 120
+    trace_found = False
+    correlation_found = False
+    trace_url = f"{TEMPO_URL}/api/traces/{trace_id}"
+    while time.monotonic() < deadline:
+        try:
+            _, trace_payload, _ = _loopback_request(trace_url, timeout=10)
+            trace_document = json.loads(trace_payload)
+            trace_found = _contains_trace_id(trace_document, trace_id)
+        except (LabError, json.JSONDecodeError, UnicodeDecodeError):
+            trace_found = False
+        logs = _run(_compose_command() + ["logs", "--no-color", "--no-log-prefix", "--tail", "200", "backend"],
+                    label="backend correlation log query", timeout=20, check=False)
+        if logs.returncode == 0:
+            correlation_found = trace_id in logs.stdout or trace_id in logs.stderr
+        if trace_found and correlation_found:
+            return trace_id, True, True
+        time.sleep(5)
+    raise LabError("synthetic trace or its sanitized log correlation was not found")
+
+
+def _contains_trace_id(value: Any, trace_id: str) -> bool:
+    if isinstance(value, dict):
+        return any(_contains_trace_id(key, trace_id) or _contains_trace_id(item, trace_id)
+                   for key, item in value.items())
+    if isinstance(value, list):
+        return any(_contains_trace_id(item, trace_id) for item in value)
+    return isinstance(value, str) and value.lower() == trace_id
+
+
+def _write_report(report: dict[str, Any]) -> Path:
+    validate_report(report)
+    report_path = Path(os.environ.get(
+        "OBSERVABILITY_LAB_REPORT",
+        str(Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "observability-load-summary.json"),
+    ))
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    try:
+        report_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+    return report_path
+
+
+def _create_password_file() -> tuple[Path, str]:
+    path = Path(os.environ.get(
+        "GRAFANA_ADMIN_PASSWORD_FILE",
+        str(Path(tempfile.gettempdir()) / f"{PROJECT_NAME}-grafana-password"),
+    ))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    password = secrets.token_urlsafe(36)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as secret_file:
+        secret_file.write(password)
+        secret_file.write("\n")
+    try:
+        path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+    return path, password
+
+
+def _run_lab() -> Path:
+    commit_sha = _commit_sha()
+    started_at = _utc_now()
+    password_path, grafana_password = _create_password_file()
+    environment = _compose_environment(password_path)
+    lab_started = False
+    cleanup_failed = False
+    try:
+        print("Validating the isolated Compose configuration.")
+        _validate_compose_files(environment)
+        print("Building and starting the synthetic stack.")
+        lab_started = True
+        _run(_compose_command() + ["up", "--detach", "--build", "--wait", "--wait-timeout", "300"],
+             env=environment, timeout=900, label="Synthetic Compose startup")
+        print("Seeding synthetic users and products.")
+        _seed_synthetic_data(environment)
+        _wait_for_http(f"{GRAFANA_URL}/api/health")
+        _wait_for_http(f"{PROMETHEUS_URL}/-/ready")
+        _wait_for_http(f"{TEMPO_URL}/ready")
+        grafana_denied = _grafana_checks(grafana_password)
+        token = _login_synthetic_admin()
+        print("Waiting for baseline request and host metrics.")
+        host_before = _wait_host_resources()
+        requests_before = _wait_request_count_above(None)
+        scenario_results = []
+        print("Running health scenario at 1 VU for 15 seconds.")
+        scenario_results.append(_run_k6("health", None))
+        requests_after_health = _wait_request_count_above(requests_before)
+        host_during = _wait_host_resources()
+        print("Running products scenario at 1 VU for 15 seconds.")
+        scenario_results.append(_run_k6("products", token))
+        requests_after_products = _wait_request_count_above(requests_after_health)
+        host_after = _wait_host_resources()
+        print("Checking a synthetic trace and its sanitized log correlation.")
+        trace_id, trace_found, log_correlation_found = _synthetic_trace()
+        report = {
+            "schema_version": 1,
+            "commit_sha": commit_sha,
+            "started_at_utc": started_at,
+            "finished_at_utc": _utc_now(),
+            "environment": "github-hosted-linux-runner",
+            "scenarios": scenario_results,
+            "request_metrics": {
+                "before": requests_before,
+                "after_health": requests_after_health,
+                "after_products": requests_after_products,
+            },
+            "host_resources": {
+                "cpu_count": host_before["cpu_count"],
+                "load_1m_before": host_before["load_1m"],
+                "load_1m_after_health": host_during["load_1m"],
+                "load_1m_after_products": host_after["load_1m"],
+                "memory_total_bytes": host_before["memory_total_bytes"],
+                "memory_available_bytes_before": host_before["memory_available_bytes"],
+                "memory_available_bytes_after_health": host_during["memory_available_bytes"],
+                "memory_available_bytes_after_products": host_after["memory_available_bytes"],
+            },
+            "grafana_anonymous_access_denied": grafana_denied,
+            "trace_id": trace_id,
+            "trace_found": trace_found,
+            "log_correlation_found": log_correlation_found,
+            "production_vm_measurement": False,
+        }
+        report_path = _write_report(report)
+        print("Sanitized aggregate summary is ready for the CI artifact.")
+        return report_path
+    finally:
+        if lab_started:
+            print("Removing the disposable Compose project and its volumes.")
+            try:
+                _run(_compose_command() + ["down", "--volumes", "--remove-orphans", "--timeout", "30"],
+                     env=environment, timeout=90, label="Compose teardown")
+            except LabError:
+                cleanup_failed = True
+        if not cleanup_failed:
+            try:
+                password_path.unlink(missing_ok=True)
+            except OSError:
+                cleanup_failed = True
+        if cleanup_failed:
+            raise LabError("disposable Compose cleanup did not complete")
+
+
+def main() -> int:
+    try:
+        _run_lab()
+    except LabError as error:
+        print(f"Observability load lab failed: {error}", file=sys.stderr)
+        return 1
+    print("Observability load lab completed successfully.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

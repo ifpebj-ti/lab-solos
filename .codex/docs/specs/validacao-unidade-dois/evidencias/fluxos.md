@@ -27,6 +27,12 @@ Por causa desses pontos, o mapeamento é útil para navegação, mas RF-001/CA-0
 - A timeline da issue #521 não apresentou evento em 25/11/2026. A busca por `2026-11-25`, `25/11` e `25-11` no diretório público `LabOn-Presentation/public` não encontrou registro dessa data. A review de 25/11 permanece sem comprovação.
 - A demonstração continua limitada aos fluxos 1–4 em frontend local com API sintética; faltam os fluxos 5–6 e uma execução com frontend, API e persistência na mesma versão.
 
+### Apresentação de 2026-12-01
+
+- A apresentação [versionada em `6e97cfb63388b8bcb7de4166bb3a332adef946f1`](https://github.com/nathannmvr/LabOn-Presentation/tree/6e97cfb63388b8bcb7de4166bb3a332adef946f1/public/reports/2026-12-01) acrescenta capturas visuais de produtos, catálogo, alertas e notificações. Os 14 hashes declarados em `capturas.json` conferem com os arquivos.
+- O README e o script registram frontend local da tag 2.9.0 e respostas sintéticas interceptadas por `page.route('**/api/**', ...)`; portanto, as capturas não comprovam integração da API nem persistência no banco. Não há cobertura do fluxo Mentor/Mentorado com frontend, API e banco na mesma versão.
+- A captura do GitHub mostra o release 2.8.0 publicado em 25/11, mas não contém ata ou registro de review; esse release não altera o bloqueio de aceite da issue #521.
+
 ## Revisão
 
 A tabela completa e os links versionados estão em [`docs/entregas/unidade-2/fluxos.md`](../../../../../docs/entregas/unidade-2/fluxos.md). A rechecagem `git diff --check` e a validação de destinos internos devem ser executadas pelo coordenador antes da PR.

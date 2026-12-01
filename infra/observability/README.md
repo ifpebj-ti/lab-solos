@@ -124,3 +124,11 @@ python -m unittest discover -s .github/scripts/tests -p test_observability_stack
 ```
 
 O teste de configuração deve combinar o Compose de produção e este overlay, com as variáveis de exemplo e um arquivo de senha temporário vazio. `config --quiet` valida o merge e a sintaxe do Compose; não comprova que as imagens iniciam, que a capacidade é suficiente, nem que há métricas ou traces no ambiente.
+
+## Overlay do laboratório de CI
+
+O workflow de laboratório combina a stack E2E sintética, este overlay e `docker-compose-observability-lab.yml` em um projeto Compose exclusivo no runner Linux. Esse arquivo adicional publica Prometheus e Tempo somente em `127.0.0.1`; Grafana continua restrito a `127.0.0.1:3000`. Ele também marca a rede E2E pública como interna, para que os contêineres não tenham gateway de saída. O nome da rede privada do backend é calculado a partir do nome fixo e descartável do projeto.
+
+O workflow cria uma senha Grafana aleatória em arquivo temporário, verifica a recusa de consultas anônimas e faz consultas de métricas/traces pelo loopback. Ao final, executa `docker compose down --volumes --remove-orphans`; os volumes são descartados porque contêm somente dados sintéticos deste job. As portas e a rede adicionais pertencem apenas ao laboratório efêmero e não alteram o overlay usado na VM.
+
+O runner coleta sinais do host Linux efêmero e valida a telemetria de uma requisição sintética. Esse resultado confirma o fluxo integrado da CI e não é medição nem indicação de capacidade da VM de produção.

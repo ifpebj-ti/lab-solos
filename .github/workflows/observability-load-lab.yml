@@ -1,0 +1,74 @@
+name: Observability load lab
+
+on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
+
+concurrency:
+  group: observability-load-lab-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  observability-load-lab:
+    name: Observability load lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GRAFANA_ADMIN_PASSWORD_FILE: ${{ runner.temp }}/labon-grafana-admin-password
+      OBSERVABILITY_LAB_REPORT: ${{ runner.temp }}/observability-load-summary.json
+      GITHUB_SHA: ${{ github.sha }}
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12.14"
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: "1.8.2"
+
+      - name: Set up Docker Compose
+        uses: docker/setup-compose-action@54042514f505b273907334ae2b9cdbb9a0213c1a # v2.0.0
+        with:
+          version: "v5.3.1"
+
+      - name: Run isolated observability and load lab
+        run: python -B .github/scripts/run_observability_load_lab.py
+
+      - name: Upload sanitized aggregate summary
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: observability-load-summary
+          path: ${{ runner.temp }}/observability-load-summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove disposable Compose project
+        if: always()
+        shell: bash
+        run: |
+          cleanup_status=0
+          if [[ -f "$GRAFANA_ADMIN_PASSWORD_FILE" ]]; then
+            docker compose \
+              --project-name labon-observability-lab \
+              --file docker-compose-e2e.yml \
+              --file infra/observability/compose.yml \
+              --file docker-compose-observability-lab.yml \
+              down --volumes --remove-orphans --timeout 30 \
+              >/dev/null 2>&1 || cleanup_status=$?
+          fi
+          rm -f -- "$GRAFANA_ADMIN_PASSWORD_FILE"
+          exit "$cleanup_status"

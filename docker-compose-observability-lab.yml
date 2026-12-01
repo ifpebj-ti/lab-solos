@@ -1,0 +1,13 @@
+services:
+  prometheus:
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  tempo:
+    ports:
+      - "127.0.0.1:3200:3200"
+
+networks:
+  # Keep every E2E container on an isolated network with no external gateway.
+  e2e_public:
+    internal: true

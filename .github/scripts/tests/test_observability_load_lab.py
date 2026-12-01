@@ -1,0 +1,143 @@
+"""Contracts for the isolated observability and load CI laboratory."""
+from __future__ import annotations
+
+import unittest
+import copy
+import importlib.util
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+WORKFLOW = ROOT / ".github/workflows/observability-load-lab.yml"
+COMPOSE = ROOT / "docker-compose-observability-lab.yml"
+RUNNER = ROOT / ".github/scripts/run_observability_load_lab.py"
+
+
+class ObservabilityLoadLabTests(unittest.TestCase):
+    def required_yaml(self, path: Path):
+        self.assertTrue(path.is_file(), f"required lab file is missing: {path.relative_to(ROOT)}")
+        return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    def test_workflow_runs_on_develop_pull_requests_with_read_only_permissions(self):
+        workflow = self.required_yaml(WORKFLOW)
+        trigger = workflow["on"]["pull_request"]
+        self.assertEqual(["develop"], trigger["branches"])
+        self.assertTrue({"opened", "synchronize", "reopened"} <= set(trigger["types"]))
+        self.assertNotIn("paths", trigger)
+        self.assertEqual({"contents": "read"}, workflow["permissions"])
+
+        job = workflow["jobs"]["observability-load-lab"]
+        self.assertEqual("ubuntu-latest", job["runs-on"])
+        self.assertLessEqual(int(job["timeout-minutes"]), 30)
+        steps = job["steps"]
+        self.assertTrue(any(step.get("run", "").strip() ==
+                            "python -B .github/scripts/run_observability_load_lab.py"
+                            for step in steps))
+        k6_setup = next(step for step in steps
+                        if step.get("uses", "").startswith("grafana/setup-k6-action@"))
+        self.assertRegex(k6_setup["uses"], r"^grafana/setup-k6-action@[0-9a-f]{40}$")
+        compose_setup = next(step for step in steps
+                             if step.get("uses", "").startswith("docker/setup-compose-action@"))
+        self.assertRegex(compose_setup["uses"], r"^docker/setup-compose-action@[0-9a-f]{40}$")
+        self.assertEqual("v5.3.1", compose_setup["with"]["version"])
+        for step in steps:
+            uses = step.get("uses", "")
+            if uses:
+                self.assertRegex(uses, r"@[0-9a-f]{40}(?:\s|$)")
+        self.assertNotRegex(WORKFLOW.read_text(encoding="utf-8"),
+                            r"https?://(?!127\.0\.0\.1|localhost)[A-Za-z0-9.-]+")
+        upload = next(step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@"))
+        self.assertEqual("${{ runner.temp }}/observability-load-summary.json", upload["with"]["path"])
+        self.assertEqual("7", upload["with"]["retention-days"])
+        cleanup = next(step for step in steps if step.get("name") == "Remove disposable Compose project")
+        self.assertEqual("always()", cleanup["if"])
+        self.assertIn("down --volumes --remove-orphans", cleanup["run"])
+
+    def test_compose_lab_publishes_only_loopback_and_blocks_container_egress(self):
+        compose = self.required_yaml(COMPOSE)
+        services = compose["services"]
+        self.assertEqual({"prometheus", "tempo"},
+                         {name for name, service in services.items() if "ports" in service})
+        for name, service in services.items():
+            for port in service.get("ports", []):
+                self.assertRegex(str(port), r"^127\.0\.0\.1:")
+        self.assertTrue(compose["networks"]["e2e_public"]["internal"])
+        observability = yaml.safe_load(
+            (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))
+        self.assertEqual(["127.0.0.1:3000:3000"],
+                         observability["services"]["grafana"]["ports"])
+
+    def test_runner_is_local_only_runs_bounded_scenarios_and_tears_down(self):
+        self.assertTrue(RUNNER.is_file(), "lab runner is missing")
+        source = RUNNER.read_text(encoding="utf-8")
+        for required in (
+            "http://127.0.0.1:18080",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:9090",
+            "http://127.0.0.1:3200",
+            'SCENARIOS = ("health", "products")',
+            'SCENARIO_VUS = "1"',
+            'SCENARIO_DURATION_SECONDS = "15"',
+            "docker",
+            "down",
+            "--volumes",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, source)
+        self.assertNotIn("ALLOW_REMOTE", source)
+
+    def test_report_contract_allows_aggregates_but_not_credentials_or_raw_payloads(self):
+        self.assertTrue(RUNNER.is_file(), "lab runner is missing")
+        source = RUNNER.read_text(encoding="utf-8")
+        runner = self.load_runner()
+        report = {
+            "schema_version": 1,
+            "commit_sha": "a" * 40,
+            "started_at_utc": "2026-12-01T00:00:00Z",
+            "finished_at_utc": "2026-12-01T00:01:00Z",
+            "environment": "github-hosted-linux-runner",
+            "scenarios": [
+                {"name": name, "started_at_utc": "2026-12-01T00:00:10Z",
+                 "finished_at_utc": "2026-12-01T00:00:25Z", "vus": 1,
+                 "duration_seconds": 15, "requests": 10, "p95_ms": 20.0, "error_rate": 0.0}
+                for name in ("health", "products")
+            ],
+            "request_metrics": {"before": 1.0, "after_health": 10.0, "after_products": 20.0},
+            "host_resources": {"cpu_count": 2.0, "load_1m_before": 0.1,
+                                "load_1m_after_health": 0.2, "load_1m_after_products": 0.3,
+                                "memory_total_bytes": 1000.0,
+                                "memory_available_bytes_before": 500.0,
+                                "memory_available_bytes_after_health": 450.0,
+                                "memory_available_bytes_after_products": 400.0},
+            "grafana_anonymous_access_denied": True,
+            "trace_id": "b" * 32,
+            "trace_found": True,
+            "log_correlation_found": True,
+            "production_vm_measurement": False,
+        }
+        runner.validate_report(report)
+        self.assertEqual({"requests": 12.0, "p95_ms": 31.5, "error_rate": 0.0},
+                         runner._parse_k6_summary('aggregate only\n{"requests":12,"p95_ms":31.5,"error_rate":0}\n'))
+        with self.assertRaises(runner.LabError):
+            runner._parse_k6_summary('{"requests":12,"p95_ms":31.5,"error_rate":0,"token":"secret"}')
+        with self.assertRaises(ValueError):
+            unsafe = copy.deepcopy(report)
+            unsafe["token"] = "synthetic-token"
+            runner.validate_report(unsafe)
+        with self.assertRaises(ValueError):
+            unsafe = copy.deepcopy(report)
+            unsafe["trace_payload"] = {"spans": []}
+            runner.validate_report(unsafe)
+
+    @staticmethod
+    def load_runner():
+        spec = importlib.util.spec_from_file_location("observability_load_lab", RUNNER)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        return module
+
+
+if __name__ == "__main__":
+    unittest.main()
