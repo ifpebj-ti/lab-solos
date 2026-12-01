@@ -153,6 +153,42 @@ class ContainerCiWorkflowTests(unittest.TestCase):
         self.assertIn("run_attempt", coverage_gate)
         self.assertNotIn("contents: write", coverage_gate)
 
+    def test_critical_coverage_uses_same_run_file_reports_and_is_required(self) -> None:
+        frontend = self.job("frontend-quality")
+        backend = self.job("backend-quality")
+        coverage_gate = self.job("coverage-gate")
+        gate = self.job("quality-gate")
+        playwright_config = (REPOSITORY_ROOT / "frontend/playwright.config.ts").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("coverage-summary.json", frontend)
+        self.assertIn(".identity.json", frontend)
+        self.assertIn("--run-id", frontend)
+        self.assertIn("--run-attempt", frontend)
+        self.assertIn("critical-coverage.cobertura.xml.identity.json", backend)
+        self.assertIn("name: backend-critical-coverage", backend)
+        self.assertIn("name: backend-critical-coverage", coverage_gate)
+        self.assertIn("check_critical_coverage.py", coverage_gate)
+        self.assertIn("inventario.json", coverage_gate)
+        self.assertIn("coverage-summary.json", coverage_gate)
+        self.assertIn("critical-coverage.cobertura.xml", coverage_gate)
+        self.assertIn("GITHUB_SHA", coverage_gate)
+        self.assertIn("GITHUB_RUN_ID", coverage_gate)
+        self.assertIn("GITHUB_RUN_ATTEMPT", coverage_gate)
+        self.assertIn("design-system.spec.ts", playwright_config)
+        self.assertIn("design-pilots.spec.ts", playwright_config)
+        self.assertIn("--project=ui", self.job("auth-e2e"))
+        self.assertIn("- coverage-gate", gate)
+        self.assertLess(
+            coverage_gate.index("Download detailed backend coverage"),
+            coverage_gate.index("Enforce 90 percent critical branch coverage"),
+        )
+        self.assertLess(
+            coverage_gate.index("Enforce 90 percent critical branch coverage"),
+            coverage_gate.index("Upload critical coverage report"),
+        )
+
     def test_semgrep_is_pinned_sanitized_and_required_by_the_gate(self) -> None:
         semgrep = self.job("semgrep")
         gate = self.job("quality-gate")

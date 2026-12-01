@@ -61,13 +61,23 @@ class TrivyInstallerTests(unittest.TestCase):
             "set -eu\n"
             "output=''\n"
             "url=''\n"
+            "retry_limit=0\n"
             "while [ \"$#\" -gt 0 ]; do\n"
             "  case \"$1\" in\n"
             "    -o|--output) output=$2; shift 2 ;;\n"
+            "    --retry) retry_limit=$2; shift 2 ;;\n"
+            "    --retry-delay|--retry-max-time) shift 2 ;;\n"
             "    -*) shift ;;\n"
             "    *) url=$1; shift ;;\n"
             "  esac\n"
             "done\n"
+            "if [ \"${TRIVY_FAIL_FIRST_DOWNLOAD:-0}\" = 1 ]; then\n"
+            "  marker=\"$TRIVY_FIXTURES/.transient-failure-used\"\n"
+            "  if [ ! -e \"$marker\" ]; then\n"
+            "    : > \"$marker\"\n"
+            "    [ \"$retry_limit\" -gt 0 ] || exit 22\n"
+            "  fi\n"
+            "fi\n"
             "cp \"$TRIVY_FIXTURES/${url##*/}\" \"$output\"\n",
             encoding="utf-8",
         )
@@ -75,7 +85,9 @@ class TrivyInstallerTests(unittest.TestCase):
         os.chmod(fake_bin / "curl", 0o755)
         return fixture_dir, fake_bin
 
-    def _run_installer(self, valid_checksum: bool) -> tuple[subprocess.CompletedProcess[str], Path]:
+    def _run_installer(
+        self, valid_checksum: bool, fail_first_download: bool = False
+    ) -> tuple[subprocess.CompletedProcess[str], Path]:
         if not BASH:
             self.skipTest("bash is required to exercise the installer")
         temporary = tempfile.TemporaryDirectory()
@@ -85,6 +97,7 @@ class TrivyInstallerTests(unittest.TestCase):
         destination = root / "destination"
         environment = os.environ.copy()
         environment["TRIVY_FIXTURES"] = _portable(fixture_dir)
+        environment["TRIVY_FAIL_FIRST_DOWNLOAD"] = "1" if fail_first_download else "0"
         completed = subprocess.run(
             [
                 BASH,
@@ -115,6 +128,15 @@ class TrivyInstallerTests(unittest.TestCase):
         self.assertFalse((destination / "trivy").exists())
         self.assertIn("checksum", (completed.stdout + completed.stderr).lower())
 
+    def test_retries_a_transient_release_download_failure(self) -> None:
+        completed, destination = self._run_installer(
+            valid_checksum=True,
+            fail_first_download=True,
+        )
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertTrue((destination / "trivy").is_file())
+        self.assertIn("0.72.0", completed.stdout)
+
     def test_source_uses_immutable_official_release_and_checksum(self) -> None:
         source = INSTALLER_PATH.read_text(encoding="utf-8")
         self.assertIn('TRIVY_VERSION="0.72.0"', source)
@@ -122,6 +144,8 @@ class TrivyInstallerTests(unittest.TestCase):
         self.assertIn("/releases/download/", source)
         self.assertIn("checksums.txt", source)
         self.assertIn("sha256sum", source)
+        self.assertIn("--retry 3 --retry-all-errors", source)
+        self.assertIn("--retry-delay 2 --retry-max-time 45", source)
         self.assertNotIn("latest", source.lower())
 
 

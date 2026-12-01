@@ -4,7 +4,9 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
-- Sem alterações ainda.
+## [2.9.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.9.0) — 2026-12-01
+
+- Consolidar o gate de cobertura crítica e a suíte de segurança, atualizar dependências do frontend, adicionar instrumentação e cenários limitados de carga e registrar evidências da Unidade 2, mantendo os aceites operacionais e humanos pendentes ([PR #528](https://github.com/ifpebj-ti/lab-solos/pull/528)).
 
 ## [2.8.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.8.1) — 2026-11-30
 

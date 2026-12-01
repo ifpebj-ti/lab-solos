@@ -4,11 +4,11 @@ Esta página cobre as variantes administrativas das jornadas J03, J06, J07, J09 
 
 Para entrar no sistema e cumprir a troca obrigatória de senha, consulte [Acesso e conta](acesso-e-conta.md#j04-primeiro-acesso). Para situações de sessão expirada, acesso negado, erro de serviço ou registro ausente, consulte [Solução de problemas](solucao-de-problemas.md#j11-falhas). O [índice do manual](README.md#j01-acesso) reúne o percurso dos três perfis.
 
-Versão do manual: `2026-10-13.1`
+Versão do manual: `2026-11-30.1`
 
 Produto validado: `8c2a8bd173723b8b154aad03da2f511499fbb83b`
 
-Atualizado em: `2026-10-13`
+Atualizado em: `2026-11-30`
 
 Responsável pela revisão: `nathannmvr`
 
@@ -16,7 +16,7 @@ Responsável pela revisão: `nathannmvr`
 
 As instruções desta página são para o perfil **Administrador**. A aplicação e o servidor restringem ao Administrador as listas administrativas, a alteração de status de usuários, o cadastro e a edição de materiais, a consulta global de empréstimos e as decisões de aprovação ou reprovação.
 
-O menu administrativo apresenta **Início**, **Produtos** (com **Meus Produtos**, **Adicionar** e **Alertas**), **Usuários** (com **Ver todos** e **Aprovar/Reprovar**) e **Empréstimos** (com **Solicitações** e **Histórico**). Use esses nomes para começar; não digite endereços internos como forma de contornar uma permissão.
+O menu administrativo apresenta **Início**, **Produtos** (com **Meus Produtos**, **Adicionar** e **Alertas**), **Usuários** (com **Ver todos** e **Solicitações de cadastro**) e **Empréstimos** (com **Pedidos de empréstimo** e **Histórico**). Use esses nomes para começar; não digite endereços internos como forma de contornar uma permissão.
 
 Preparação e configuração operacional nesta página significam conferir o ambiente e organizar registros pela interface. Não incluem instalação, configuração técnica do servidor, variáveis de ambiente, banco de dados ou qualquer procedimento de implantação.
 
@@ -103,7 +103,7 @@ Comece em **Início** e use os atalhos do menu **Usuários** e **Produtos**.
 2. Pesquise alguns nomes conhecidos e confira, para cada registro necessário, o tipo de usuário e o status visível.
 3. Abra **Produtos > Meus Produtos** e confirme se o catálogo inicial aparece.
 4. Confira os tipos exibidos no filtro: **Todos**, **Vidrarias**, **Químicos** e **Outros**.
-5. Separe os cadastros que ainda dependem de decisão em **Usuários > Aprovar/Reprovar** e os empréstimos pendentes em **Empréstimos > Solicitações**.
+5. Separe os cadastros que ainda dependem de decisão em **Usuários > Solicitações de cadastro** e os empréstimos pendentes em **Empréstimos > Pedidos de empréstimo**.
 6. Se houver material necessário que não exista, cadastre-o pela ação **Adicionar**, descrita em [cadastrar material](#j07-materiais-admin).
 
 **Resultado esperado**
@@ -140,7 +140,7 @@ Administrador. O servidor exige essa permissão para aprovar ou reprovar o cadas
 
 **Onde começar**
 
-Abra **Usuários > Aprovar/Reprovar**. A página se chama **Solicitações de Cadastro**.
+Abra **Usuários > Solicitações de cadastro**. A página se chama **Solicitações de Cadastro**.
 
 **Passos**
 
@@ -448,7 +448,7 @@ Use **Voltar** para a pesquisa. Não altere um produto para corrigir uma data ex
 
 **Pré-requisitos:** solicitação ou empréstimo retornado pela lista, status conferido e itens do registro disponíveis para consulta.
 
-**Onde começar:** **Empréstimos > Solicitações** para decidir ou **Empréstimos > Histórico** para acompanhar e registrar uma devolução.
+**Onde começar:** **Empréstimos > Pedidos de empréstimo** para decidir ou **Empréstimos > Histórico** para acompanhar e registrar uma devolução.
 
 **Passos:**
 
@@ -476,7 +476,7 @@ Administrador. O servidor restringe as decisões de empréstimo a esse perfil.
 
 **Onde começar**
 
-Abra **Empréstimos > Solicitações**. A página se chama **Solicitações de Empréstimos**.
+Abra **Empréstimos > Pedidos de empréstimo**. A página se chama **Solicitações de Empréstimos**.
 
 **Passos**
 
@@ -523,7 +523,7 @@ Abra **Empréstimos > Histórico**. A página se chama **Histórico de Emprésti
 2. Use o filtro **Todos**, **Aprovado**, **Pendente** ou **Rejeitado**.
 3. Use o campo de busca e a ordenação disponíveis na tela para localizar ou organizar os registros.
 4. Abra uma linha para consultar o solicitante, o responsável, os itens e o status do empréstimo.
-5. Se a linha estiver pendente e precisar de decisão, retorne a **Empréstimos > Solicitações** para aprovar ou reprovar.
+5. Se a linha estiver pendente e precisar de decisão, retorne a **Empréstimos > Pedidos de empréstimo** para aprovar ou reprovar.
 6. Se o empréstimo aprovado ainda não tiver devolução, siga [registrar devolução](#j09-registrar-devolucao).
 7. Quando o controle estiver disponível, use **Exportar PDF** ou **Exportar Excel** para gerar uma cópia dos registros exibidos; aguarde o download terminar antes de sair da tela.
 

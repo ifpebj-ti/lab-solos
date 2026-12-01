@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import RegistrationRequest from './RegistrationRequests';
@@ -95,6 +95,34 @@ describe('solicitacoes de cadastro: contratos existentes', () => {
     expect(
       screen.getByRole('button', { name: 'Aprovar Ana Silva' })
     ).toBeInTheDocument();
+  });
+
+  it('ordena e filtra solicitações e diferencia lista vazia de filtro sem resultados', async () => {
+    const view = render(<RegistrationRequest />);
+    const list = await screen.findByRole('list', {
+      name: 'Solicitações de cadastro',
+    });
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar' }), {
+      target: { value: 'sem correspondência' },
+    });
+    expect(
+      within(list).getByText('Nenhuma solicitação encontrada para os filtros aplicados.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/aparecerão aqui quando usuários solicitarem/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Inverter ordem' }));
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Bruno Souza');
+
+    view.unmount();
+    classApi.getDependentesForApproval.mockResolvedValueOnce([]);
+    render(<RegistrationRequest />);
+
+    expect(await screen.findByText('Nenhuma solicitação de cadastro pendente.')).toBeInTheDocument();
+    expect(screen.getByText(/aparecerão aqui quando usuários solicitarem/)).toBeInTheDocument();
   });
 
   it('mantem carregamento acessivel e anuncia falha sem confundir com vazio', async () => {
