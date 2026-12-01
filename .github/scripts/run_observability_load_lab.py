@@ -228,13 +228,15 @@ def _compose_container_states(environment: dict[str, str]) -> str:
 def _safe_diagnostic_excerpt(output: str, secrets_to_redact: list[str]) -> str:
     error_pattern = re.compile(
         r"level=(?:error|fatal)|\b(?:ERROR|FATAL|PANIC)\b|permission denied|failed to|"
-        r"error loading|invalid configuration|address already in use",
+        r"error loading|invalid configuration|address already in use|unauthorized|denied|"
+        r"not found|manifest unknown|no space|timed out|timeout|error response",
         re.IGNORECASE,
     )
     lines = []
     for line in output.splitlines():
         if not error_pattern.search(line):
             continue
+        line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line)
         for secret in secrets_to_redact:
             if secret:
                 line = line.replace(secret, "[redacted]")
@@ -295,7 +297,21 @@ def _run(command: list[str], *, env: dict[str, str] | None = None,
     except (OSError, subprocess.TimeoutExpired) as error:
         raise LabError(f"{label} did not complete; raw output was suppressed") from error
     if check and result.returncode != 0:
-        raise LabError(f"{label} failed with exit code {result.returncode}; raw output was suppressed")
+        message = f"{label} failed with exit code {result.returncode}; raw output was suppressed"
+        if label == "Synthetic Compose startup":
+            redactions = [SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD]
+            for key, value in (env or {}).items():
+                if re.search(r"PASSWORD|TOKEN|SECRET", key, re.IGNORECASE) and value:
+                    redactions.append(value)
+            password_file = (env or {}).get("GRAFANA_ADMIN_PASSWORD_FILE")
+            if password_file:
+                try:
+                    redactions.append(Path(password_file).read_text(encoding="utf-8").strip())
+                except OSError:
+                    pass
+            excerpt = _safe_diagnostic_excerpt(result.stdout + "\n" + result.stderr, redactions)
+            message += f"; filtered Compose errors: {excerpt}"
+        raise LabError(message)
     return result
 
 
