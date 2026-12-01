@@ -232,20 +232,26 @@ def _safe_diagnostic_excerpt(output: str, secrets_to_redact: list[str]) -> str:
         r"not found|manifest unknown|no space|timed out|timeout|error response",
         re.IGNORECASE,
     )
+    output_lines = output.splitlines()
+    matching_lines = [line for line in output_lines if error_pattern.search(line)]
+    # Docker Compose sometimes exits non-zero with a plain status or validation
+    # message that does not contain a conventional error marker. In that case,
+    # keep only a tiny sanitized tail so CI still has a useful clue.
+    source_lines = matching_lines or [line for line in output_lines if line.strip()][-3:]
     lines = []
-    for line in output.splitlines():
-        if not error_pattern.search(line):
-            continue
+    for line in source_lines:
         line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line)
         for secret in secrets_to_redact:
             if secret:
                 line = line.replace(secret, "[redacted]")
         line = re.sub(r"(?i)\bbearer\s+\S+", "Bearer [redacted]", line)
         line = re.sub(
-            r"(?i)\b(password|token|secret|authorization)([=:]\s*|\s+)[^\s,;]+",
+            r"(?i)\b(password|token|secret|authorization|api[_-]?key|client[_-]?secret)([=:]\s*|\s+)[^\s,;]+",
             r"\1=[redacted]",
             line,
         )
+        line = re.sub(r"(?i)(https?://)[^/@\s]+:[^/@\s]+@", r"\1[redacted]@", line)
+        line = re.sub(r"(?i)([?&](?:token|key|signature|password)=)[^&\s]+", r"\1[redacted]", line)
         line = re.sub(r"\b[0-9a-fA-F]{32,}\b", "[opaque-id]", line)
         line = re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[email]", line)
         lines.append(line[:240])

@@ -180,6 +180,16 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertNotIn("abcdef0123456789abcdef0123456789", excerpt)
         self.assertNotIn("a@example.invalid", excerpt)
 
+    def test_diagnostic_excerpt_keeps_a_sanitized_tail_without_error_markers(self):
+        runner = self.load_runner()
+        excerpt = runner._safe_diagnostic_excerpt(
+            "service backend exited\nplain compose detail token=hidden-token\n",
+            ["hidden-token"],
+        )
+        self.assertIn("plain compose detail", excerpt)
+        self.assertIn("token=[redacted]", excerpt)
+        self.assertNotIn("hidden-token", excerpt)
+
     def test_http_readiness_failure_preserves_last_safe_response(self):
         runner = self.load_runner()
         clock_values = iter((0.0, 0.0, 2.0))

@@ -66,7 +66,12 @@ class ObservabilityStackContractTests(unittest.TestCase):
         collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))
         self.assertIn("--storage.tsdb.retention.time=7d", self.services["prometheus"]["command"])
         self.assertIn("--storage.tsdb.retention.size=1GB", self.services["prometheus"]["command"])
-        self.assertEqual("168h", tempo["compactor"]["compaction"]["block_retention"])
+        self.assertEqual("5m", tempo["live_store"]["max_block_duration"])
+        compaction = tempo["backend_scheduler"]["provider"]["compaction"]["compaction"]
+        self.assertEqual("168h", compaction["block_retention"])
+        self.assertEqual("1h", compaction["compacted_block_retention"])
+        self.assertNotIn("ingester", tempo)
+        self.assertNotIn("compactor", tempo)
         actions = collector["processors"]["attributes/sanitize"]["actions"]
         deleted = {action["key"] for action in actions if action["action"] == "delete"}
         for key in ("url.full", "url.path", "url.query", "http.target", "client.address",
@@ -74,6 +79,11 @@ class ObservabilityStackContractTests(unittest.TestCase):
             self.assertIn(key, deleted)
         self.assertIn("otel-collector:9464", prometheus)
         self.assertIn("node-exporter:9100", prometheus)
+
+    def test_grafana_alerting_provisioning_path_exists_without_rules(self):
+        alerting = STACK / "grafana" / "provisioning" / "alerting"
+        self.assertTrue(alerting.is_dir())
+        self.assertTrue((alerting / "README.md").is_file())
 
     def test_collector_receives_otlp_internally_and_exports_to_private_stores(self):
         collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))
