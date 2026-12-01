@@ -32,10 +32,6 @@ jobs:
     name: Observability load lab
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      GRAFANA_ADMIN_PASSWORD_FILE: ${{ runner.temp }}/labon-grafana-admin-password
-      OBSERVABILITY_LAB_REPORT: ${{ runner.temp }}/observability-load-summary.json
-      GITHUB_SHA: ${{ github.sha }}
     steps:
       - name: Checkout tested revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +52,9 @@ jobs:
           version: "v5.3.1"
 
       - name: Run isolated observability and load lab
+        env:
+          GRAFANA_ADMIN_PASSWORD_FILE: ${{ runner.temp }}/labon-grafana-admin-password
+          OBSERVABILITY_LAB_REPORT: ${{ runner.temp }}/observability-load-summary.json
         run: python -B .github/scripts/run_observability_load_lab.py
 
       - name: Upload sanitized aggregate summary
@@ -70,6 +69,8 @@ jobs:
       - name: Remove disposable Compose project
         if: always()
         shell: bash
+        env:
+          GRAFANA_ADMIN_PASSWORD_FILE: ${{ runner.temp }}/labon-grafana-admin-password
         run: |
           cleanup_status=0
           if [[ -f "$GRAFANA_ADMIN_PASSWORD_FILE" ]]; then

@@ -35,9 +35,14 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertEqual("ubuntu-latest", job["runs-on"])
         self.assertLessEqual(int(job["timeout-minutes"]), 30)
         steps = job["steps"]
-        self.assertTrue(any(step.get("run", "").strip() ==
-                            "python -B .github/scripts/run_observability_load_lab.py"
-                            for step in steps))
+        run_step = next(step for step in steps if step.get("run", "").strip() ==
+                        "python -B .github/scripts/run_observability_load_lab.py")
+        self.assertEqual("${{ runner.temp }}/labon-grafana-admin-password",
+                         run_step["env"]["GRAFANA_ADMIN_PASSWORD_FILE"])
+        self.assertEqual("${{ runner.temp }}/observability-load-summary.json",
+                         run_step["env"]["OBSERVABILITY_LAB_REPORT"])
+        self.assertNotIn("runner.temp", str(job.get("env", {})))
+        self.assertNotIn("GITHUB_SHA", job.get("env", {}))
         k6_setup = next(step for step in steps
                         if step.get("uses", "").startswith("grafana/setup-k6-action@"))
         self.assertRegex(k6_setup["uses"], r"^grafana/setup-k6-action@[0-9a-f]{40}$")
