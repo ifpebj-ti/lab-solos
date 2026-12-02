@@ -740,7 +740,7 @@ def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
     }
 
 
-def _synthetic_trace() -> tuple[str, bool, bool]:
+def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
         with opener.open(f"{E2E_BASE_URL}/api/System/health", timeout=15) as response:
@@ -763,13 +763,17 @@ def _synthetic_trace() -> tuple[str, bool, bool]:
         except (LabError, json.JSONDecodeError, UnicodeDecodeError):
             trace_found = False
         logs = _run(_compose_command() + ["logs", "--no-color", "--no-log-prefix", "--tail", "200", "backend"],
-                    label="backend correlation log query", timeout=20, check=False)
+                    env=environment, label="backend correlation log query", timeout=20, check=False)
         if logs.returncode == 0:
             correlation_found = trace_id in logs.stdout or trace_id in logs.stderr
         if trace_found and correlation_found:
             return trace_id, True, True
         time.sleep(5)
-    raise LabError("synthetic trace or its sanitized log correlation was not found")
+    raise LabError(
+        "synthetic trace verification failed "
+        f"(trace_found={str(trace_found).lower()}, "
+        f"log_correlation_found={str(correlation_found).lower()})"
+    )
 
 
 def _contains_trace_id(value: Any, trace_id: str) -> bool:
@@ -858,7 +862,7 @@ def _run_lab() -> Path:
         requests_after_products = _wait_request_count_above(requests_after_health)
         host_after = _wait_host_resources()
         print("Checking a synthetic trace and its sanitized log correlation.")
-        trace_id, trace_found, log_correlation_found = _synthetic_trace()
+        trace_id, trace_found, log_correlation_found = _synthetic_trace(environment)
         report = {
             "schema_version": 1,
             "commit_sha": commit_sha,

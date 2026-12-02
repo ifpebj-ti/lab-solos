@@ -336,6 +336,34 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             runner._request_metrics_baseline()
         request.assert_called_once_with("http://127.0.0.1:18080/api/System/health")
 
+    def test_synthetic_trace_passes_isolated_compose_environment_to_log_reader(self):
+        runner = self.load_runner()
+        trace_id = "a" * 32
+        environment = {
+            "LABON_PRIVATE_NETWORK": "labon-observability-lab_e2e_private_123456abcdef",
+            "GRAFANA_ADMIN_PASSWORD_FILE": "/tmp/synthetic-grafana-password",
+        }
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.headers = {"X-Correlation-ID": trace_id}
+        opener = mock.MagicMock()
+        opener.open.return_value = response
+
+        with (
+            mock.patch.object(runner.urllib.request, "build_opener", return_value=opener),
+            mock.patch.object(runner, "_loopback_request",
+                              return_value=(200, json.dumps({"traceID": trace_id}).encode(), None)),
+            mock.patch.object(runner, "_run", return_value=subprocess.CompletedProcess(
+                args=["docker", "compose", "logs"], returncode=0,
+                stdout=f"API request correlation {trace_id} status 200", stderr="")) as run,
+            mock.patch.object(runner.time, "monotonic", side_effect=(0.0, 1.0)),
+        ):
+            result = runner._synthetic_trace(environment)
+
+        self.assertEqual((trace_id, True, True), result)
+        self.assertEqual(environment, run.call_args.kwargs["env"])
+
     @staticmethod
     def load_runner():
         spec = importlib.util.spec_from_file_location("observability_load_lab", RUNNER)
