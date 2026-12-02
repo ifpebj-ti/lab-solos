@@ -644,6 +644,11 @@ def _wait_request_count_above(previous: float | None, timeout_seconds: int = 150
     raise LabError("the request counter did not increase during the load scenario")
 
 
+def _request_metrics_baseline() -> None:
+    """Emit one harmless synthetic request before reading the baseline counter."""
+    _loopback_request(f"{E2E_BASE_URL}/api/System/health")
+
+
 def _grafana_checks(password: str) -> bool:
     _wait_for_http(f"{GRAFANA_URL}/api/health", service="Grafana")
     status, _, _ = _loopback_request(
@@ -841,6 +846,7 @@ def _run_lab() -> Path:
         token = _login_synthetic_admin()
         print("Waiting for baseline request and host metrics.")
         host_before = _wait_host_resources()
+        _request_metrics_baseline()
         requests_before = _wait_request_count_above(None)
         scenario_results = []
         print("Running health scenario at 1 VU for 15 seconds.")

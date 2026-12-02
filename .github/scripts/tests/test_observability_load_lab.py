@@ -330,6 +330,12 @@ class ObservabilityLoadLabTests(unittest.TestCase):
                 runner._wait_for_http("http://127.0.0.1:3000/api/health", service="Grafana",
                                       timeout_seconds=2)
 
+    def test_metrics_baseline_is_a_synthetic_loopback_health_request(self):
+        runner = self.load_runner()
+        with mock.patch.object(runner, "_loopback_request") as request:
+            runner._request_metrics_baseline()
+        request.assert_called_once_with("http://127.0.0.1:18080/api/System/health")
+
     @staticmethod
     def load_runner():
         spec = importlib.util.spec_from_file_location("observability_load_lab", RUNNER)
