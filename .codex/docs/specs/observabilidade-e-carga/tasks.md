@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: parcial — T001–T004 e T006 concluídas; T005 em andamento para repetir o ensaio isolado e obter medições válidas de VM para #519 e #520.
+- Status: T001–T006 concluídas no escopo versionado. #519 e #520 ainda dependem de merge e confirmação operacional da configuração na instância pública.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -108,7 +108,7 @@ Testes verificam gatilhos e comandos, incluindo execução dos contratos de T003
 
 ## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519, #520)
 
-- Status: em andamento — CI sintética concluída; repetir o ensaio isolado na VM e diagnosticar o código 255 do k6 anterior. Sem carga em produção.
+- Status: concluída — CI e ensaio sintético no host OCI registrados; nenhuma carga na aplicação pública. O trace só ficou consultável durante o laboratório efêmero.
 - Dependências: T001, T002, T003, T004, T006
 - Paralela: não
 - Issues: #519, #520.
@@ -116,7 +116,7 @@ Testes verificam gatilhos e comandos, incluindo execução dos contratos de T003
 - Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.github/scripts/run_observability_load_lab.py`, `.github/scripts/tests/test_observability_load_lab.py`, `docker-compose-observability-lab.yml`, `infra/testing/load/README.md`
 
 ### Escopo
-Confirmar isolamento e capacidade da VM/ambiente, versão, dados sintéticos e limites de interrupção antes de ativar stack e ensaiar carga; usar acesso OCI/SSH disponível. Adaptar o relatório sanitizado para identificar separadamente CI e medição do host OCI, limitar os serviços sintéticos e executar k6 como processo host para alcançar somente os encaminhamentos de loopback. Registrar acesso negado, retenção, variação de métricas, trace/log correlacionados e, para cada cenário, volume, p95, erros, recursos e intervalo. Analisar gargalos com evidências e limites.
+Confirmar isolamento e capacidade da VM/ambiente, versão, dados sintéticos e limites de interrupção antes de ativar stack e ensaiar carga; usar acesso OCI/SSH disponível. Adaptar o relatório sanitizado para identificar separadamente CI e medição do host OCI, limitar os serviços sintéticos e executar k6 como processo host para alcançar somente os encaminhamentos de loopback. Registrar acesso negado, retenção, variação de métricas, trace com duração/etapas correlacionado com log e, para cada cenário, volume, p95, erros, recursos e intervalo. Analisar gargalos com evidências e limites; nenhuma métrica do ensaio será atribuída à aplicação pública.
 
 ### Critérios de conclusão
 Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem segredos e recomendações proporcionais. Ambiente inseguro, capacidade insuficiente ou ausência de acesso impede execução e deve ser relatado como bloqueio; dados simulados não substituem a evidência.
@@ -177,3 +177,4 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 | 2026-12-02 | T006 | Concluída | Job remoto `Observability load lab` passou no retry; artefato sanitizado disponível | Checkout testado: `5beb653193bd934690a1bcdb73c42b4a1e130c33`; head da PR: `9c329d97a16e96780da7916cac45049e8464eaa9`. O primeiro attempt falhou durante a inicialização do Grafana; a segunda tentativa completou. |
 | 2026-12-02 | T005 | Parcial | 21 testes do laboratório; 22 testes de segurança; `py_compile`; `git diff --check`; artefato CI | Health e products medidos com k6 a 1 VU/15 s, sem erros; trace consultável e correlação de log confirmada. Métricas e recursos são do runner efêmero; não representam a VM de produção. Sem acesso SSH atual ao host e sem ensaio de deploy/reinício. Ver `evidencias/T005.md`. |
 | 2026-12-02 | T005 (VM isolada) | Bloqueada/parcial | Stack Compose sintética iniciou e foi removida; verificação final do wrapper e imagem k6 `1.8.2` passou; 5/5 testes de cenários, 10/10 testes da stack (PyYAML 6.0.3 instalado só em `%TEMP%`) e `git diff --check` passaram | k6 encerrou com código 255 sem resumo; inspeção final não identificou causa objetiva e nenhum retry final foi feito. Sem métricas para a VM; projeto e artefatos descartáveis removidos; stack pública permaneceu Up e produção somente leitura. Nenhum tráfego de carga foi enviado à produção. Ver `evidencias/T005.md`. |
+| 2026-12-02 | T005 (OCI, trace detalhado) | Concluída | 22 testes do runner, 5 dos cenários, `py_compile`, validação do esquema 2, Compose isolado e `git diff --check` passaram | k6 `1.8.2`, 1 VU/15 s: health 15 req/p95 21,639 ms/0%; products 14 req/p95 259,991 ms/0%. Trace de 2,7843 ms com 2 etapas e correlação; Grafana anônimo negado. Stack removida; IDs públicos inalterados, zero reinícios, DB saudável. Ver evidência JSON/Markdown. A aplicação pública não recebeu carga. |

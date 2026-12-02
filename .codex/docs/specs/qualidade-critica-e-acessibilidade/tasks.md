@@ -1,6 +1,6 @@
 # Tarefas: Cobertura crítica e acessibilidade
 
-- Status: parcial — T001–T006 concluídas; T007 bloqueada por validação humana assistiva.
+- Status: parcial — T001–T006 concluídas; T007 documentada como parcial até avaliação humana assistiva.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-01
@@ -160,7 +160,7 @@ Adicionar relatório V8 detalhado e execução do verificador na CI pré-merge, 
 
 ## T007 — Validar integração e navegação assistiva (#522)
 
-- Status: bloqueada
+- Status: parcial — automação não observou a fala do Narrator; falta avaliação humana em ambiente observável.
 - Dependências: T006
 - Paralela: não
 - Requisitos: RF-002, RF-004, RNF-001, RNF-002, CA-002, CA-005
@@ -210,3 +210,4 @@ Executar e registrar avaliação real de teclado e leitor de tela, identificando
 
 | 2026-11-30 | T007 | Bloqueada | 31 E2E passaram após iniciar Vite; axe e teclado automáticos OK; cobertura crítica frontend/backend aprovada no run 46541850812 | Narrator presente sem sessão observada; uma sessão humana com Narrator continua pendente. |
 | 2026-12-01 | T007 | Bloqueada | Run 46541850812 success; cobertura crítica frontend 90,40% e backend 90,50%; ver aceite.md | Narrator iniciado, mas automação não observou a fala; não houve avaliação humana de teclado/leitor de tela. Issue #522 permanece aberta. |
+| 2026-12-02 | T007 | Parcial | Navegação automatizada por teclado observada; ver aceite.md | O Narrator não pôde ser inspecionado por diferença de integridade Windows. Falta avaliação humana que confirme anúncios e foco nos perfis/telas exigidos; #522 permanece aberta. |

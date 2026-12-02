@@ -33,6 +33,13 @@ Nenhum comando de deploy, reinício ou alteração foi enviado à VM de produç�
 
 Até obter essas evidências, a tarefa permanece bloqueada; o HTTP 200 não representa aceite do ensaio.
 
+## Acesso SSH recuperado para ensaio sintético — 2026-12-02
+
+- SSH autenticado funcionou diretamente no host `labon-recovery-20261014`, que atende o DNS público. Este acesso não deve ser confundido com `labon-prod`.
+- O uso remoto limitou-se ao laboratório sintético efêmero da T005. Não foram feitos deploy, reinício, alteração de configuração ou coleta de logs dos serviços públicos; nenhum cenário enviou tráfego ao domínio público.
+- Antes e depois do laboratório, os quatro containers públicos mantiveram os mesmos IDs e zero reinícios; PostgreSQL permaneceu `healthy`. A stack descartável foi removida, sem containers, volumes ou redes do projeto.
+- Este resultado comprova acesso SSH ao host de recuperação e operação isolada do Compose. Não conclui #526: faltam o ensaio de deploy/reinício/demonstração em ambiente preparado para a operação, a confirmação do critério de painel e as evidências operacionais exigidas para `labon-prod`.
+
 ## Validação documental
 
 - `git diff --check -- infra/oci/README.md`: passou.

@@ -1,6 +1,6 @@
 # Tarefas: Evidências e operação da Unidade 2
 
-- Status: parcial — T001 concluída com dispensa de sessão humana; T002 concluída como investigação; T003 concluída; T004 bloqueada por falta de demo integrada publicável; T005 concluída.
+- Status: parcial — T001, T002, T003 e T005 documentadas; T004 em andamento; T006 concluída como minuta interna não aprovada; T007 depende de avaliação humana com leitor de tela.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -9,7 +9,7 @@
 | Onda | Tarefas | Segurança |
 |---|---|---|
 | 1 | T001, T002, T003 | Caminhos independentes; recursos de avaliação e VM distintos |
-| 2 | T004 | Depende da evidência da operação |
+| 2 | T004, T006 | T004 depende da evidência de operação; T006 depende do inventário institucional. Caminhos sem sobreposição. |
 | 3 | T005 | Consolida as demais e as issues #518–#523 |
 
 ## T001 — Levantar manual por versão (#525)
@@ -58,20 +58,20 @@ Verificação objetiva inicial das evidências ausentes, ensaio e rechecagem; se
 - `git diff --check`
 - Comandos de leitura e ensaio registrados com resultados sanitizados.
 
-## T004 — Rastrear seis fluxos (#521)
-- Status: bloqueada — matriz e rastreabilidade atualizadas, mas falta demo integrada publicável dos seis fluxos e review/recuperação visual.
+## T004 — Rastrear seis fluxos e publicar demos integradas (#521)
+- Status: em andamento — matriz e rastreabilidade atualizadas; verificar se a suíte real pode produzir demos reproduzíveis dos seis fluxos e da recuperação.
 - Dependências: T003
-- Paralela: não
+- Paralela: sim
 - Requisitos: RF-001, RNF-001, RNF-003, CA-001
-- Caminhos sob responsabilidade: `docs/entregas/unidade-2/fluxos.md`, `.codex/docs/specs/validacao-unidade-dois/evidencias/fluxos.md`
+- Caminhos sob responsabilidade: `docs/entregas/unidade-2/fluxos.md`, `.codex/docs/specs/validacao-unidade-dois/evidencias/fluxos.md`, `frontend/e2e/demos/unidade-dois/**`
 
 ### Escopo e conclusão
-Mapear seis fluxos, requisitos, resultados, issue, PR, teste, execução de CI e demonstração integrada com versão e dados sintéticos. Localizar review de 25/11 ou documentar lacuna e demo de recuperação efetiva.
+Mapear seis fluxos, requisitos, resultados, issue, PR, teste, execução de CI e demonstração integrada com versão e dados sintéticos. Produzir artefatos reproduzíveis de demonstração usando a pilha E2E real quando os fluxos forem cobertos; localizar review de 25/11 ou documentar lacuna e demo visual de recuperação efetiva. Não descrever mock/UI isolada como integração.
 ### Plano TDD
 Checagem inicial de ligações ausentes; preencher com fontes verificáveis; repetir percurso e registrar pendências.
 ### Validação
 - `git diff --check`
-- Percorrer links e observar demos integradas.
+- Percorrer links e observar os artefatos integrados publicados; registrar individualmente cobertura e lacunas.
 
 ## T005 — Consolidar checklist final (#527)
 - Status: concluída
@@ -87,6 +87,23 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 ### Validação
 - `git diff --check`
 - `python -m unittest discover -s .github/scripts/tests -p "test_delivery_docs*.py" -v`
+
+## T006 — Preparar aviso de privacidade rastreável (#524)
+- Status: concluída como rascunho interno; publicação e fechamento da issue continuam bloqueados por confirmação institucional.
+- Dependências: T002
+- Paralela: sim
+- Requisitos: RF-002, RNF-001, RNF-002, CA-002
+- Caminhos sob responsabilidade: `.codex/docs/specs/validacao-unidade-dois/evidencias/privacidade.md`, `docs/privacidade/aviso-rascunho.md`, `frontend/src/pages/CreateAccount*`, `frontend/src/routes*`, `frontend/src/pages/Privacy*`, testes de privacidade no frontend
+
+### Escopo e conclusão
+Conferir fontes oficiais atuais para encarregado/canal, relacionar categorias, finalidades e prazos observáveis ao inventário técnico e produzir rascunho claramente não aprovado para revisão institucional. Implementar/publicar no cadastro somente se controlador, retenção efetiva e aprovação do conteúdo estiverem comprovados; caso contrário, deixar a publicação bloqueada e registrar o pedido objetivo de confirmação. Nunca inventar fatos nem apresentar rascunho como aviso oficial.
+### Plano TDD
+Para UI pública aprovada: RED com teste anônimo de rota/link e navegação por teclado; GREEN com a página e referência; REFACTOR mantendo testes. Se depender de aprovação ainda ausente, usar verificação documental objetiva que falhe pelos campos sem fonte/aprovação.
+### Validação
+- `npm --prefix frontend run test -- --run`
+- `npm --prefix frontend run lint`
+- `npm --prefix frontend run build`
+- `git diff --check`
 
 ## Log de execução
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
@@ -111,3 +128,5 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 | 2026-12-02 | T001 | Concluída com dispensa humana | `check_manual.py` passou; testes documentais 24 passaram e 3 foram ignorados por ausência de clone Wiki nos fixtures; sincronização gerada e verificada; Wiki `d9c80a7` | Dispensa de 24/11 aplicada à Unidade 2 conforme autorização do responsável. A tabela registra resultado estrutural por jornada, sem afirmar autonomia observada ou êxito funcional. |
 | 2026-12-02 | T003 | Concluída | Compose E2E sintético com config oficial validada; startup saudável, reinício e health pós-restart passaram; teardown verificado; `git diff --check` passou | Versão 2.9.0; zero portas publicadas, redes internas, caps de CPU/memória; stack pública sem alteração e produção somente leitura. Sem demonstração funcional dos seis fluxos; ver evidências/operacao.md. |
 | 2026-12-02 | T004 | Bloqueada/parcial | Container CI run [46862259130](https://github.com/ifpebj-ti/lab-solos/actions/runs/46862259130), SHA `af48cea`; job Authentication E2E passou, 259 aprovados no agregado; links locais 60/60 resolvidos; `git diff --check` passou | Stack E2E Compose efêmera com Postgres e seed sintético, projetos `real`/`ui`; não há artefato visual. Sem demo integrada publicável dos seis fluxos, E2E dedicado a equipe/turma ou registro da review de 25/11. Ver evidências/fluxos.md. |
+| 2026-12-02 | T004 | Em andamento | Revisão do escopo para artefatos reproduzíveis integrados | Agente verifica cobertura real e gera demos/relatório apenas para fluxos observados. |
+| 2026-12-02 | T006 | Concluída como rascunho interno | Aviso de privacidade e inventário técnico rastreáveis preparados | Não publicar nem fechar #524 até confirmar controlador, retenção efetiva, canal aplicável e aprovação institucional. |
