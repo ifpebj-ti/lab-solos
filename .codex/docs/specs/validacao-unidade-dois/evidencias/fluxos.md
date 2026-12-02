@@ -45,7 +45,7 @@ A tabela completa e os links versionados estão em [`docs/entregas/unidade-2/flu
 - Os arquivos reais configurados no Playwright incluem `critical/registration-approval.spec.ts` (acesso/cadastro), `critical/loans.spec.ts` (empréstimo/devolução), `critical/product-integrity.spec.ts`, `critical/product-alerts.spec.ts` e `critical/product-expiry.spec.ts` (materiais/estoque), `authentication-protection.real.spec.ts`, `user-data-contract.real.spec.ts` e `notifications-audit.real.spec.ts` (consulta/acompanhamento), e `credential-lifecycle.spec.ts` (conta/credenciais). Não há E2E real dedicado a equipe/turma listado no projeto `real`; seus contratos e navegação continuam em testes locais de frontend/API.
 - O projeto `ui` é separado e não substitui a pilha integrada. As apresentações visuais existentes dos fluxos 1–4 usam frontend local e respostas sintéticas/mocks; não comprovam persistência. Fluxos 5–6 não têm demo visível identificada. A busca de artefatos do run não encontrou artefato de `Authentication E2E`/Playwright; o sucesso oferece log agregado, não uma gravação ou relatório de demo por fluxo.
 - A T003 (#526) agora registra, na [evidência operacional](operacao.md), uma pilha Compose descartável com dados sintéticos, health, reinício e teardown. Esse ensaio operacional não percorreu fluxos de negócio no frontend e não cobre os critérios de demo desta T004.
-- Esta retomada não acessou produção nem a stack pública, não iniciou contêineres e não enviou tráfego. Não produziu vídeo, captura ou outro artefato público de recuperação.
+- Na etapa de rechecagem documental anterior ao ensaio T004, não houve acesso à produção ou à stack pública, nem inicialização de contêineres ou tráfego. A execução T004 posterior está registrada abaixo.
 
 ### Cobertura separada por tipo
 
@@ -62,4 +62,16 @@ O status agregado de 259 testes não foi atribuído individualmente a cada arqui
 
 ## Revisão
 
-A matriz está em [`docs/entregas/unidade-2/fluxos.md`](../../../../../docs/entregas/unidade-2/fluxos.md). Nesta retomada, `git diff --check` passou e a checagem de destinos Markdown encontrou 60 links locais resolvidos e nenhum destino ausente. Isso não transforma a CI ou os testes em demo manual.
+A matriz está em [`docs/entregas/unidade-2/fluxos.md`](../../../../../docs/entregas/unidade-2/fluxos.md). Nesta retomada, `git diff --check` passou e a checagem de destinos Markdown encontrou 62 links locais resolvidos e nenhum destino ausente. Isso não transforma a CI ou os testes em demo manual.
+
+## Execução integrada T004 — 2026-12-02
+
+O [runner e seu roteiro](../../../../../frontend/e2e/demos/unidade-dois/README.md) selecionam casos Playwright do projeto `real`, usam dados sintéticos e produzem manifesto limitado a versão, SHA, perfis, status e hashes/tamanhos. A execução final ocorreu às `2026-12-02T18:05:01.748Z`, no commit do runner `da2e041d40c4a7ddba24eaa1d44066a9bd656926`, com aplicação 2.9.0 e banco PostgreSQL efêmero recém-criado.
+
+Os cinco casos selecionados passaram: aprovação de cadastro; devolução de empréstimo; inventário/alertas de estoque; consulta do vínculo por Mentor (E2E real de API, sem visual); login e recusa de senha inválida. Há capturas/vídeos para os quatro casos com interface e manifesto versionado em [`demo-t004-2026-12-02`](../../../../../docs/entregas/unidade-2/evidencias/demo-t004-2026-12-02/README.md). O banco foi recriado antes da execução final para descartar dados das tentativas de diagnóstico. A suíte completa `real` não foi executada; só os casos identificados no catálogo do runner.
+
+O projeto descartável usou redes Docker `internal:true`, dados de seed `example.invalid` e imagens já cacheadas. A configuração solicitava binds de loopback, mas o daemon manteve `NetworkSettings.Ports` nulos e não publicou portas no host. Para conservar o isolamento, frontend, API e Mailpit foram acessados pelo coordenador através de túneis SSH locais até os IPs privados dos contêineres; health HTTP 200 nas três rotas. Não houve acesso ou tráfego para a stack pública nem produção.
+
+Após a execução, o `docker compose down --volumes --remove-orphans` removeu o projeto; a verificação encontrou zero contêineres, volumes e redes. Os quatro contêineres públicos mantiveram os mesmos IDs antes/depois e zero reinícios; PostgreSQL permaneceu `healthy`. O host ficou com 2.858.213.376 bytes de memória disponível e 28.374.126.592 bytes livres em disco. Os diretórios de staging T004/T005 foram removidos depois do teardown.
+
+A evidência não cobre equipe/turma (`not-covered`), a consulta/aprovação de vínculo só tem prova E2E de API e a review humana de 25/11 continua sem registro. Portanto, T004/#521 permanece parcial; não atribuir aceite aos seis fluxos nem fechar a issue.

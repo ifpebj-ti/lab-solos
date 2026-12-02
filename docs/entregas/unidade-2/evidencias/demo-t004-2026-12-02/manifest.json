@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "environment": "synthetic-compose-loopback",
+  "sourceRevision": "da2e041d40c4a7ddba24eaa1d44066a9bd656926",
+  "applicationVersion": "2.9.0",
+  "generatedAt": "2026-12-02T18:05:01.748Z",
+  "flows": [
+    {
+      "id": "access-registration",
+      "label": "Acesso e cadastro",
+      "profiles": [
+        "Mentor",
+        "Mentorado",
+        "Administrador"
+      ],
+      "testId": "registration-approval",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "access-registration-screenshot.png",
+          "sha256": "50190f992264370f42a0ef6f0e4074bfe6ea94d8bf6883229064613c7f78b9bf",
+          "bytes": 32264,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "access-registration-video-02.webm",
+          "sha256": "037066b698654e965ae9ef36cdbd67ce01b706efb953e8bb860e34380d8ae63f",
+          "bytes": 276605,
+          "mediaType": "video/webm"
+        }
+      ]
+    },
+    {
+      "id": "loan-return",
+      "label": "Empréstimo e devolução",
+      "profiles": [
+        "Mentorado",
+        "Mentor",
+        "Administrador"
+      ],
+      "testId": "loan-return-stock-audit",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "loan-return-screenshot.png",
+          "sha256": "0e347d5fc829fbf89823fcfb1d1407b0cf818f31bffd8b5d3ebe5b805acc3b7a",
+          "bytes": 53259,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "loan-return-video-02.webm",
+          "sha256": "2516bcef2560eedecb83f4ed15a659fa8f51d27ba2b27cf3e4f30005b8411ba7",
+          "bytes": 317611,
+          "mediaType": "video/webm"
+        },
+        {
+          "file": "loan-return-screenshot-03.png",
+          "sha256": "998caa74263f6f514c189ba40c5bea8460fc1112764b6d70b9a3edd60c35bcff",
+          "bytes": 80327,
+          "mediaType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "materials-stock",
+      "label": "Materiais e estoque",
+      "profiles": [
+        "Administrador"
+      ],
+      "testId": "product-alerts-inventory",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "materials-stock-screenshot.png",
+          "sha256": "d3388434cffff61f4d9fb3b282f322fdfd18b1565d27458aec94bbab3147a35e",
+          "bytes": 40863,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "materials-stock-video-02.webm",
+          "sha256": "e051a64c55dbbb58d72bc1917e00da0e782e14f5876db010e09947804467d20b",
+          "bytes": 412063,
+          "mediaType": "video/webm"
+        },
+        {
+          "file": "materials-stock-screenshot-03.png",
+          "sha256": "68316ad83a89110ed5800fa045f4d42535fa66033d22a36c48fd9e0d3941b40b",
+          "bytes": 7621,
+          "mediaType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "consultation-follow-up",
+      "label": "Consulta e acompanhamento",
+      "profiles": [
+        "Mentor"
+      ],
+      "testId": "mentor-linked-access",
+      "evidenceType": "real-playwright-api-e2e",
+      "status": "passed",
+      "visualEvidence": false,
+      "artifacts": []
+    },
+    {
+      "id": "team-class",
+      "label": "Equipe e turma",
+      "profiles": [],
+      "testId": null,
+      "evidenceType": "missing-real-e2e",
+      "status": "not-covered",
+      "visualEvidence": false,
+      "artifacts": [],
+      "reasonCode": "no-real-e2e"
+    },
+    {
+      "id": "account-credentials",
+      "label": "Conta e credenciais",
+      "profiles": [
+        "Administrador"
+      ],
+      "testId": "credential-login",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "account-credentials-video.webm",
+          "sha256": "78079ae7c235e5875a2a905d3827f7bee398c83958aed271a8059b6c1a43a885",
+          "bytes": 62139,
+          "mediaType": "video/webm"
+        }
+      ]
+    }
+  ]
+}

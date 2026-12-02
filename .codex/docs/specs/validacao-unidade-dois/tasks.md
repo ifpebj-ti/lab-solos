@@ -1,6 +1,6 @@
 # Tarefas: Evidências e operação da Unidade 2
 
-- Status: parcial — T001, T002, T003 e T005 documentadas; T004 em andamento; T006 concluída como minuta interna não aprovada; T007 depende de avaliação humana com leitor de tela.
+- Status: parcial — T001, T002, T003 e T005 documentadas; T004 executada para cinco casos e ainda parcial por fluxo sem E2E e review não localizada; T006 concluída como minuta interna não aprovada; T007 depende de avaliação humana com leitor de tela.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -59,7 +59,7 @@ Verificação objetiva inicial das evidências ausentes, ensaio e rechecagem; se
 - Comandos de leitura e ensaio registrados com resultados sanitizados.
 
 ## T004 — Rastrear seis fluxos e publicar demos integradas (#521)
-- Status: em andamento — matriz e rastreabilidade atualizadas; verificar se a suíte real pode produzir demos reproduzíveis dos seis fluxos e da recuperação.
+- Status: parcial — runner reproduzível executou cinco casos integrados; #521 segue aberta por equipe/turma sem E2E real e ausência de registro da review de 25/11.
 - Dependências: T003
 - Paralela: sim
 - Requisitos: RF-001, RNF-001, RNF-003, CA-001
@@ -130,3 +130,4 @@ Para UI pública aprovada: RED com teste anônimo de rota/link e navegação por
 | 2026-12-02 | T004 | Bloqueada/parcial | Container CI run [46862259130](https://github.com/ifpebj-ti/lab-solos/actions/runs/46862259130), SHA `af48cea`; job Authentication E2E passou, 259 aprovados no agregado; links locais 60/60 resolvidos; `git diff --check` passou | Stack E2E Compose efêmera com Postgres e seed sintético, projetos `real`/`ui`; não há artefato visual. Sem demo integrada publicável dos seis fluxos, E2E dedicado a equipe/turma ou registro da review de 25/11. Ver evidências/fluxos.md. |
 | 2026-12-02 | T004 | Em andamento | Revisão do escopo para artefatos reproduzíveis integrados | Agente verifica cobertura real e gera demos/relatório apenas para fluxos observados. |
 | 2026-12-02 | T006 | Concluída como rascunho interno | Aviso de privacidade e inventário técnico rastreáveis preparados | Não publicar nem fechar #524 até confirmar controlador, retenção efetiva, canal aplicável e aprovação institucional. |
+| 2026-12-02 | T004 | Parcial; cinco casos passaram | Execução limpa em 2026-12-02T18:05:01Z, runner SHA `da2e041d40c4a7ddba24eaa1d44066a9bd656926`, aplicação 2.9.0; manifesto e capturas em `docs/entregas/unidade-2/evidencias/demo-t004-2026-12-02/`; 13 testes unitários do runner/seed passaram, build frontend passou | Acesso/cadastro, empréstimo/devolução, materiais/estoque, consulta API e credenciais passaram. Equipe/turma permanece `not-covered`; a consulta não produz visual. Review de 25/11 continua sem comprovação; issue #521 permanece aberta. Pilha E2E sintética e isolada; nenhuma alteração/tráfego na stack pública. |
