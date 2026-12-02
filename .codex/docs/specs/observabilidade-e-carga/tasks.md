@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: parcial — T001–T004 e T006 concluídas; T005 tem medição sintética de CI, mas o ensaio isolado na VM não produziu métricas válidas (#519, #520).
+- Status: parcial — T001–T004 e T006 concluídas; T005 em andamento para repetir o ensaio isolado e obter medições válidas de VM para #519 e #520.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -106,16 +106,17 @@ Testes verificam gatilhos e comandos, incluindo execução dos contratos de T003
 - `python -m unittest discover -s .github/scripts/tests -p test_observability_ci.py -v`
 - `python -m unittest discover -s .github/scripts/tests -p test_load_scenarios.py -v`
 
-## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519)
+## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519, #520)
 
-- Status: bloqueada/parcial — CI sintética concluída; ensaio isolado na VM iniciou a stack sintética, mas k6 encerrou com código 255 sem dados utilizáveis. Causa não identificada; sem retry adicional e sem carga em produção.
+- Status: em andamento — CI sintética concluída; repetir o ensaio isolado na VM e diagnosticar o código 255 do k6 anterior. Sem carga em produção.
 - Dependências: T001, T002, T003, T004, T006
 - Paralela: não
+- Issues: #519, #520.
 - Requisitos: RF-001, RF-002, RF-003, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-004, CA-005, CA-006
-- Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/**`
+- Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.github/scripts/run_observability_load_lab.py`, `.github/scripts/tests/test_observability_load_lab.py`, `docker-compose-observability-lab.yml`, `infra/testing/load/README.md`
 
 ### Escopo
-Confirmar isolamento e capacidade da VM/ambiente, versão, dados sintéticos e limites de interrupção antes de ativar stack e ensaiar carga; usar acesso OCI/SSH disponível. Registrar acesso negado, retenção, variação de métricas, trace/log correlacionados e, para cada cenário, volume, p95, erros, recursos e intervalo. Analisar gargalos com evidências e limites.
+Confirmar isolamento e capacidade da VM/ambiente, versão, dados sintéticos e limites de interrupção antes de ativar stack e ensaiar carga; usar acesso OCI/SSH disponível. Adaptar o relatório sanitizado para identificar separadamente CI e medição do host OCI, limitar os serviços sintéticos e executar k6 como processo host para alcançar somente os encaminhamentos de loopback. Registrar acesso negado, retenção, variação de métricas, trace/log correlacionados e, para cada cenário, volume, p95, erros, recursos e intervalo. Analisar gargalos com evidências e limites.
 
 ### Critérios de conclusão
 Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem segredos e recomendações proporcionais. Ambiente inseguro, capacidade insuficiente ou ausência de acesso impede execução e deve ser relatado como bloqueio; dados simulados não substituem a evidência.
@@ -128,6 +129,9 @@ Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem s
 ### Validação
 - `python -m unittest discover -s .github/scripts/tests -p test_observability_stack.py -v`
 - `python -m unittest discover -s .github/scripts/tests -p test_load_scenarios.py -v`
+- `python -m unittest discover -s .github/scripts/tests -p test_observability_load_lab.py -v`
+- `python -m py_compile .github/scripts/run_observability_load_lab.py`
+- `docker compose --env-file .env.example --env-file infra/observability/.env.example -f docker-compose-e2e.yml -f infra/observability/compose.yml -f docker-compose-observability-lab.yml config --quiet`
 - Repetir os comandos reais documentados pelo cenário e registrar saída agregada, versão e intervalo.
 
 ## T006 — Preparar laboratório isolado de observabilidade e carga em CI (#519, #520)

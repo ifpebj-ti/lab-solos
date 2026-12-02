@@ -1,4 +1,4 @@
-"""Run the bounded synthetic observability lab on an ephemeral Linux runner."""
+"""Run the bounded synthetic observability lab on an isolated Linux environment."""
 from __future__ import annotations
 
 import base64
@@ -29,6 +29,10 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT_NAME = "labon-observability-lab"
 SCENARIOS = ("health", "products")
+LAB_ENVIRONMENTS = {
+    "github-hosted-linux-runner": False,
+    "oci-recovery-vm-isolated-compose": True,
+}
 SCENARIO_VUS = "1"
 SCENARIO_DURATION_SECONDS = "15"
 E2E_BASE_URL = "http://127.0.0.1:18080"
@@ -84,7 +88,9 @@ def validate_report(report: dict[str, Any]) -> None:
         raise ValueError("report interval is invalid")
     if report["finished_at_utc"] < report["started_at_utc"]:
         raise ValueError("report interval is reversed")
-    if report["environment"] != "github-hosted-linux-runner" or report["production_vm_measurement"] is not False:
+    expected_vm_measurement = LAB_ENVIRONMENTS.get(report["environment"])
+    if (expected_vm_measurement is None
+            or report["production_vm_measurement"] is not expected_vm_measurement):
         raise ValueError("report environment is invalid")
     if not isinstance(report["scenarios"], list) or len(report["scenarios"]) != 2:
         raise ValueError("report must contain both load scenarios")
@@ -159,6 +165,14 @@ def _commit_sha() -> str:
     value = os.environ.get("GITHUB_SHA", "")
     if not SHA_PATTERN.fullmatch(value):
         raise LabError("GITHUB_SHA must be the 40-character revision tested by CI")
+    return value
+
+
+def _report_environment() -> str:
+    """Return a fixed environment label, never a caller-controlled free-form value."""
+    value = os.environ.get("OBSERVABILITY_LAB_ENVIRONMENT", "github-hosted-linux-runner")
+    if value not in LAB_ENVIRONMENTS:
+        raise LabError("unsupported observability lab environment")
     return value
 
 
@@ -884,6 +898,7 @@ def _create_password_file() -> tuple[Path, str]:
 
 def _run_lab() -> Path:
     commit_sha = _commit_sha()
+    lab_environment = _report_environment()
     started_at = _utc_now()
     password_path, grafana_password = _create_password_file()
     environment = _compose_environment(password_path)
@@ -931,7 +946,7 @@ def _run_lab() -> Path:
             "commit_sha": commit_sha,
             "started_at_utc": started_at,
             "finished_at_utc": _utc_now(),
-            "environment": "github-hosted-linux-runner",
+            "environment": lab_environment,
             "scenarios": scenario_results,
             "request_metrics": {
                 "before": requests_before,
@@ -952,7 +967,7 @@ def _run_lab() -> Path:
             "trace_id": trace_id,
             "trace_found": trace_found,
             "log_correlation_found": log_correlation_found,
-            "production_vm_measurement": False,
+            "production_vm_measurement": LAB_ENVIRONMENTS[lab_environment],
         }
         report_path = _write_report(report)
         print("Sanitized aggregate summary is ready for the CI artifact.")

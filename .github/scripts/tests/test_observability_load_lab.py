@@ -88,6 +88,19 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
         network_contract = compose["networks"]["e2e_private"]
         self.assertTrue(network_contract["external"])
+        expected_limits = {
+            "smtp-cert": ("64m", "0.10"),
+            "smtp": ("64m", "0.10"),
+            "db": ("512m", "0.25"),
+            "backend": ("768m", "0.50"),
+            "frontend": ("128m", "0.15"),
+            "e2e-seed": ("128m", "0.25"),
+            "grafana": ("384m", "0.50"),
+        }
+        for name, (memory, cpus) in expected_limits.items():
+            with self.subTest(service=name):
+                self.assertEqual(memory, services[name]["mem_limit"])
+                self.assertEqual(cpus, services[name]["cpus"])
         grafana_healthcheck = compose["services"]["grafana"]["healthcheck"]
         self.assertIn("/api/health", grafana_healthcheck["test"][1])
         self.assertLessEqual(int(grafana_healthcheck["retries"]), 30)
@@ -234,6 +247,25 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             "production_vm_measurement": False,
         }
         runner.validate_report(report)
+        vm_report = copy.deepcopy(report)
+        vm_report["environment"] = "oci-recovery-vm-isolated-compose"
+        vm_report["production_vm_measurement"] = True
+        runner.validate_report(vm_report)
+        with self.assertRaises(ValueError):
+            inconsistent_vm_report = copy.deepcopy(vm_report)
+            inconsistent_vm_report["production_vm_measurement"] = False
+            runner.validate_report(inconsistent_vm_report)
+        with self.assertRaises(ValueError):
+            invalid_environment = copy.deepcopy(report)
+            invalid_environment["environment"] = "arbitrary-host-with-sensitive-name"
+            runner.validate_report(invalid_environment)
+        with mock.patch.dict(runner.os.environ,
+                             {"OBSERVABILITY_LAB_ENVIRONMENT": "oci-recovery-vm-isolated-compose"}):
+            self.assertEqual("oci-recovery-vm-isolated-compose", runner._report_environment())
+        with mock.patch.dict(runner.os.environ,
+                             {"OBSERVABILITY_LAB_ENVIRONMENT": "untrusted-environment-value"}):
+            with self.assertRaises(runner.LabError):
+                runner._report_environment()
         self.assertEqual({"requests": 12.0, "p95_ms": 31.5, "error_rate": 0.0},
                          runner._parse_k6_summary('aggregate only\n{"requests":12,"p95_ms":31.5,"error_rate":0}\n'))
         with self.assertRaises(runner.LabError):
