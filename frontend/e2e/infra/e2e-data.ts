@@ -1,6 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
+import {
+  buildRemoteSeedInvocation,
+  resolveRemoteSeedConfig,
+} from '../demos/unidade-dois/remote-seed.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -80,6 +84,25 @@ export async function seedE2eScenario(
   const data = scenarioData(scenario);
   const repositoryRoot = path.resolve(process.cwd(), '..');
   const composeFile = path.join(repositoryRoot, 'docker-compose-e2e.yml');
+  const remoteSeedConfig = resolveRemoteSeedConfig(process.env);
+  if (remoteSeedConfig) {
+    const invocation = buildRemoteSeedInvocation(
+      remoteSeedConfig,
+      data.scenario
+    );
+    try {
+      await execFileAsync(invocation.command, invocation.args, {
+        cwd: repositoryRoot,
+        env: process.env,
+        timeout: 5 * 60 * 1000,
+        maxBuffer: 1024 * 1024,
+      });
+    } catch {
+      throw new Error('A preparação do cenário E2E falhou.');
+    }
+    return;
+  }
+
   const environment = {
     ...process.env,
     E2E_COMPOSE_PROJECT: data.composeProject,
