@@ -205,7 +205,10 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         with mock.patch.object(
             runner,
             "_run",
-            return_value=subprocess.CompletedProcess([], 0, grafana_output, ""),
+            side_effect=[
+                subprocess.CompletedProcess([], 0, grafana_output, ""),
+                subprocess.CompletedProcess([], 0, "127.0.0.1:3000\n", ""),
+            ],
         ):
             diagnostic = runner._compose_container_states({})
         self.assertEqual("grafana:running,health=healthy,exit=0,loopback_port=published", diagnostic)

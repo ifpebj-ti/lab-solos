@@ -237,15 +237,24 @@ def _compose_container_states(environment: dict[str, str]) -> str:
         exit_suffix = f",exit={exit_code}" if isinstance(exit_code, int) else ""
         port_suffix = ""
         if service == "grafana":
-            publishers = record.get("Publishers")
-            port_published = isinstance(publishers, list) and any(
-                isinstance(publisher, dict)
-                and publisher.get("URL") == "127.0.0.1"
-                and publisher.get("TargetPort") == 3000
-                and publisher.get("PublishedPort") == 3000
-                for publisher in publishers
-            )
-            port_suffix = f",loopback_port={'published' if port_published else 'missing'}"
+            try:
+                port_result = _run(
+                    _compose_command() + ["port", "grafana", "3000"],
+                    env=environment,
+                    timeout=15,
+                    label="Synthetic Grafana port diagnostic",
+                    check=False,
+                )
+                endpoints = {line.strip() for line in port_result.stdout.splitlines() if line.strip()}
+                if "127.0.0.1:3000" in endpoints:
+                    port_status = "published"
+                elif endpoints:
+                    port_status = "mismatch"
+                else:
+                    port_status = "missing"
+            except LabError:
+                port_status = "unavailable"
+            port_suffix = f",loopback_port={port_status}"
         states.append(f"{service}:{state},health={health}{exit_suffix}{port_suffix}")
     return ";".join(sorted(states)) if states else "no containers reported"
 
