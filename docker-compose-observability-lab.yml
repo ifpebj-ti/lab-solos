@@ -1,21 +1,15 @@
 services:
-  prometheus:
-    ports:
-      - target: 9090
-        published: "9090"
-        host_ip: 127.0.0.1
-        protocol: tcp
-        mode: host
+  smtp:
+    ports: !reset []
 
-  tempo:
-    ports:
-      - target: 3200
-        published: "3200"
-        host_ip: 127.0.0.1
-        protocol: tcp
-        mode: host
+  backend:
+    ports: !reset []
+
+  frontend:
+    ports: !reset []
 
   grafana:
+    ports: !reset []
     healthcheck:
       test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null"]
       interval: 5s

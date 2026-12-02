@@ -6,7 +6,9 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import socket
 import subprocess
+import threading
 from unittest import mock
 
 import yaml
@@ -64,17 +66,13 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertEqual("always()", cleanup["if"])
         self.assertIn("down --volumes --remove-orphans", cleanup["run"])
 
-    def test_compose_lab_publishes_only_loopback_and_blocks_container_egress(self):
+    def test_compose_lab_keeps_telemetry_ports_private_and_blocks_container_egress(self):
         compose = self.required_yaml(COMPOSE)
         services = compose["services"]
-        self.assertEqual({"prometheus", "tempo"},
-                         {name for name, service in services.items() if "ports" in service})
-        for name, service in services.items():
-            for port in service.get("ports", []):
-                self.assertEqual("127.0.0.1", port["host_ip"])
-                self.assertEqual(port["target"], port["published"])
-                self.assertEqual("tcp", port["protocol"])
-                self.assertEqual("host", port["mode"])
+        for name in ("smtp", "backend", "frontend", "grafana"):
+            self.assertEqual([], services[name].get("ports", []))
+        for name in ("prometheus", "tempo"):
+            self.assertNotIn(name, services)
         self.assertTrue(compose["networks"]["e2e_public"]["internal"])
         observability = yaml.safe_load(
             (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))
@@ -83,10 +81,10 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertEqual("3000", grafana_port["published"])
         self.assertEqual(3000, grafana_port["target"])
         self.assertEqual("tcp", grafana_port["protocol"])
-        self.assertEqual("host", grafana_port["mode"])
         self.assertIn("--internal", RUNNER.read_text(encoding="utf-8"))
+        self.assertIn("_LoopbackForwardServer", RUNNER.read_text(encoding="utf-8"))
         self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
-        network_contract = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]["e2e_private"]
+        network_contract = compose["networks"]["e2e_private"]
         self.assertTrue(network_contract["external"])
         grafana_healthcheck = compose["services"]["grafana"]["healthcheck"]
         self.assertIn("/api/health", grafana_healthcheck["test"][1])
@@ -110,6 +108,58 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             ["docker", "network", "create", "--driver", "bridge", "--internal", network_name],
             command,
         )
+
+    def test_internal_container_ip_is_checked_against_an_internal_subnet(self):
+        runner = self.load_runner()
+        results = [
+            subprocess.CompletedProcess([], 0,
+                '[{"Internal":true,"IPAM":{"Config":[{"Subnet":"172.30.0.0/16"}]}}]', ""),
+            subprocess.CompletedProcess([], 0, "container-id\n", ""),
+            subprocess.CompletedProcess([], 0,
+                '[{"NetworkSettings":{"Networks":{"labon-observability-lab_observability":'
+                '{"IPAddress":"172.30.0.4"}}}}]', ""),
+        ]
+        with mock.patch.object(runner, "_run", side_effect=results):
+            address = runner._internal_container_ip(
+                "grafana", "labon-observability-lab_observability", {})
+        self.assertEqual("172.30.0.4", address)
+
+    def test_internal_container_ip_rejects_networks_with_egress(self):
+        runner = self.load_runner()
+        response = subprocess.CompletedProcess([], 0,
+            '[{"Internal":false,"IPAM":{"Config":[{"Subnet":"172.30.0.0/16"}]}}]', "")
+        with mock.patch.object(runner, "_run", return_value=response):
+            with self.assertRaisesRegex(runner.LabError, "not on a validated internal network"):
+                runner._internal_container_ip("grafana", "bridge", {})
+
+    def test_tcp_forwarder_relays_only_from_a_loopback_listener(self):
+        runner = self.load_runner()
+        target = socket.socket()
+        target.bind(("127.0.0.1", 0))
+        target.listen(1)
+        target_port = target.getsockname()[1]
+
+        def echo_once():
+            connection, _ = target.accept()
+            with connection:
+                connection.sendall(connection.recv(64))
+
+        target_thread = threading.Thread(target=echo_once, daemon=True)
+        target_thread.start()
+        forwarder = runner._LoopbackForwardServer("127.0.0.1", target_port, 0)
+        forwarder_thread = threading.Thread(target=forwarder.serve_forever, daemon=True)
+        forwarder_thread.start()
+        try:
+            self.assertEqual("127.0.0.1", forwarder.server_address[0])
+            with socket.create_connection(forwarder.server_address, timeout=3) as client:
+                client.sendall(b"synthetic")
+                self.assertEqual(b"synthetic", client.recv(64))
+        finally:
+            forwarder.shutdown()
+            forwarder.server_close()
+            forwarder_thread.join(timeout=3)
+            target.close()
+            target_thread.join(timeout=3)
 
     def test_tempo_config_matches_monolithic_v3_schema_and_keeps_seven_day_retention(self):
         tempo = self.required_yaml(TEMPO_CONFIG)
@@ -212,13 +262,10 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         with mock.patch.object(
             runner,
             "_run",
-            side_effect=[
-                subprocess.CompletedProcess([], 0, grafana_output, ""),
-                subprocess.CompletedProcess([], 0, "127.0.0.1:3000/tcp\n", ""),
-            ],
+            return_value=subprocess.CompletedProcess([], 0, grafana_output, ""),
         ):
             diagnostic = runner._compose_container_states({})
-        self.assertEqual("grafana:running,health=healthy,exit=0,loopback_port=published", diagnostic)
+        self.assertEqual("grafana:running,health=healthy,exit=0", diagnostic)
 
     def test_loopback_requests_bypass_ambient_proxies(self):
         runner = self.load_runner()

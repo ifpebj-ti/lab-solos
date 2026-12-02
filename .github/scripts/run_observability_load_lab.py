@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import math
 import os
 import re
+import select
 import secrets
+import socket
+import socketserver
 import stat
 import subprocess
 import sys
+import threading
 import tempfile
 import time
 import urllib.error
@@ -178,6 +183,133 @@ def _compose_environment(password_path: Path) -> dict[str, str]:
     return environment
 
 
+class _TcpForwardHandler(socketserver.BaseRequestHandler):
+    """Forward a loopback client to one validated container endpoint."""
+
+    def handle(self) -> None:
+        server = self.server
+        try:
+            upstream = socket.create_connection((server.target_ip, server.target_port), timeout=10)
+        except OSError:
+            return
+        peers = {self.request: upstream, upstream: self.request}
+        readable_sockets = set(peers)
+        with upstream:
+            while readable_sockets:
+                readable, _, _ = select.select(readable_sockets, [], [], 1)
+                for source in readable:
+                    destination = peers[source]
+                    try:
+                        payload = source.recv(65536)
+                    except OSError:
+                        payload = b""
+                    if not payload:
+                        readable_sockets.discard(source)
+                        try:
+                            destination.shutdown(socket.SHUT_WR)
+                        except OSError:
+                            pass
+                        continue
+                    try:
+                        destination.sendall(payload)
+                    except OSError:
+                        return
+
+
+class _LoopbackForwardServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = False
+    daemon_threads = True
+
+    def __init__(self, target_ip: str, target_port: int, local_port: int):
+        self.target_ip = target_ip
+        self.target_port = target_port
+        super().__init__(("127.0.0.1", local_port), _TcpForwardHandler)
+
+
+class _LoopbackForwarders:
+    """Expose only validated internal container ports on runner loopback."""
+
+    def __init__(self, environment: dict[str, str]):
+        self.environment = environment
+        self.servers: list[_LoopbackForwardServer] = []
+        self.threads: list[threading.Thread] = []
+
+    def start(self) -> None:
+        observability_network = f"{PROJECT_NAME}_observability"
+        bindings = (
+            ("backend", self.environment["LABON_PRIVATE_NETWORK"], 8080, 18080),
+            ("grafana", observability_network, 3000, 3000),
+            ("prometheus", observability_network, 9090, 9090),
+            ("tempo", observability_network, 3200, 3200),
+        )
+        try:
+            for service, network, target_port, local_port in bindings:
+                target_ip = _internal_container_ip(service, network, self.environment)
+                server = _LoopbackForwardServer(target_ip, target_port, local_port)
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                self.servers.append(server)
+                self.threads.append(thread)
+        except (LabError, OSError) as error:
+            self.close()
+            if isinstance(error, LabError):
+                raise
+            raise LabError("a loopback-only lab forwarder could not start") from error
+
+    def close(self) -> None:
+        for server in reversed(self.servers):
+            server.shutdown()
+            server.server_close()
+        for thread in reversed(self.threads):
+            thread.join(timeout=5)
+        self.servers.clear()
+        self.threads.clear()
+
+
+def _internal_container_ip(service: str, network_name: str, environment: dict[str, str]) -> str:
+    network_result = _run(
+        ["docker", "network", "inspect", network_name],
+        env=environment,
+        timeout=15,
+        label="Internal Docker network inspection",
+    )
+    try:
+        network_records = json.loads(network_result.stdout)
+        network = network_records[0]
+        subnets = [ipaddress.ip_network(item["Subnet"], strict=False)
+                   for item in network.get("IPAM", {}).get("Config", [])
+                   if isinstance(item, dict) and isinstance(item.get("Subnet"), str)]
+    except (json.JSONDecodeError, IndexError, KeyError, TypeError, ValueError) as error:
+        raise LabError("an internal lab network could not be inspected safely") from error
+    if network.get("Internal") is not True or not subnets:
+        raise LabError("a lab forwarder target is not on a validated internal network")
+
+    containers_result = _run(
+        _compose_command() + ["ps", "--all", "--quiet", service],
+        env=environment,
+        timeout=15,
+        label="Internal lab container lookup",
+    )
+    container_ids = [line.strip() for line in containers_result.stdout.splitlines() if line.strip()]
+    if len(container_ids) != 1:
+        raise LabError("a lab forwarder did not resolve to exactly one container")
+    container_result = _run(
+        ["docker", "inspect", container_ids[0]],
+        env=environment,
+        timeout=15,
+        label="Internal lab container inspection",
+    )
+    try:
+        container_records = json.loads(container_result.stdout)
+        address = container_records[0]["NetworkSettings"]["Networks"][network_name]["IPAddress"]
+        target_ip = ipaddress.ip_address(address)
+    except (json.JSONDecodeError, IndexError, KeyError, TypeError, ValueError) as error:
+        raise LabError("a lab forwarder target could not be inspected safely") from error
+    if target_ip.version != 4 or not any(target_ip in subnet for subnet in subnets):
+        raise LabError("a lab forwarder target is outside its internal Docker subnet")
+    return str(target_ip)
+
+
 def _create_private_network(environment: dict[str, str]) -> None:
     """Create the shared Compose network as an internal, disposable network."""
     name = environment.get("LABON_PRIVATE_NETWORK", "")
@@ -235,39 +367,7 @@ def _compose_container_states(environment: dict[str, str]) -> str:
         } else "none"
         exit_code = record.get("ExitCode")
         exit_suffix = f",exit={exit_code}" if isinstance(exit_code, int) else ""
-        port_suffix = ""
-        if service == "grafana":
-            try:
-                port_result = _run(
-                    _compose_command() + ["port", "grafana", "3000"],
-                    env=environment,
-                    timeout=15,
-                    label="Synthetic Grafana port diagnostic",
-                    check=False,
-                )
-                endpoints = {line.strip() for line in port_result.stdout.splitlines() if line.strip()}
-                if any(re.search(r"127\.0\.0\.1:3000(?:\D|$)", endpoint) for endpoint in endpoints):
-                    port_status = "published"
-                elif endpoints:
-                    mappings = [
-                        match
-                        for endpoint in endpoints
-                        for match in re.finditer(
-                            r"(?P<host>\[[^]]+\]|[A-Za-z0-9._-]+):(?P<port>\d+)", endpoint
-                        )
-                    ]
-                    if any(match.group("host") not in {"127.0.0.1", "localhost"} for match in mappings):
-                        port_status = "non_loopback_binding"
-                    elif any(match.group("port") != "3000" for match in mappings):
-                        port_status = "other_loopback_port"
-                    else:
-                        port_status = "mismatch"
-                else:
-                    port_status = "missing"
-            except LabError:
-                port_status = "unavailable"
-            port_suffix = f",loopback_port={port_status}"
-        states.append(f"{service}:{state},health={health}{exit_suffix}{port_suffix}")
+        states.append(f"{service}:{state},health={health}{exit_suffix}")
     return ";".join(sorted(states)) if states else "no containers reported"
 
 
@@ -568,7 +668,8 @@ def _login_synthetic_admin() -> str:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
+        with opener.open(request, timeout=15) as response:
             body = response.read(100_000)
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise LabError("synthetic E2E authentication failed") from error
@@ -636,7 +737,8 @@ def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
 
 def _synthetic_trace() -> tuple[str, bool, bool]:
     try:
-        with urllib.request.urlopen(f"{E2E_BASE_URL}/api/System/health", timeout=15) as response:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
+        with opener.open(f"{E2E_BASE_URL}/api/System/health", timeout=15) as response:
             status = response.status
             trace_id = response.headers.get("X-Correlation-ID", "")
     except (urllib.error.URLError, TimeoutError, OSError) as error:
@@ -715,6 +817,7 @@ def _run_lab() -> Path:
     lab_started = False
     private_network_created = False
     cleanup_failed = False
+    forwarders: _LoopbackForwarders | None = None
     try:
         print("Validating the isolated Compose configuration.")
         _validate_compose_files(environment)
@@ -725,6 +828,9 @@ def _run_lab() -> Path:
         lab_started = True
         _run(_compose_command() + ["up", "--detach", "--build", "--wait", "--wait-timeout", "300"],
              env=environment, timeout=900, label="Synthetic Compose startup")
+        print("Opening loopback-only connections to the isolated containers.")
+        forwarders = _LoopbackForwarders(environment)
+        forwarders.start()
         print("Seeding synthetic users and products.")
         _seed_synthetic_data(environment)
         _wait_for_http(f"{GRAFANA_URL}/api/health", service="Grafana")
@@ -786,6 +892,8 @@ def _run_lab() -> Path:
             ) from error
         raise
     finally:
+        if forwarders is not None:
+            forwarders.close()
         if lab_started:
             print("Removing the disposable Compose project and its volumes.")
             try:
