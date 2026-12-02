@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import ipaddress
 import json
 import math
@@ -20,7 +21,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -741,11 +742,13 @@ def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
 
 
 def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
+    trace_log_since = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat(timespec="seconds")
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
         with opener.open(f"{E2E_BASE_URL}/api/System/health", timeout=15) as response:
             status = response.status
             trace_id = response.headers.get("X-Correlation-ID", "")
+            response.read(1_000_000)
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise LabError("synthetic trace request failed") from error
     if status != 200 or not TRACE_ID_PATTERN.fullmatch(trace_id):
@@ -790,7 +793,10 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
                 trace_found = False
             if trace_found:
                 break
-        logs = _run(_compose_command() + ["logs", "--no-color", "--no-log-prefix", "--tail", "200", "backend"],
+        logs = _run(_compose_command() + [
+            "logs", "--no-color", "--no-log-prefix", "--since", trace_log_since,
+            "--tail", "200", "backend",
+        ],
                     env=environment, label="backend correlation log query", timeout=20, check=False)
         backend_log_query_ok = logs.returncode == 0
         backend_correlation_message_seen = (
@@ -817,11 +823,29 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
 
 def _contains_trace_id(value: Any, trace_id: str) -> bool:
     if isinstance(value, dict):
-        return any(_contains_trace_id(key, trace_id) or _contains_trace_id(item, trace_id)
-                   for key, item in value.items())
+        for key, item in value.items():
+            if isinstance(key, str) and key.lower() in {"traceid", "trace_id"}:
+                if _trace_id_matches(item, trace_id):
+                    return True
+            if _contains_trace_id(item, trace_id):
+                return True
+        return False
     if isinstance(value, list):
         return any(_contains_trace_id(item, trace_id) for item in value)
-    return isinstance(value, str) and value.lower() == trace_id
+    return False
+
+
+def _trace_id_matches(value: Any, trace_id: str) -> bool:
+    if not isinstance(value, str):
+        return False
+    if re.fullmatch(r"[0-9a-fA-F]{32}", value):
+        return value.lower() == trace_id.lower()
+    try:
+        padding = "=" * (-len(value) % 4)
+        decoded = base64.b64decode(value + padding, altchars=b"-_", validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    return len(decoded) == 16 and decoded.hex() == trace_id.lower()
 
 
 def _write_report(report: dict[str, Any]) -> Path:

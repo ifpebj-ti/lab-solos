@@ -1,7 +1,7 @@
 """Contracts for the isolated observability and load CI laboratory."""
 from __future__ import annotations
 
-import unittest
+import base64
 import copy
 import importlib.util
 import json
@@ -10,6 +10,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import unittest
 from unittest import mock
 
 import yaml
@@ -363,7 +364,39 @@ class ObservabilityLoadLabTests(unittest.TestCase):
 
         self.assertEqual((trace_id, True, True), result)
         self.assertEqual(environment, run.call_args.kwargs["env"])
+        response.read.assert_called_once_with(1_000_000)
+        log_command = run.call_args.args[0]
+        self.assertIn("--since", log_command)
+        self.assertRegex(log_command[log_command.index("--since") + 1], r"\+00:00$")
         self.assertIn("/api/v2/traces/", request.call_args.args[0])
+
+    def test_trace_id_parser_accepts_tempo_v1_base64_response(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        encoded_id = base64.b64encode(bytes.fromhex(trace_id)).decode("ascii")
+        tempo_v1_response = {
+            "traceID": encoded_id,
+            "batches": [{"spans": [{"traceID": encoded_id}]}],
+        }
+
+        self.assertTrue(runner._contains_trace_id(tempo_v1_response, trace_id))
+
+    def test_trace_id_parser_accepts_tempo_v2_otel_hex_response(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        tempo_v2_response = {
+            "resourceSpans": [{"scopeSpans": [{"spans": [{"traceId": trace_id.upper()}]}]}],
+        }
+
+        self.assertTrue(runner._contains_trace_id(tempo_v2_response, trace_id))
+
+    def test_trace_id_parser_rejects_wrong_or_unrelated_identifiers(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        other_id = base64.b64encode(bytes.fromhex("f" * 32)).decode("ascii")
+
+        self.assertFalse(runner._contains_trace_id({"traceId": other_id}, trace_id))
+        self.assertFalse(runner._contains_trace_id({"attribute": trace_id}, trace_id))
 
     def test_synthetic_trace_failure_reports_only_sanitized_statuses(self):
         runner = self.load_runner()
