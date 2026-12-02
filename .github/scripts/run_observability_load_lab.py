@@ -246,10 +246,22 @@ def _compose_container_states(environment: dict[str, str]) -> str:
                     check=False,
                 )
                 endpoints = {line.strip() for line in port_result.stdout.splitlines() if line.strip()}
-                if "127.0.0.1:3000" in endpoints:
+                if any(re.search(r"127\.0\.0\.1:3000(?:\D|$)", endpoint) for endpoint in endpoints):
                     port_status = "published"
                 elif endpoints:
-                    port_status = "mismatch"
+                    mappings = [
+                        match
+                        for endpoint in endpoints
+                        for match in re.finditer(
+                            r"(?P<host>\[[^]]+\]|[A-Za-z0-9._-]+):(?P<port>\d+)", endpoint
+                        )
+                    ]
+                    if any(match.group("host") not in {"127.0.0.1", "localhost"} for match in mappings):
+                        port_status = "non_loopback_binding"
+                    elif any(match.group("port") != "3000" for match in mappings):
+                        port_status = "other_loopback_port"
+                    else:
+                        port_status = "mismatch"
                 else:
                     port_status = "missing"
             except LabError:

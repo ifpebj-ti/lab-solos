@@ -207,7 +207,7 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             "_run",
             side_effect=[
                 subprocess.CompletedProcess([], 0, grafana_output, ""),
-                subprocess.CompletedProcess([], 0, "127.0.0.1:3000\n", ""),
+                subprocess.CompletedProcess([], 0, "127.0.0.1:3000/tcp\n", ""),
             ],
         ):
             diagnostic = runner._compose_container_states({})
