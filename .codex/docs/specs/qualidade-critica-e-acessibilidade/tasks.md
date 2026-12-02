@@ -3,7 +3,7 @@
 - Status: parcial — T001–T006 concluídas; T007 bloqueada por validação humana assistiva.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-11-30
+- Atualizado em: 2026-12-01
 - As tasks exigem leitura do PRD, da especificação e das fontes históricas. O coordenador é o único editor deste arquivo.
 
 ## Ondas de execução
@@ -209,3 +209,4 @@ Executar e registrar avaliação real de teclado e leitor de tela, identificando
 | 2026-11-30 | T006 | Concluída | RED contract; 15 testes CI, 6 checker, YAML verde | No run 46530563785, Frontend e Backend quality passaram; Coverage policy parou na classe branchless ProductStockAlertRule.cs. Correção explícita sem mudança do limiar foi validada no run 46541850812. |
 
 | 2026-11-30 | T007 | Bloqueada | 31 E2E passaram após iniciar Vite; axe e teclado automáticos OK; cobertura crítica frontend/backend aprovada no run 46541850812 | Narrator presente sem sessão observada; uma sessão humana com Narrator continua pendente. |
+| 2026-12-01 | T007 | Bloqueada | Run 46541850812 success; cobertura crítica frontend 90,40% e backend 90,50%; ver aceite.md | Narrator iniciado, mas automação não observou a fala; não houve avaliação humana de teclado/leitor de tela. Issue #522 permanece aberta. |

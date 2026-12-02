@@ -43,3 +43,13 @@ k6 inspect -e BASE_URL=http://localhost:8080 infra/testing/load/scenarios.js
 ```
 
 `k6 inspect` valida carregamento e opções; não substitui ensaio integrado nem mede desempenho.
+
+## Laboratório integrado em CI
+
+O workflow `Observability load lab` roda em PRs para `develop` e em pushes `codex/**` que alterem o runner, os arquivos Compose, a observabilidade, a carga ou o backend. Usa um runner Linux descartável. Ele constrói a aplicação e sobe `docker-compose-e2e.yml` com o overlay de observabilidade e `docker-compose-observability-lab.yml`. O seeder cria somente conta e produto sintéticos no Postgres efêmero. Os cenários `health` e `products` rodam em sequência, cada um com 1 VU por 15 segundos e origem fixa `http://127.0.0.1:18080`; o token de produtos fica apenas no ambiente do processo k6.
+
+Prometheus (`127.0.0.1:9090`), Tempo (`127.0.0.1:3200`), Grafana (`127.0.0.1:3000`) e a API (`127.0.0.1:18080`) são consultados pelo loopback do runner. Relays temporários encaminham essas conexões para IPs dos containers validados dentro das redes internas; o Compose não publica portas no host e os containers não têm gateway de saída. O runner confirma que o acesso anônimo ao Grafana é negado, que o contador de requisições cresce durante os cenários, e registra amostras de CPU, carga e memória do host. Também faz uma requisição sintética ao health da API, verifica o mesmo identificador no trace do Tempo e nos logs do backend e descarta as respostas brutas.
+
+O único artefato publicado é um resumo agregado com SHA testado, intervalos UTC geral e por cenário, volume, p95 e erros por cenário, sinais do host, negação de acesso anônimo e confirmação do trace/correlação. O ID de trace incluído é sintético; corpos, spans, logs, tokens e senhas não são publicados. A retenção do artefato é de sete dias. O Compose e seus volumes são removidos mesmo quando a execução falha.
+
+Esse laboratório verifica os contratos na stack sintética do runner. Ele não mede nem representa desempenho, capacidade ou disponibilidade da VM de produção. Para medir um ambiente implantado, siga as pré-condições e a autorização operacional acima e registre uma evidência separada.

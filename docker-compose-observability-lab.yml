@@ -1,0 +1,26 @@
+services:
+  smtp:
+    ports: !reset []
+
+  backend:
+    ports: !reset []
+
+  frontend:
+    ports: !reset []
+
+  grafana:
+    ports: !reset []
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+
+networks:
+  # Keep every E2E container on an isolated network with no external gateway.
+  e2e_private:
+    name: ${LABON_PRIVATE_NETWORK:?the isolated private lab network must be named}
+    external: true
+  e2e_public:
+    internal: true

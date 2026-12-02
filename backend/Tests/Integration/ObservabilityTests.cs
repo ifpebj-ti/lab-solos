@@ -19,6 +19,21 @@ namespace Tests.Integration;
 
 public sealed class ObservabilityTests
 {
+    [Theory]
+    [InlineData("http://otel-collector:4318", "metrics", "http://otel-collector:4318/v1/metrics")]
+    [InlineData("http://otel-collector:4318/collector/", "traces", "http://otel-collector:4318/collector/v1/traces")]
+    public void OtlpSignalEndpointAppendsTheSignalPath(string baseAddress, string signal, string expected)
+    {
+        Assert.Equal(new Uri(expected), Program.BuildOtlpSignalEndpoint(new Uri(baseAddress), signal));
+    }
+
+    [Fact]
+    public void OtlpSignalEndpointRejectsUnknownSignals()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Program.BuildOtlpSignalEndpoint(new Uri("http://otel-collector:4318"), "logs"));
+    }
+
     [Fact]
     public async Task CorrelationAndTelemetryUseServerRootAndOnlyAllowlistedAttributes()
     {

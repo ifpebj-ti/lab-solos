@@ -1,0 +1,443 @@
+"""Contracts for the isolated observability and load CI laboratory."""
+from __future__ import annotations
+
+import base64
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+WORKFLOW = ROOT / ".github/workflows/observability-load-lab.yml"
+COMPOSE = ROOT / "docker-compose-observability-lab.yml"
+RUNNER = ROOT / ".github/scripts/run_observability_load_lab.py"
+TEMPO_CONFIG = ROOT / "infra/observability/tempo.yml"
+
+
+class ObservabilityLoadLabTests(unittest.TestCase):
+    def required_yaml(self, path: Path):
+        self.assertTrue(path.is_file(), f"required lab file is missing: {path.relative_to(ROOT)}")
+        return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    def test_workflow_runs_on_develop_pull_requests_with_read_only_permissions(self):
+        workflow = self.required_yaml(WORKFLOW)
+        self.assertNotIn("push", workflow["on"])
+        trigger = workflow["on"]["pull_request"]
+        self.assertEqual(["develop"], trigger["branches"])
+        self.assertTrue({"opened", "synchronize", "reopened"} <= set(trigger["types"]))
+        self.assertNotIn("paths", trigger)
+        self.assertEqual({"contents": "read"}, workflow["permissions"])
+
+        job = workflow["jobs"]["observability-load-lab"]
+        self.assertEqual("ubuntu-latest", job["runs-on"])
+        self.assertLessEqual(int(job["timeout-minutes"]), 30)
+        steps = job["steps"]
+        run_step = next(step for step in steps if step.get("run", "").strip() ==
+                        "python -B .github/scripts/run_observability_load_lab.py")
+        self.assertEqual("${{ runner.temp }}/labon-grafana-admin-password",
+                         run_step["env"]["GRAFANA_ADMIN_PASSWORD_FILE"])
+        self.assertEqual("${{ runner.temp }}/observability-load-summary.json",
+                         run_step["env"]["OBSERVABILITY_LAB_REPORT"])
+        self.assertNotIn("runner.temp", str(job.get("env", {})))
+        self.assertNotIn("GITHUB_SHA", job.get("env", {}))
+        k6_setup = next(step for step in steps
+                        if step.get("uses", "").startswith("grafana/setup-k6-action@"))
+        self.assertRegex(k6_setup["uses"], r"^grafana/setup-k6-action@[0-9a-f]{40}$")
+        compose_setup = next(step for step in steps
+                             if step.get("uses", "").startswith("docker/setup-compose-action@"))
+        self.assertRegex(compose_setup["uses"], r"^docker/setup-compose-action@[0-9a-f]{40}$")
+        self.assertEqual("v5.3.1", compose_setup["with"]["version"])
+        for step in steps:
+            uses = step.get("uses", "")
+            if uses:
+                self.assertRegex(uses, r"@[0-9a-f]{40}(?:\s|$)")
+        self.assertNotRegex(WORKFLOW.read_text(encoding="utf-8"),
+                            r"https?://(?!127\.0\.0\.1|localhost)[A-Za-z0-9.-]+")
+        upload = next(step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@"))
+        self.assertEqual("${{ runner.temp }}/observability-load-summary.json", upload["with"]["path"])
+        self.assertEqual("7", upload["with"]["retention-days"])
+        cleanup = next(step for step in steps if step.get("name") == "Remove disposable Compose project")
+        self.assertEqual("always()", cleanup["if"])
+        self.assertIn("down --volumes --remove-orphans", cleanup["run"])
+
+    def test_compose_lab_keeps_telemetry_ports_private_and_blocks_container_egress(self):
+        compose = self.required_yaml(COMPOSE)
+        services = compose["services"]
+        for name in ("smtp", "backend", "frontend", "grafana"):
+            self.assertEqual([], services[name].get("ports", []))
+        for name in ("prometheus", "tempo"):
+            self.assertNotIn(name, services)
+        self.assertTrue(compose["networks"]["e2e_public"]["internal"])
+        observability = yaml.safe_load(
+            (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))
+        grafana_port = observability["services"]["grafana"]["ports"][0]
+        self.assertEqual("127.0.0.1", grafana_port["host_ip"])
+        self.assertEqual("3000", grafana_port["published"])
+        self.assertEqual(3000, grafana_port["target"])
+        self.assertEqual("tcp", grafana_port["protocol"])
+        self.assertIn("--internal", RUNNER.read_text(encoding="utf-8"))
+        self.assertIn("_LoopbackForwardServer", RUNNER.read_text(encoding="utf-8"))
+        self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
+        network_contract = compose["networks"]["e2e_private"]
+        self.assertTrue(network_contract["external"])
+        grafana_healthcheck = compose["services"]["grafana"]["healthcheck"]
+        self.assertIn("/api/health", grafana_healthcheck["test"][1])
+        self.assertLessEqual(int(grafana_healthcheck["retries"]), 30)
+        grafana_environment = yaml.safe_load(
+            (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))[
+                "services"]["grafana"]["environment"]
+        for setting in ("GF_ANALYTICS_REPORTING_ENABLED", "GF_ANALYTICS_CHECK_FOR_UPDATES",
+                        "GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES"):
+            self.assertEqual("false", str(grafana_environment[setting]).lower())
+
+    def test_private_network_creation_is_internal_and_uses_unique_name(self):
+        runner = self.load_runner()
+        environment = runner._compose_environment(Path("/tmp/password"))
+        network_name = environment["LABON_PRIVATE_NETWORK"]
+        self.assertRegex(network_name, r"^labon-observability-lab_e2e_private_[0-9a-f]{12}$")
+        with mock.patch.object(runner, "_run") as run:
+            runner._create_private_network(environment)
+        command = run.call_args.args[0]
+        self.assertEqual(
+            ["docker", "network", "create", "--driver", "bridge", "--internal", network_name],
+            command,
+        )
+
+    def test_internal_container_ip_is_checked_against_an_internal_subnet(self):
+        runner = self.load_runner()
+        results = [
+            subprocess.CompletedProcess([], 0,
+                '[{"Internal":true,"IPAM":{"Config":[{"Subnet":"172.30.0.0/16"}]}}]', ""),
+            subprocess.CompletedProcess([], 0, "container-id\n", ""),
+            subprocess.CompletedProcess([], 0,
+                '[{"NetworkSettings":{"Networks":{"labon-observability-lab_observability":'
+                '{"IPAddress":"172.30.0.4"}}}}]', ""),
+        ]
+        with mock.patch.object(runner, "_run", side_effect=results):
+            address = runner._internal_container_ip(
+                "grafana", "labon-observability-lab_observability", {})
+        self.assertEqual("172.30.0.4", address)
+
+    def test_internal_container_ip_rejects_networks_with_egress(self):
+        runner = self.load_runner()
+        response = subprocess.CompletedProcess([], 0,
+            '[{"Internal":false,"IPAM":{"Config":[{"Subnet":"172.30.0.0/16"}]}}]', "")
+        with mock.patch.object(runner, "_run", return_value=response):
+            with self.assertRaisesRegex(runner.LabError, "not on a validated internal network"):
+                runner._internal_container_ip("grafana", "bridge", {})
+
+    def test_grafana_password_file_matches_the_value_used_by_api_checks(self):
+        runner = self.load_runner()
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            password_path = Path(temporary_directory) / "grafana-password"
+            with mock.patch.dict(runner.os.environ, {"GRAFANA_ADMIN_PASSWORD_FILE": str(password_path)}), \
+                 mock.patch.object(runner.secrets, "token_urlsafe", return_value="synthetic-secret"), \
+                 mock.patch.object(Path, "chmod") as chmod:
+                actual_path, password = runner._create_password_file()
+            self.assertEqual(password_path, actual_path)
+            self.assertEqual("synthetic-secret", password)
+            self.assertEqual(password, password_path.read_text(encoding="utf-8"))
+            chmod.assert_called_once_with(0o444)
+
+    def test_tcp_forwarder_relays_only_from_a_loopback_listener(self):
+        runner = self.load_runner()
+        target = socket.socket()
+        target.bind(("127.0.0.1", 0))
+        target.listen(1)
+        target_port = target.getsockname()[1]
+
+        def echo_once():
+            connection, _ = target.accept()
+            with connection:
+                connection.sendall(connection.recv(64))
+
+        target_thread = threading.Thread(target=echo_once, daemon=True)
+        target_thread.start()
+        forwarder = runner._LoopbackForwardServer("127.0.0.1", target_port, 0)
+        forwarder_thread = threading.Thread(target=forwarder.serve_forever, daemon=True)
+        forwarder_thread.start()
+        try:
+            self.assertEqual("127.0.0.1", forwarder.server_address[0])
+            with socket.create_connection(forwarder.server_address, timeout=3) as client:
+                client.sendall(b"synthetic")
+                self.assertEqual(b"synthetic", client.recv(64))
+        finally:
+            forwarder.shutdown()
+            forwarder.server_close()
+            forwarder_thread.join(timeout=3)
+            target.close()
+            target_thread.join(timeout=3)
+
+    def test_tempo_config_matches_monolithic_v3_schema_and_keeps_seven_day_retention(self):
+        tempo = self.required_yaml(TEMPO_CONFIG)
+        self.assertNotIn("ingester", tempo)
+        self.assertNotIn("compactor", tempo)
+        self.assertEqual("5m", tempo["live_store"]["max_block_duration"])
+        compaction = tempo["backend_scheduler"]["provider"]["compaction"]["compaction"]
+        self.assertEqual("168h", compaction["block_retention"])
+        self.assertEqual("1h", compaction["compacted_block_retention"])
+
+    def test_runner_is_local_only_runs_bounded_scenarios_and_tears_down(self):
+        self.assertTrue(RUNNER.is_file(), "lab runner is missing")
+        source = RUNNER.read_text(encoding="utf-8")
+        for required in (
+            "http://127.0.0.1:18080",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:9090",
+            "http://127.0.0.1:3200",
+            'SCENARIOS = ("health", "products")',
+            'SCENARIO_VUS = "1"',
+            'SCENARIO_DURATION_SECONDS = "15"',
+            "docker",
+            "down",
+            "--volumes",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, source)
+        self.assertNotIn("ALLOW_REMOTE", source)
+
+    def test_report_contract_allows_aggregates_but_not_credentials_or_raw_payloads(self):
+        self.assertTrue(RUNNER.is_file(), "lab runner is missing")
+        source = RUNNER.read_text(encoding="utf-8")
+        runner = self.load_runner()
+        report = {
+            "schema_version": 1,
+            "commit_sha": "a" * 40,
+            "started_at_utc": "2026-12-01T00:00:00Z",
+            "finished_at_utc": "2026-12-01T00:01:00Z",
+            "environment": "github-hosted-linux-runner",
+            "scenarios": [
+                {"name": name, "started_at_utc": "2026-12-01T00:00:10Z",
+                 "finished_at_utc": "2026-12-01T00:00:25Z", "vus": 1,
+                 "duration_seconds": 15, "requests": 10, "p95_ms": 20.0, "error_rate": 0.0}
+                for name in ("health", "products")
+            ],
+            "request_metrics": {"before": 1.0, "after_health": 10.0, "after_products": 20.0},
+            "host_resources": {"cpu_count": 2.0, "load_1m_before": 0.1,
+                                "load_1m_after_health": 0.2, "load_1m_after_products": 0.3,
+                                "memory_total_bytes": 1000.0,
+                                "memory_available_bytes_before": 500.0,
+                                "memory_available_bytes_after_health": 450.0,
+                                "memory_available_bytes_after_products": 400.0},
+            "grafana_anonymous_access_denied": True,
+            "trace_id": "b" * 32,
+            "trace_found": True,
+            "log_correlation_found": True,
+            "production_vm_measurement": False,
+        }
+        runner.validate_report(report)
+        self.assertEqual({"requests": 12.0, "p95_ms": 31.5, "error_rate": 0.0},
+                         runner._parse_k6_summary('aggregate only\n{"requests":12,"p95_ms":31.5,"error_rate":0}\n'))
+        with self.assertRaises(runner.LabError):
+            runner._parse_k6_summary('{"requests":12,"p95_ms":31.5,"error_rate":0,"token":"secret"}')
+        with self.assertRaises(ValueError):
+            unsafe = copy.deepcopy(report)
+            unsafe["token"] = "synthetic-token"
+            runner.validate_report(unsafe)
+        with self.assertRaises(ValueError):
+            unsafe = copy.deepcopy(report)
+            unsafe["trace_payload"] = {"spans": []}
+            runner.validate_report(unsafe)
+
+    def test_compose_failure_diagnostic_keeps_only_allowlisted_service_state(self):
+        runner = self.load_runner()
+        docker_output = json.dumps([{
+            "Service": "backend",
+            "State": "exited",
+            "Health": "unhealthy",
+            "ExitCode": 1,
+            "Name": "container-name-with-private-data",
+            "Command": "echo secret",
+        }])
+        completed = subprocess.CompletedProcess([], 0, docker_output, "")
+        with mock.patch.object(runner, "_run", return_value=completed):
+            diagnostic = runner._compose_container_states({})
+        self.assertEqual("backend:exited,health=unhealthy,exit=1", diagnostic)
+        self.assertNotIn("private-data", diagnostic)
+        self.assertNotIn("secret", diagnostic)
+
+        grafana_output = json.dumps([{
+            "Service": "grafana",
+            "State": "running",
+            "Health": "healthy",
+            "ExitCode": 0,
+            "Publishers": [{
+                "URL": "127.0.0.1", "TargetPort": 3000,
+                "PublishedPort": 3000, "Protocol": "tcp",
+            }],
+        }])
+        with mock.patch.object(
+            runner,
+            "_run",
+            return_value=subprocess.CompletedProcess([], 0, grafana_output, ""),
+        ):
+            diagnostic = runner._compose_container_states({})
+        self.assertEqual("grafana:running,health=healthy,exit=0", diagnostic)
+
+    def test_loopback_requests_bypass_ambient_proxies(self):
+        runner = self.load_runner()
+        response = mock.MagicMock()
+        response.status = 200
+        response.read.return_value = b"{}"
+        response.headers = {}
+        opener = mock.MagicMock()
+        opener.open.return_value.__enter__.return_value = response
+        with mock.patch.object(runner.urllib.request, "build_opener", return_value=opener) as build_opener:
+            runner._loopback_request("http://127.0.0.1:3000/api/health")
+        proxy = next(handler for handler in build_opener.call_args.args
+                     if isinstance(handler, runner.urllib.request.ProxyHandler))
+        self.assertEqual({}, proxy.proxies)
+
+    def test_diagnostic_excerpt_redacts_credentials_and_opaque_ids(self):
+        runner = self.load_runner()
+        excerpt = runner._safe_diagnostic_excerpt(
+            'level=error msg="invalid configuration" token=synthetic-token trace=abcdef0123456789abcdef0123456789 user=a@example.invalid',
+            ["synthetic-token"],
+        )
+        self.assertIn("level=error", excerpt)
+        self.assertIn("token=[redacted]", excerpt)
+        self.assertIn("[opaque-id]", excerpt)
+        self.assertIn("[email]", excerpt)
+        self.assertNotIn("synthetic-token", excerpt)
+        self.assertNotIn("abcdef0123456789abcdef0123456789", excerpt)
+        self.assertNotIn("a@example.invalid", excerpt)
+
+    def test_diagnostic_excerpt_keeps_a_sanitized_tail_without_error_markers(self):
+        runner = self.load_runner()
+        excerpt = runner._safe_diagnostic_excerpt(
+            "service backend exited\nplain compose detail token=hidden-token\n",
+            ["hidden-token"],
+        )
+        self.assertIn("plain compose detail", excerpt)
+        self.assertIn("token=[redacted]", excerpt)
+        self.assertNotIn("hidden-token", excerpt)
+
+    def test_http_readiness_failure_preserves_last_safe_response(self):
+        runner = self.load_runner()
+        clock_values = iter((0.0, 0.0, 2.0))
+        with mock.patch.object(runner.time, "monotonic", side_effect=lambda: next(clock_values)), \
+             mock.patch.object(runner.time, "sleep"), \
+             mock.patch.object(runner, "_loopback_request",
+                               side_effect=runner.LabError("a loopback lab service returned unexpected status 302")):
+            with self.assertRaisesRegex(runner.LabError, "last check: .*status 302"):
+                runner._wait_for_http("http://127.0.0.1:3000/api/health", service="Grafana",
+                                      timeout_seconds=2)
+
+    def test_metrics_baseline_is_a_synthetic_loopback_health_request(self):
+        runner = self.load_runner()
+        with mock.patch.object(runner, "_loopback_request") as request:
+            runner._request_metrics_baseline()
+        request.assert_called_once_with("http://127.0.0.1:18080/api/System/health")
+
+    def test_synthetic_trace_passes_isolated_compose_environment_to_log_reader(self):
+        runner = self.load_runner()
+        trace_id = "a" * 32
+        environment = {
+            "LABON_PRIVATE_NETWORK": "labon-observability-lab_e2e_private_123456abcdef",
+            "GRAFANA_ADMIN_PASSWORD_FILE": "/tmp/synthetic-grafana-password",
+        }
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.headers = {"X-Correlation-ID": trace_id}
+        opener = mock.MagicMock()
+        opener.open.return_value = response
+
+        with (
+            mock.patch.object(runner.urllib.request, "build_opener", return_value=opener),
+            mock.patch.object(runner, "_loopback_request",
+                              return_value=(200, json.dumps({"traceID": trace_id}).encode(), None)) as request,
+            mock.patch.object(runner, "_run", return_value=subprocess.CompletedProcess(
+                args=["docker", "compose", "logs"], returncode=0,
+                stdout=f"API request correlation {trace_id} status 200", stderr="")) as run,
+            mock.patch.object(runner.time, "monotonic", side_effect=(0.0, 1.0)),
+        ):
+            result = runner._synthetic_trace(environment)
+
+        self.assertEqual((trace_id, True, True), result)
+        self.assertEqual(environment, run.call_args.kwargs["env"])
+        response.read.assert_called_once_with(1_000_000)
+        log_command = run.call_args.args[0]
+        self.assertIn("--since", log_command)
+        self.assertRegex(log_command[log_command.index("--since") + 1], r"\+00:00$")
+        self.assertIn("/api/v2/traces/", request.call_args.args[0])
+
+    def test_trace_id_parser_accepts_tempo_v1_base64_response(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        encoded_id = base64.b64encode(bytes.fromhex(trace_id)).decode("ascii")
+        tempo_v1_response = {
+            "traceID": encoded_id,
+            "batches": [{"spans": [{"traceID": encoded_id}]}],
+        }
+
+        self.assertTrue(runner._contains_trace_id(tempo_v1_response, trace_id))
+
+    def test_trace_id_parser_accepts_tempo_v2_otel_hex_response(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        tempo_v2_response = {
+            "resourceSpans": [{"scopeSpans": [{"spans": [{"traceId": trace_id.upper()}]}]}],
+        }
+
+        self.assertTrue(runner._contains_trace_id(tempo_v2_response, trace_id))
+
+    def test_trace_id_parser_rejects_wrong_or_unrelated_identifiers(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        other_id = base64.b64encode(bytes.fromhex("f" * 32)).decode("ascii")
+
+        self.assertFalse(runner._contains_trace_id({"traceId": other_id}, trace_id))
+        self.assertFalse(runner._contains_trace_id({"attribute": trace_id}, trace_id))
+
+    def test_synthetic_trace_failure_reports_only_sanitized_statuses(self):
+        runner = self.load_runner()
+        trace_id = "b" * 32
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.headers = {"X-Correlation-ID": trace_id}
+        opener = mock.MagicMock()
+        opener.open.return_value = response
+        with (
+            mock.patch.object(runner.urllib.request, "build_opener", return_value=opener),
+            mock.patch.object(runner, "_loopback_request",
+                              return_value=(404, b"trace-not-found-private-body", None)),
+            mock.patch.object(runner, "_run", return_value=subprocess.CompletedProcess(
+                args=["docker", "compose", "logs"], returncode=1,
+                stdout="API request correlation private-id", stderr="private-log-sentinel")),
+            mock.patch.object(runner.time, "monotonic", side_effect=(0.0, 1.0, 121.0)),
+            mock.patch.object(runner.time, "sleep"),
+        ):
+            with self.assertRaises(runner.LabError) as raised:
+                runner._synthetic_trace({})
+
+        message = str(raised.exception)
+        self.assertIn("tempo_v2_http_status=404", message)
+        self.assertIn("tempo_v1_http_status=404", message)
+        self.assertIn("backend_log_query_ok=false", message)
+        self.assertIn("backend_correlation_message_seen=true", message)
+        self.assertNotIn(trace_id, message)
+        self.assertNotIn("trace-not-found-private-body", message)
+        self.assertNotIn("private-id", message)
+        self.assertNotIn("private-log-sentinel", message)
+
+    @staticmethod
+    def load_runner():
+        spec = importlib.util.spec_from_file_location("observability_load_lab", RUNNER)
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        return module
+
+
+if __name__ == "__main__":
+    unittest.main()

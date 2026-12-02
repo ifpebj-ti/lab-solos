@@ -1,6 +1,6 @@
 # Tarefas: Evidências e operação da Unidade 2
 
-- Status: parcial — T001–T004 bloqueadas; T005 concluída com snapshot de CI e alternativa pública verificada.
+- Status: parcial — T001 e T003 bloqueadas; T002 concluída como investigação; T004 bloqueada; T005 concluída.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-01
@@ -28,7 +28,7 @@ Verificação objetiva inicial de versões e correspondência; corrigir lacunas 
 - Conferência de `docs/manual/manual.json` e Wiki.
 
 ## T002 — Investigar aviso institucional (#524)
-- Status: bloqueada
+- Status: concluída
 - Dependências: nenhuma
 - Paralela: sim
 - Requisitos: RF-002, RNF-001, RNF-002, CA-002
@@ -102,3 +102,8 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 | 2026-11-30 | T005 | Concluída | Índice validado; PR pública HTTP 200; execução documental local 24 testes aprovados e 1 ignorado por Docker indisponível | Run 46541850812 concluiu com sucesso na tentativa 2; cobertura crítica ≥90% em ambos os módulos e Browser security E2E passaram após reexecução. Critérios humanos/operacionais permanecem explicitamente pendentes. |
 | 2026-11-30 | T004 | Bloqueada | Matriz dos 6 fluxos e links internos válidos | Demos e review de 25/11 pendentes; ver evidências/fluxos.md. |
 | 2026-12-01 | T003 (retomada) | Bloqueada | OCI falhou no preflight local; SSH/health expiraram; sem daemon Docker; suíte documental 24 testes aprovados e 1 ignorado após configurar `core.autocrlf=false` somente no processo | Nenhuma alteração de produção. Ver retomada em evidências/operacao.md; item #526 permanece `In Progress`. |
+
+| 2026-12-01 | T001 | Bloqueada | Fonte e links revisados; ver evidências/manual.md | A Wiki continua dessincronizada, as 11 jornadas não foram percorridas na versão servida e não há dispensa da Unidade 2 registrada. Issue #525 aberta. |
+| 2026-12-01 | T002 | Concluída (investigação) | Inventário técnico e fontes institucionais em evidências/privacidade.md; validação documental e diff passaram | Controlador aplicável, retenção efetiva, canal aprovado e conteúdo dependem de confirmação institucional. Issue #524 continua aberta. |
+| 2026-12-01 | T003 | Bloqueada | API OCI autenticada; duas instâncias RUNNING; regra de SSH temporária removida; SSH a labon-prod expirou; ver evidências/operacao.md | Nenhum deploy ou ensaio em produção; não há ambiente isolado. Issue #526 aberta. |
+| 2026-12-01 | T004 | Bloqueada | Índice e matriz de seis fluxos atualizados; links internos validados; ver evidências/fluxos.md | PR #528 e run 46541850812 comprovam a CI, mas não demonstram frontend/API/persistência integrados nem review de 25/11. Issue #521 aberta. |
