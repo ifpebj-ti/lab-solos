@@ -46,7 +46,7 @@ k6 inspect -e BASE_URL=http://localhost:8080 infra/testing/load/scenarios.js
 
 ## Ensaio isolado em VM de recuperação
 
-O mesmo runner pode medir uma stack E2E descartável em uma VM Linux de recuperação. Execute-o como processo no host com k6 1.8.2 no `PATH`; não rode k6 em um container separado, pois os encaminhamentos de consulta ficam somente em `127.0.0.1` no host. O operador deve confirmar antes da execução que a VM tem pelo menos 2,9 GiB de memória disponível e 25 GiB de disco livre e que os serviços públicos estão saudáveis. O overlay remove todas as portas publicadas, usa redes Docker internas e aplica limites explícitos de CPU/memória aos serviços sintéticos.
+O mesmo runner pode medir uma stack E2E descartável em uma VM Linux de recuperação. Execute-o como processo no host com k6 1.8.2 no `PATH`; não rode k6 em um container separado, pois os encaminhamentos de consulta ficam somente em `127.0.0.1` no host. Antes da execução, confirme pelo menos 2,8 GiB de memória disponível, 25 GiB de disco livre e saúde dos serviços públicos. O mínimo considera o perfil anterior, que mediu cerca de 2,3 GiB disponíveis durante os cenários sem reinícios. Pare a execução ao observar erro de serviço, reinício ou degradação pública. O overlay remove todas as portas publicadas, usa redes Docker internas e aplica limites explícitos de CPU/memória aos serviços sintéticos.
 
 ```bash
 export GITHUB_SHA='<sha de 40 caracteres da fonte revisada>'
