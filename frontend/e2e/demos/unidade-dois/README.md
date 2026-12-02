@@ -19,7 +19,7 @@ $env:E2E_SEED_SSH_REPO = "/tmp/$env:E2E_COMPOSE_PROJECT"
 node e2e/demos/unidade-dois/run.mjs
 ```
 
-O seed remoto é habilitado apenas quando os três `E2E_SEED_SSH_*` estão presentes. Substitua o endereço de exemplo `192.0.2.10` (faixa reservada para documentação) e o caminho de chave local pelos valores da VM de recuperação. `E2E_SEED_SSH_TARGET` exige `usuario@IPv4` (sem DNS), a chave precisa ser arquivo local absoluto, e `E2E_SEED_SSH_REPO` deve ser exatamente `/tmp/<E2E_COMPOSE_PROJECT>`. O helper envia ao host somente o projeto e cenário sintéticos, usa SSH com `BatchMode=yes` e `StrictHostKeyChecking=yes`, e executa o seed com o mesmo override Compose.
+O seed remoto é habilitado apenas quando os três `E2E_SEED_SSH_*` estão presentes. Substitua o endereço de exemplo `192.0.2.10` (faixa reservada para documentação) e o caminho de chave local pelos valores da VM de recuperação. `E2E_SEED_SSH_TARGET` exige `usuario@IPv4` (sem DNS), a chave precisa ser arquivo local absoluto, e `E2E_SEED_SSH_REPO` deve ser exatamente `/tmp/<E2E_COMPOSE_PROJECT>`. O helper envia ao host somente o projeto e cenário sintéticos, usa SSH com `BatchMode=yes` e `StrictHostKeyChecking=yes`, e executa o seed com o mesmo override Compose sem reconstruir imagens.
 
 Se as portas locais forem diferentes, ajuste `E2E_BASE_URL`, `E2E_API_URL` e `E2E_SMTP_API_URL`, sempre em loopback. O runner faz somente uma leitura `GET /` para health antes dos testes. Ele não derruba nem remove a pilha ao terminar; a limpeza do projeto descartável fica com o coordenador da execução.
 

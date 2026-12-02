@@ -101,7 +101,7 @@ export function buildRemoteSeedInvocation(config, scenario) {
     '--env-file /dev/null',
     '--file docker-compose-e2e.yml',
     '--file compose.override.yml',
-    '--profile seed run --rm --no-deps e2e-seed',
+    '--profile seed run --no-build --rm --no-deps e2e-seed',
     `--scenario ${shellToken(safeScenario)}`,
   ].join(' ');
 
