@@ -1,9 +1,9 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: parcial — T001–T004 concluídas; T005 bloqueada pela indisponibilidade de ensaio operacional.
+- Status: parcial — T001–T004 e T006 concluídas; T005 tem medição sintética de CI, mas falta evidência operacional da VM de produção (#519, #520).
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-11-30
+- Atualizado em: 2026-12-02
 
 ## Ondas de execução
 
@@ -11,7 +11,8 @@
 |---|---|---|
 | 1 | T001, T002 | Backend e cenários de carga têm caminhos independentes. |
 | 2 | T003, T004 | Overlay consome contrato de T001; CI consome contratos de T002; caminhos independentes. |
-| 3 | T005 | Operação e evidências dependem de instrumentação, cenários e overlay. |
+| 3 | T006 | Monta um laboratório CI efêmero sobre a stack sintética e os contratos existentes. |
+| 4 | T005 | Executa a medição controlada no laboratório de T006 e consolida evidência sanitizada. |
 
 ## T001 — Instrumentar requisições e correlação segura (#519)
 
@@ -107,8 +108,8 @@ Testes verificam gatilhos e comandos, incluindo execução dos contratos de T003
 
 ## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519)
 
-- Status: bloqueada
-- Dependências: T001, T002, T003, T004
+- Status: parcial — ensaio sintético de CI concluído; medição da VM de produção pendente
+- Dependências: T001, T002, T003, T004, T006
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-003, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-004, CA-005, CA-006
 - Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/**`
@@ -129,6 +130,30 @@ Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem s
 - `python -m unittest discover -s .github/scripts/tests -p test_load_scenarios.py -v`
 - Repetir os comandos reais documentados pelo cenário e registrar saída agregada, versão e intervalo.
 
+## T006 — Preparar laboratório isolado de observabilidade e carga em CI (#519, #520)
+
+- Status: concluída
+- Dependências: T001, T002, T003, T004
+- Paralela: não
+- Requisitos: RF-001, RF-002, RF-003, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-004, CA-005, CA-006
+- Caminhos sob responsabilidade: `.github/workflows/observability-load-lab.yml`, `docker-compose-observability-lab.yml`, `.github/scripts/run_observability_load_lab.py`, `.github/scripts/tests/test_observability_load_lab.py`, `infra/testing/load/README.md`, `infra/observability/README.md`
+
+### Escopo
+Criar um job pré-merge em runner Linux efêmero que constrói a aplicação a partir do SHA testado, combina a stack E2E com o overlay de observabilidade e usa somente banco, usuários e dados sintéticos. Executar os cenários `health` e `products` com 1 VU por 15 segundos, usando autenticação sintética sem imprimir token. Não publicar portas Docker no host: validar os IPs dos containers dentro de sub-redes internas e usar relays temporários limitados a listeners em loopback. Consultar Grafana, Prometheus e Tempo apenas por essas interfaces; confirmar negação anônima, variação de métricas, recurso do host, trace de uma requisição sintética e correlação do trace com os logs sanitizados. Nunca atingir host público, VM de produção ou serviço persistente. Publicar somente um resumo agregado e sanitizado e remover o projeto Compose descartável mesmo em falha.
+
+### Critérios de conclusão
+O teste de contrato falha inicialmente sem o laboratório ou quando o workflow permite alvo público, excede os limites, publica portas de coleta ou tenta anexar saída bruta. O workflow executa ambos os cenários contra a stack E2E local; o relatório registra SHA, intervalo, requisições, p95, erros, sinais de recursos, acesso anônimo negado, trace e correlação observados. Credenciais sintéticas e trace bruto não aparecem em log ou artefato. A execução e o resumo ficam disponíveis para T005; nenhum resultado de CI é descrito como medição da VM de produção.
+
+### Plano TDD
+- RED: acrescentar contratos do workflow, limites, rede, sanitização e formato do relatório; confirmar falha antes de criar o laboratório.
+- GREEN: implementar composição e script de execução; produzir resumo apenas com campos permitidos.
+- REFACTOR: reduzir duplicação de comandos, tornar o teardown idempotente e repetir os contratos.
+
+### Validação
+- `python -B -m unittest discover -s .github/scripts/tests -p test_observability_load_lab.py -v`
+- `docker compose -p labon-observability-lab -f docker-compose-e2e.yml -f infra/observability/compose.yml -f docker-compose-observability-lab.yml config --quiet` com caminho de segredo sintético temporário e nome da rede de teste.
+- Execução remota do job `Observability load lab` na PR; revisar o resumo sanitizado e o teardown.
+
 ## Log de execução
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
@@ -143,3 +168,7 @@ Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem s
 | 2026-11-30 | T003 | Concluída | 8/8 contratos de stack; `docker compose config --quiet`; README, referências e diff validados | Nenhum container iniciado; validação de configuração não comprova serviço ativo. |
 
 | 2026-11-30 | T005 | Bloqueada | Configuração e testes locais disponíveis; CLI OCI 3.94.0 identificada | API OCI não respondeu em 15 s, SSH à VM expirou e daemon Docker local indisponível; sem métricas, traces, carga real ou publicação. Ver `evidencias/T005.md`. |
+| 2026-12-01 | T005 | Bloqueada | Evidências/T005.md; 8 testes de stack, 5 de cenários e `docker compose config --quiet` passaram | Docker daemon local e k6 ausentes; SSH a `labon-prod` expirou; regra `/32` removida; nenhuma carga foi enviada à produção. Critérios de medição das issues #519 e #520 continuam sem evidência. |
+| 2026-12-01 | T006 | Em andamento | #519 e #520 confirmadas abertas, `In Progress` e atribuídas a `nathannmvr`; 4 contratos do laboratório, 5 de cenários, 8 de stack, 3 de workflow, `py_compile`, `git diff --check` e Compose config/isolamento passaram | Workflow, runner e overlay implementados; nenhum container foi iniciado localmente. A execução remota da PR ainda precisa validar a inicialização e gerar o resumo sanitizado para T005. |
+| 2026-12-02 | T006 | Concluída | Job remoto `Observability load lab` passou no retry; artefato sanitizado disponível | Checkout testado: `5beb653193bd934690a1bcdb73c42b4a1e130c33`; head da PR: `9c329d97a16e96780da7916cac45049e8464eaa9`. O primeiro attempt falhou durante a inicialização do Grafana; a segunda tentativa completou. |
+| 2026-12-02 | T005 | Parcial | 21 testes do laboratório; 22 testes de segurança; `py_compile`; `git diff --check`; artefato CI | Health e products medidos com k6 a 1 VU/15 s, sem erros; trace consultável e correlação de log confirmada. Métricas e recursos são do runner efêmero; não representam a VM de produção. Sem acesso SSH atual ao host e sem ensaio de deploy/reinício. Ver `evidencias/T005.md`. |

@@ -39,11 +39,13 @@ public partial class Program
                 endpoint.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(endpoint.UserInfo) ||
                 !string.IsNullOrEmpty(endpoint.Query) || !string.IsNullOrEmpty(endpoint.Fragment))
                 throw new InvalidOperationException("Observability:OtlpEndpoint must be an HTTP(S) endpoint without credentials or query.");
+            var tracesEndpoint = BuildOtlpSignalEndpoint(endpoint, "traces");
+            var metricsEndpoint = BuildOtlpSignalEndpoint(endpoint, "metrics");
             builder.Services.AddOpenTelemetry()
                 .WithTracing(tracing => tracing.AddSource(ObservabilityMiddleware.SourceName)
-                    .AddOtlpExporter(options => { options.Endpoint = endpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }))
+                    .AddOtlpExporter(options => { options.Endpoint = tracesEndpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }))
                 .WithMetrics(metrics => metrics.AddMeter(ObservabilityMiddleware.SourceName)
-                    .AddOtlpExporter(options => { options.Endpoint = endpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }));
+                    .AddOtlpExporter(options => { options.Endpoint = metricsEndpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }));
         }
 
         // Adicionar suporte para controladores
@@ -141,6 +143,19 @@ public partial class Program
                     .AllowCredentials()
                     .WithExposedHeaders("Retry-After")));
         }
+    }
+
+    public static Uri BuildOtlpSignalEndpoint(Uri baseEndpoint, string signal)
+    {
+        ArgumentNullException.ThrowIfNull(baseEndpoint);
+        if (signal is not ("metrics" or "traces"))
+            throw new ArgumentOutOfRangeException(nameof(signal), "Only OTLP metrics and traces are configured.");
+
+        var endpoint = new UriBuilder(baseEndpoint)
+        {
+            Path = $"{baseEndpoint.AbsolutePath.TrimEnd('/')}/v1/{signal}"
+        };
+        return endpoint.Uri;
     }
 
     private static void ConfigureJwtAuthentication(IServiceCollection services, JwtService jwtService)

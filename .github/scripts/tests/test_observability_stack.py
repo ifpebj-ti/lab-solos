@@ -24,7 +24,11 @@ class ObservabilityStackContractTests(unittest.TestCase):
 
     def test_only_grafana_is_published_and_only_on_loopback(self):
         self.assertEqual({"grafana"}, {name for name, service in self.services.items() if "ports" in service})
-        self.assertEqual(["127.0.0.1:3000:3000"], self.services["grafana"]["ports"])
+        grafana_port = self.services["grafana"]["ports"][0]
+        self.assertEqual("127.0.0.1", grafana_port["host_ip"])
+        self.assertEqual("3000", grafana_port["published"])
+        self.assertEqual(3000, grafana_port["target"])
+        self.assertEqual("tcp", grafana_port["protocol"])
         for name, service in self.services.items():
             if name != "grafana":
                 self.assertNotIn("ports", service)
@@ -41,6 +45,9 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertNotIn("GF_SECURITY_ADMIN_PASSWORD", env)
         self.assertEqual("false", str(env["GF_AUTH_ANONYMOUS_ENABLED"]).lower())
         self.assertEqual("false", str(env["GF_USERS_ALLOW_SIGN_UP"]).lower())
+        self.assertEqual("false", str(env["GF_ANALYTICS_REPORTING_ENABLED"]).lower())
+        self.assertEqual("false", str(env["GF_ANALYTICS_CHECK_FOR_UPDATES"]).lower())
+        self.assertEqual("false", str(env["GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES"]).lower())
         self.assertIn("grafana_admin_password", grafana["secrets"])
         secret = self.compose["secrets"]["grafana_admin_password"]
         self.assertRegex(secret["file"], r"\$\{GRAFANA_ADMIN_PASSWORD_FILE:\?[^}]+\}")
@@ -66,7 +73,12 @@ class ObservabilityStackContractTests(unittest.TestCase):
         collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))
         self.assertIn("--storage.tsdb.retention.time=7d", self.services["prometheus"]["command"])
         self.assertIn("--storage.tsdb.retention.size=1GB", self.services["prometheus"]["command"])
-        self.assertEqual("168h", tempo["compactor"]["compaction"]["block_retention"])
+        self.assertEqual("5m", tempo["live_store"]["max_block_duration"])
+        compaction = tempo["backend_scheduler"]["provider"]["compaction"]["compaction"]
+        self.assertEqual("168h", compaction["block_retention"])
+        self.assertEqual("1h", compaction["compacted_block_retention"])
+        self.assertNotIn("ingester", tempo)
+        self.assertNotIn("compactor", tempo)
         actions = collector["processors"]["attributes/sanitize"]["actions"]
         deleted = {action["key"] for action in actions if action["action"] == "delete"}
         for key in ("url.full", "url.path", "url.query", "http.target", "client.address",
@@ -74,6 +86,16 @@ class ObservabilityStackContractTests(unittest.TestCase):
             self.assertIn(key, deleted)
         self.assertIn("otel-collector:9464", prometheus)
         self.assertIn("node-exporter:9100", prometheus)
+
+    def test_grafana_alerting_provisioning_path_exists_without_rules(self):
+        alerting = STACK / "grafana" / "provisioning" / "alerting"
+        self.assertTrue(alerting.is_dir())
+        self.assertTrue((alerting / "README.md").is_file())
+
+    def test_grafana_plugins_provisioning_path_exists_without_plugins(self):
+        plugins = STACK / "grafana" / "provisioning" / "plugins"
+        self.assertTrue(plugins.is_dir())
+        self.assertTrue((plugins / "README.md").is_file())
 
     def test_collector_receives_otlp_internally_and_exports_to_private_stores(self):
         collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))

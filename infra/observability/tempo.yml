@@ -13,13 +13,15 @@ distributor:
         http:
           endpoint: 0.0.0.0:4318
 
-ingester:
+live_store:
   max_block_duration: 5m
 
-compactor:
-  compaction:
-    block_retention: 168h
-    compacted_block_retention: 1h
+backend_scheduler:
+  provider:
+    compaction:
+      compaction:
+        block_retention: 168h
+        compacted_block_retention: 1h
 
 storage:
   trace:

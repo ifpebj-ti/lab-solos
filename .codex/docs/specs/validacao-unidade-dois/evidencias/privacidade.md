@@ -41,3 +41,15 @@ Os perfis e limites de autorização estão documentados em `.codex/docs/specs/p
 - O workflow `.github/workflows/container-ci.yml` é acionado em PRs para `develop` e possui job de qualidade frontend. Como não houve mudança frontend, os comandos de teste, lint e build da tarefa não demonstrariam a existência ou aprovação do aviso; ficam para a implementação posterior.
 - Issue #524 atribuída a `nathannmvr` e item do Project #41 confirmado em `In Progress`; permanece aberta, pois os critérios ainda não foram satisfeitos.
 - Não foram acessados dados reais, segredos ou solicitações de titulares nesta investigação.
+
+## Retomada — 2026-12-01
+
+A rechecagem em fontes oficiais do IFPE confirmou que a página institucional de Proteção de Dados identifica a pessoa que exerce atualmente a função de Encarregada e publica dois canais gerais de atendimento a titulares: `controladoria@reitoria.ifpe.edu.br` e a plataforma Fala.BR com o assunto “Dados Pessoais – LGPD”. A página de legislação interna do IFPE também lista a Resolução CONSUP/IFPE nº 124/2022 e disponibiliza links para o Termo de Uso e o Aviso de Privacidade da instituição. Fontes: [Proteção de Dados (LGPD) — IFPE](https://portal.ifpe.edu.br/acesso-a-informacao/protecao-de-dados-lgpd/) e [Legislação Interna — IFPE](https://portal.ifpe.edu.br/acesso-a-informacao/protecao-de-dados-lgpd/legislacao-interna/).
+
+Essas fontes descrevem o tratamento no IFPE em geral; não comprovam que o LabOn esteja sob responsabilidade do IFPE, que o aviso institucional cubra este aplicativo ou que o canal tenha sido aprovado para solicitações relativas ao LabOn. A lei vigente também não determina por si só os fatos operacionais, finalidades específicas ou prazos deste sistema; fonte oficial: [Lei nº 13.709/2018 — Planalto](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm).
+
+A conferência do código nesta retomada confirmou que `frontend/src/pages/CreateAccount.tsx` ainda apresenta “Política de Privacidade” como texto sem link, `frontend/src/routes.tsx` não define rota de privacidade e não há `frontend/src/pages/Privacy.tsx` nem `docs/privacidade/`. Nenhum arquivo de produção foi alterado: publicar um aviso com controlador, finalidades, retenção ou canal não verificados poderia induzir titulares a erro.
+
+A aprovação geral do usuário para decisões de implementação e para não fazer perguntas não substitui a aprovação factual do responsável institucional que a issue #524 exige. Portanto, a implementação do aviso, o procedimento de atendimento e o aceite da issue permanecem bloqueados até confirmação institucional verificável do controlador aplicável, do inventário/finalidades e retenção efetivas, do canal e do texto aprovado. Depois disso, a página pública e seu link poderão ser implementados com teste anônimo e navegação por teclado.
+
+A issue #524 permanece aberta, atribuída a `nathannmvr` e `In Progress` no Project #41. Nenhum dado pessoal, solicitação real ou segredo foi consultado nesta investigação.

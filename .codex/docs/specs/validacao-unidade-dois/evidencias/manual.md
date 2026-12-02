@@ -54,3 +54,25 @@ As evidências anteriores T015, T016 e T017 registram que nenhuma sessão foi re
 1. Executar J01–J11 no produto de referência identificado, nos perfis aplicáveis, com dados sintéticos; revisar capturas, permissões e demais rótulos reais.
 2. Integrar fonte revisada, sincronizar Wiki conforme procedimento e comparar novamente a partir do commit aprovado.
 3. Obter registro de sessões reais ou confirmação explícita da dispensa aplicável à Unidade 2, preservando a limitação de autonomia não observada.
+
+## Retomada — 2026-12-01 após a integração da PR #528
+
+- Revisão do repositório: `origin/develop` em `03ab0e58ccf8da265fb372737673aa37c7afc6cd`; a fonte do manual continua na revisão editorial `2026-11-30.1`, com `produtoValidado` `8c2a8bd173723b8b154aad03da2f511499fbb83b`.
+- Conferência operacional somente leitura pela coordenação: a rota pública serviu a VM OCI `labon-recovery-20261014`; `.deployed-version` e as imagens frontend/backend em execução informaram `2.9.0`, o banco estava saudável e o health respondeu HTTP 200. O release `2.9.0` aponta para o commit `f3a43fea63020cad5b1a272a6430bde46fca7d37`. Isso identifica a versão implantada, mas não prova que J01–J11 foram percorridas nessa versão.
+- Comparação de rótulos no código-fonte atual: `navigationModel.ts` mantém **Solicitações de cadastro**, **Pedidos de empréstimo** e **Solicitações**; as páginas correspondentes do manual usam os mesmos rótulos. Nenhuma nova divergência textual foi observada nesse recorte. Esta inspeção de código não substitui a conferência visual autenticada de cada perfil.
+- A Wiki pública continua exibindo manual `2026-09-14.2`, produto `2c78dbe1c3ec41f4004f53c42be8fed556080192`, atualizado em `2026-09-14` e fonte `f615dff5af6e5a9cc931f976b2c263e7034c7d0e`. A página do GitHub confirma a revisão de 14/09; portanto, a fonte versionada e a Wiki estão dessincronizadas.
+- A comparação somente leitura com o gerador atual, usando um checkout LF limpo no SHA `03ab0e58ccf8da265fb372737673aa37c7afc6cd`, encerrou com código 2 e a mensagem `wiki: manifesto anterior foi editado diretamente`. O clone local da Wiki está limpo no SHA `e38a0823c4daf4299e62255ce5061cec8d7df205`; a causa observável é que o manifesto legado não está no formato canônico aceito pelo gerador atual. Não foi feita alteração no clone nem publicação. A comparação em CRLF falhou antes com `source diverge do conteúdo do commit informado`; o checkout LF eliminou essa causa e revelou a incompatibilidade do manifesto.
+- Sessões com leitor de tela ou percursos humanos não foram realizadas. A autorização ampla do usuário para decisões de implementação não foi uma dispensa explícita do critério humano da Unidade 2. A dispensa de 2026-11-24 documenta tarefas anteriores, sem confirmação de que se estenda a esta aceitação. Permanecem pendentes sessões observadas por perfil ou uma dispensa expressa aplicável à Unidade 2; não se afirma autonomia observada.
+- Nenhuma página ou metadado em `docs/manual/` foi alterado nesta retomada: os nomes comparados correspondem ao código e não há base observada para declarar as onze jornadas validadas na versão `2.9.0`. `produtoValidado` permanece no SHA anterior, sem ser promovido por inferência.
+
+### Verificações desta retomada
+
+- `python -B .github/scripts/check_manual.py --source docs/manual`: aprovado.
+- `python -B .github/scripts/check_manual.py --source docs/manual --external`: aprovado.
+- `python -B -m unittest discover -s .github/scripts/tests -p 'test_delivery_docs*.py' -v`, com `core.autocrlf=false` somente no processo: 24 testes passaram; 3 foram ignorados porque os fixtures não localizaram checkouts reais da Wiki.
+- `sync_manual_to_wiki.py --mode check` no checkout LF: código 2; manifesto legado não canônico. Sem escrita na Wiki.
+- `git diff --check` será executado após esta atualização.
+
+### Estado e pendências
+
+A fonte é estruturalmente válida e os rótulos revisados correspondem ao código-fonte. O aceite da issue #525 continua pendente: a Wiki não está sincronizada e os percursos funcionais da versão implantada não foram observados. A Wiki deve ser conciliada pelo procedimento de `docs/manual/manutencao.md`, preservando o manifesto legado para revisão antes de qualquer geração/publicação.

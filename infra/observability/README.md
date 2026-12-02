@@ -4,7 +4,7 @@ Este overlay prepara Prometheus para métricas, Tempo para traces, Grafana para 
 
 ## Rede e acesso
 
-`compose.yml` é um arquivo de extensão de `docker-compose-prod.yml`. Execute os comandos a partir de `/opt/labon` e sempre liste o Compose de produção primeiro. A definição parcial de `backend` ativa a instrumentação e define `http://otel-collector:4318`; as demais opções e redes do backend continuam vindo do arquivo de produção. O collector conecta-se à rede Docker privada `labon_private_network` por padrão. Se o projeto Compose foi criado com outro nome, configure `LABON_PRIVATE_NETWORK` no arquivo privado de ambiente.
+`compose.yml` é um arquivo de extensão de `docker-compose-prod.yml`. Execute os comandos a partir de `/opt/labon` e sempre liste o Compose de produção primeiro. A definição parcial de `backend` ativa a instrumentação e define a URL base `http://otel-collector:4318`; o backend configura explicitamente os caminhos HTTP Protobuf `/v1/traces` e `/v1/metrics` para os respectivos sinais. As demais opções e redes do backend continuam vindo do arquivo de produção. O collector conecta-se à rede Docker privada `labon_private_network` por padrão. Se o projeto Compose foi criado com outro nome, configure `LABON_PRIVATE_NETWORK` no arquivo privado de ambiente.
 
 Grafana publica somente `127.0.0.1:3000`. Prometheus, Tempo, node-exporter e as portas OTLP/Prometheus do collector não têm portas no host. A rede `observability` é interna ao Docker. O Grafana exige login, desativa acesso anônimo e cadastro, e recebe a senha inicial por um arquivo Compose secret. Não exponha a porta 3000 em outra interface nem configure uma rota no Caddy.
 
@@ -124,3 +124,11 @@ python -m unittest discover -s .github/scripts/tests -p test_observability_stack
 ```
 
 O teste de configuração deve combinar o Compose de produção e este overlay, com as variáveis de exemplo e um arquivo de senha temporário vazio. `config --quiet` valida o merge e a sintaxe do Compose; não comprova que as imagens iniciam, que a capacidade é suficiente, nem que há métricas ou traces no ambiente.
+
+## Overlay do laboratório de CI
+
+O workflow de laboratório combina a stack E2E sintética, este overlay e `docker-compose-observability-lab.yml` em um projeto Compose exclusivo no runner Linux. O overlay de CI remove todas as publicações de porta herdadas; os quatro serviços consultados permanecem somente nas redes Docker marcadas como internas. O runner valida as sub-redes e os IPs dos containers e cria relays temporários que escutam exclusivamente em `127.0.0.1`. A rede E2E não tem gateway de saída e o nome da rede privada do backend é calculado a partir do nome fixo e descartável do projeto.
+
+O workflow cria uma senha Grafana aleatória em arquivo temporário, verifica a recusa de consultas anônimas e faz consultas de métricas/traces pelo loopback. Os relays só aceitam conexões locais e encaminham para endereços dentro das sub-redes internas validadas; nenhum serviço publica uma porta Docker no runner. Ao final, os relays são fechados e o workflow executa `docker compose down --volumes --remove-orphans`; os volumes contêm somente dados sintéticos deste job. O overlay de CI não altera o overlay usado na VM.
+
+O runner coleta sinais do host Linux efêmero e valida a telemetria de uma requisição sintética. Esse resultado confirma o fluxo integrado da CI e não é medição nem indicação de capacidade da VM de produção.
