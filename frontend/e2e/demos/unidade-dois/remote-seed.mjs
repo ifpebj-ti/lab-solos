@@ -107,20 +107,56 @@ export function buildRemoteSeedInvocation(config, scenario) {
 
   return {
     command: 'ssh',
-    args: [
-      '-i',
-      safeConfig.keyPath,
-      '-o',
-      'BatchMode=yes',
-      '-o',
-      'IdentitiesOnly=yes',
-      '-o',
-      'StrictHostKeyChecking=yes',
-      '-o',
-      'ConnectTimeout=10',
-      safeConfig.target,
-      remoteCommand,
-    ],
+    args: buildSshArgs(safeConfig, remoteCommand),
     remoteCommand,
   };
+}
+
+export function buildRemoteGlasswareCapacityResetInvocation(config, productId) {
+  if (!Number.isSafeInteger(productId) || productId < 1) {
+    throw new TypeError('remote seed product identifier is invalid.');
+  }
+
+  const safeConfig = resolveRemoteSeedConfig({
+    E2E_COMPOSE_PROJECT: config?.project,
+    E2E_SEED_SSH_TARGET: config?.target,
+    E2E_SEED_SSH_KEY: config?.keyPath,
+    E2E_SEED_SSH_REPO: config?.repository,
+  });
+  if (!safeConfig) invalidConfiguration();
+
+  const query = `UPDATE "Produtos" SET "Capacidade" = NULL WHERE "Id" = ${productId};`;
+  const remoteCommand = [
+    `cd -- ${shellToken(safeConfig.repository)} &&`,
+    'docker compose',
+    `--project-name ${shellToken(safeConfig.project)}`,
+    '--env-file /dev/null',
+    '--file docker-compose-e2e.yml',
+    '--file compose.override.yml',
+    'exec -T db psql -v ON_ERROR_STOP=1 -U lab_solos_e2e -d lab_solos_e2e -c',
+    shellToken(query),
+  ].join(' ');
+
+  return {
+    command: 'ssh',
+    args: buildSshArgs(safeConfig, remoteCommand),
+    remoteCommand,
+  };
+}
+
+function buildSshArgs(config, remoteCommand) {
+  return [
+    '-i',
+    config.keyPath,
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'IdentitiesOnly=yes',
+    '-o',
+    'StrictHostKeyChecking=yes',
+    '-o',
+    'ConnectTimeout=10',
+    config.target,
+    remoteCommand,
+  ];
 }

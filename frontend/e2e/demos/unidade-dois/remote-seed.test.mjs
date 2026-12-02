@@ -3,7 +3,11 @@ import test from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildRemoteSeedInvocation, resolveRemoteSeedConfig } from './remote-seed.mjs';
+import {
+  buildRemoteGlasswareCapacityResetInvocation,
+  buildRemoteSeedInvocation,
+  resolveRemoteSeedConfig,
+} from './remote-seed.mjs';
 
 const temporaryDirectory = mkdtempSync(path.join(os.tmpdir(), 'lab-solos-seed-unit-'));
 const keyPath = path.join(temporaryDirectory, 'test-only-ssh-key');
@@ -80,4 +84,27 @@ test('requires an existing absolute SSH key path', () => {
   const environment = baseEnvironment();
   environment.E2E_SEED_SSH_KEY = path.join(temporaryDirectory, 'missing-key');
   assert.throws(() => resolveRemoteSeedConfig(environment), /remote seed configuration is invalid/i);
+});
+
+test('builds a fixed SQL operation for a positive integer product identifier', () => {
+  const config = resolveRemoteSeedConfig(baseEnvironment());
+  const invocation = buildRemoteGlasswareCapacityResetInvocation(config, 24);
+
+  assert.equal(invocation.command, 'ssh');
+  assert.match(invocation.remoteCommand, /exec -T db psql/);
+  assert.match(
+    invocation.remoteCommand,
+    /UPDATE "Produtos" SET "Capacidade" = NULL WHERE "Id" = 24;/
+  );
+  assert.doesNotMatch(invocation.remoteCommand, /synthetic-admin|@example\.invalid/i);
+});
+
+test('rejects product identifiers that could change the fixed SQL operation', () => {
+  const config = resolveRemoteSeedConfig(baseEnvironment());
+  for (const productId of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, '24']) {
+    assert.throws(
+      () => buildRemoteGlasswareCapacityResetInvocation(config, productId),
+      /product identifier is invalid/i
+    );
+  }
 });
