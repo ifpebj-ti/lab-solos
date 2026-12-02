@@ -802,7 +802,9 @@ def _create_password_file() -> tuple[Path, str]:
     with os.fdopen(descriptor, "w", encoding="utf-8") as secret_file:
         secret_file.write(password)
     try:
-        path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        # File-backed Compose secrets preserve host permissions in standalone mode.
+        # The ephemeral runner's Grafana process runs as UID 472 and must be able to read it.
+        path.chmod(stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
     except OSError:
         pass
     return path, password

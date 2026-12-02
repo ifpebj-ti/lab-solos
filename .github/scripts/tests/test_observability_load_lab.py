@@ -138,11 +138,13 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             password_path = Path(temporary_directory) / "grafana-password"
             with mock.patch.dict(runner.os.environ, {"GRAFANA_ADMIN_PASSWORD_FILE": str(password_path)}), \
-                 mock.patch.object(runner.secrets, "token_urlsafe", return_value="synthetic-secret"):
+                 mock.patch.object(runner.secrets, "token_urlsafe", return_value="synthetic-secret"), \
+                 mock.patch.object(Path, "chmod") as chmod:
                 actual_path, password = runner._create_password_file()
             self.assertEqual(password_path, actual_path)
             self.assertEqual("synthetic-secret", password)
             self.assertEqual(password, password_path.read_text(encoding="utf-8"))
+            chmod.assert_called_once_with(0o444)
 
     def test_tcp_forwarder_relays_only_from_a_loopback_listener(self):
         runner = self.load_runner()
