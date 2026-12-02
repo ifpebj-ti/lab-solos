@@ -38,7 +38,7 @@ test('builds a remote seed command with only the synthetic project and scenario'
   assert.match(invocation.remoteCommand, /docker compose/);
   assert.match(invocation.remoteCommand, /--file docker-compose-e2e\.yml/);
   assert.match(invocation.remoteCommand, /--file compose\.override\.yml/);
-  assert.match(invocation.remoteCommand, /--profile seed run --no-build --rm --no-deps e2e-seed/);
+  assert.match(invocation.remoteCommand, /--profile seed run --rm --no-deps e2e-seed/);
   assert.match(invocation.remoteCommand, /--scenario 'auth-linked-access'/);
   assert.doesNotMatch(
     invocation.remoteCommand,
