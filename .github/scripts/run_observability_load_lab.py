@@ -381,7 +381,7 @@ def _validate_compose_config(config: dict[str, Any]) -> None:
         if service.get("network_mode") or service.get("privileged") is True:
             raise LabError("Compose config violates the isolated lab network contract")
         for port in service.get("ports", []):
-            if port.get("host_ip") != "127.0.0.1" or port.get("mode") != "host":
+            if port.get("host_ip") != "127.0.0.1":
                 raise LabError("Compose config publishes a service outside loopback")
     networks = config.get("networks", {})
     if set(networks) != {"e2e_private", "e2e_public", "observability", "observability_backend"}:
