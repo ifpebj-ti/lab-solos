@@ -801,7 +801,6 @@ def _create_password_file() -> tuple[Path, str]:
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as secret_file:
         secret_file.write(password)
-        secret_file.write("\n")
     try:
         path.chmod(stat.S_IRUSR | stat.S_IWUSR)
     except OSError:

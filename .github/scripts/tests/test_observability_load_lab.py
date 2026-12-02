@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import socket
 import subprocess
+import tempfile
 import threading
 from unittest import mock
 
@@ -131,6 +132,17 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         with mock.patch.object(runner, "_run", return_value=response):
             with self.assertRaisesRegex(runner.LabError, "not on a validated internal network"):
                 runner._internal_container_ip("grafana", "bridge", {})
+
+    def test_grafana_password_file_matches_the_value_used_by_api_checks(self):
+        runner = self.load_runner()
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            password_path = Path(temporary_directory) / "grafana-password"
+            with mock.patch.dict(runner.os.environ, {"GRAFANA_ADMIN_PASSWORD_FILE": str(password_path)}), \
+                 mock.patch.object(runner.secrets, "token_urlsafe", return_value="synthetic-secret"):
+                actual_path, password = runner._create_password_file()
+            self.assertEqual(password_path, actual_path)
+            self.assertEqual("synthetic-secret", password)
+            self.assertEqual(password, password_path.read_text(encoding="utf-8"))
 
     def test_tcp_forwarder_relays_only_from_a_loopback_listener(self):
         runner = self.load_runner()
