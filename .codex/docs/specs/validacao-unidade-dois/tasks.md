@@ -1,6 +1,6 @@
 # Tarefas: Evidências e operação da Unidade 2
 
-- Status: parcial — T001, T002, T003 e T005 documentadas; T004 agora tem E2E dedicado aos seis fluxos e execução com artefatos de CI pendente; a ausência da review de 25/11 está registrada e requer demo de recuperação publicada; T006 concluída como minuta interna não aprovada; T007 depende de avaliação humana com leitor de tela.
+- Status: parcial — T001–T005 documentadas; T004 concluída na branch da PR #536 com seis demos integradas, artefatos versionados e alternativa de recuperação datada para a review não localizada de 25/11; T006 concluída como minuta interna não aprovada; T007 depende de avaliação humana com leitor de tela.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -59,7 +59,7 @@ Verificação objetiva inicial das evidências ausentes, ensaio e rechecagem; se
 - Comandos de leitura e ensaio registrados com resultados sanitizados.
 
 ## T004 — Rastrear seis fluxos e publicar demos integradas (#521)
-- Status: em andamento — runner reproduzível e CI agora selecionam seis casos integrados; falta concluir a execução, revisar/publicar os novos artefatos e registrar a demo de recuperação para a lacuna da review de 25/11.
+- Status: concluída na branch #536; aguarda merge em `develop` — os seis casos integrados passaram, as capturas/manifesto foram inspecionados e versionados, e a lacuna de 25/11 aponta para a demo de recuperação executada em 02/12/2026.
 - Dependências: T003
 - Paralela: sim
 - Requisitos: RF-001, RNF-001, RNF-003, CA-001
@@ -131,4 +131,4 @@ Para UI pública aprovada: RED com teste anônimo de rota/link e navegação por
 | 2026-12-02 | T004 | Em andamento | Revisão do escopo para artefatos reproduzíveis integrados | Agente verifica cobertura real e gera demos/relatório apenas para fluxos observados. |
 | 2026-12-02 | T006 | Concluída como rascunho interno | Aviso de privacidade e inventário técnico rastreáveis preparados | Não publicar nem fechar #524 até confirmar controlador, retenção efetiva, canal aplicável e aprovação institucional. |
 | 2026-12-02 | T004 | Parcial; cinco casos passaram | Execução limpa em 2026-12-02T18:05:01Z, runner SHA `da2e041d40c4a7ddba24eaa1d44066a9bd656926`, aplicação 2.9.0; manifesto e capturas em `docs/entregas/unidade-2/evidencias/demo-t004-2026-12-02/`; 13 testes unitários do runner/seed passaram, build frontend passou | Acesso/cadastro, empréstimo/devolução, materiais/estoque, consulta API e credenciais passaram. Equipe/turma permanece `not-covered`; a consulta não produz visual. Review de 25/11 continua sem comprovação; issue #521 permanece aberta. Pilha E2E sintética e isolada; nenhuma alteração/tráfego na stack pública. |
-| 2026-12-02 | T004 | Em andamento; sexto caso e captura adicionados ao pipeline | Novo E2E `team-class.spec.ts` valida login do Mentor, consulta autenticada da turma, isolamento do segundo Mentor e persistência PostgreSQL; runner exige seis fluxos e CI está preparado para anexar manifesto/capturas por sete dias | A execução do novo fluxo e a revisão/publicação das capturas aguardam o próximo run da PR. A ausência da review de 25/11 segue explícita; a issue #521 não foi fechada. |
+| 2026-12-02 | T004 | Concluída na branch da PR #536 | [Container CI run 46948189290](https://github.com/ifpebj-ti/lab-solos/actions/runs/46948189290), head `0571f68`, passou Authentication E2E e os seis casos UI/API/PostgreSQL. O [manifesto e evidências](../../../../docs/entregas/unidade-2/evidencias/demo-t004-2026-12-02-ci-46948189290/README.md) registram a versão 2.9.0, perfis e capturas/vídeos; hashes e tamanhos conferidos. | Review de 25/11 não localizada; demo de recuperação datada de 02/12/2026. O critério alternativo está documentado nesta PR; a issue #521 aguarda merge em `develop`. |

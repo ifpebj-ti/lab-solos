@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "environment": "synthetic-compose-loopback",
+  "sourceRevision": "6c11096483630eeec0c87984d4d9b64c6bdc3ab8",
+  "applicationVersion": "2.9.0",
+  "generatedAt": "2026-12-02T19:24:25.667Z",
+  "flows": [
+    {
+      "id": "access-registration",
+      "label": "Acesso e cadastro",
+      "profiles": [
+        "Mentor",
+        "Mentorado",
+        "Administrador"
+      ],
+      "testId": "registration-approval",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "access-registration-screenshot.png",
+          "sha256": "1813e67bb2e78a22f3b627debc8ae27bd4b369971f39f76346e0173db2b080f1",
+          "bytes": 34008,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "access-registration-video-02.webm",
+          "sha256": "1fa203951538ee9509b0487f588d60a262d34bbbf8fb2e603e495fc264cd2880",
+          "bytes": 164859,
+          "mediaType": "video/webm"
+        }
+      ]
+    },
+    {
+      "id": "loan-return",
+      "label": "Empréstimo e devolução",
+      "profiles": [
+        "Mentorado",
+        "Mentor",
+        "Administrador"
+      ],
+      "testId": "loan-return-stock-audit",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "loan-return-screenshot.png",
+          "sha256": "5634bebe37301a3724aa9a6054db933e9384fe134dd37aadbe1d8031e478d12a",
+          "bytes": 59350,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "loan-return-video-02.webm",
+          "sha256": "81bd9bf5e035b231c1a7abccb2e49ae23a63bf69850f142918db9bfc752cfc48",
+          "bytes": 191097,
+          "mediaType": "video/webm"
+        },
+        {
+          "file": "loan-return-screenshot-03.png",
+          "sha256": "aebb98f423a6540a8096a477b7e7181148291180a2bd2bfe2e04b89eab3e2ba3",
+          "bytes": 83389,
+          "mediaType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "materials-stock",
+      "label": "Materiais e estoque",
+      "profiles": [
+        "Administrador"
+      ],
+      "testId": "product-alerts-inventory",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "materials-stock-screenshot.png",
+          "sha256": "ae27e6cfcc7c80ca81edda7b64b74752bd4a5e42bbeced89e0a299c9270c8651",
+          "bytes": 44639,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "materials-stock-video-02.webm",
+          "sha256": "91a3963a5b643eb028da236782141831c8afa0efa3c0a3afd3f3fd1502477009",
+          "bytes": 376382,
+          "mediaType": "video/webm"
+        },
+        {
+          "file": "materials-stock-screenshot-03.png",
+          "sha256": "c0c25bd2d4cf57667451aed5e7311751d6c881873f68c96af02128aec4bfee7f",
+          "bytes": 12550,
+          "mediaType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "consultation-follow-up",
+      "label": "Consulta e acompanhamento",
+      "profiles": [
+        "Mentor"
+      ],
+      "testId": "mentor-linked-history",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "consultation-follow-up-screenshot.png",
+          "sha256": "8b8b204f9bdf7e447a3cca7402ce2b5b882673b77700114a2d1fc14f18df1495",
+          "bytes": 67834,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "consultation-follow-up-video-02.webm",
+          "sha256": "33f6850f3a0558e50f9d6f085e2e28ff76df299691f56f512787168136cdf5e9",
+          "bytes": 82267,
+          "mediaType": "video/webm"
+        }
+      ]
+    },
+    {
+      "id": "team-class",
+      "label": "Equipe e turma",
+      "profiles": [
+        "Mentor"
+      ],
+      "testId": "mentor-linked-class",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "team-class-screenshot.png",
+          "sha256": "f8470023f596e684d359539b9b5649a4eec1ae93783326e3f744a4792394ab62",
+          "bytes": 57259,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "team-class-video-02.webm",
+          "sha256": "a6bb0ab3cb13fef77b86fa3a0289570b65d2edcf963cbb17e01ccf86914b5c88",
+          "bytes": 62820,
+          "mediaType": "video/webm"
+        }
+      ]
+    },
+    {
+      "id": "account-credentials",
+      "label": "Conta e credenciais",
+      "profiles": [
+        "Administrador"
+      ],
+      "testId": "credential-login",
+      "evidenceType": "real-playwright-ui-e2e",
+      "status": "passed",
+      "visualEvidence": true,
+      "artifacts": [
+        {
+          "file": "account-credentials-video.webm",
+          "sha256": "b556c4f9ce9e850490c7375b88ef4fb9ff5973f69a61c78644f3fdfee96bcdf2",
+          "bytes": 54405,
+          "mediaType": "video/webm"
+        }
+      ]
+    }
+  ]
+}
