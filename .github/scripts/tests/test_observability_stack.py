@@ -24,7 +24,12 @@ class ObservabilityStackContractTests(unittest.TestCase):
 
     def test_only_grafana_is_published_and_only_on_loopback(self):
         self.assertEqual({"grafana"}, {name for name, service in self.services.items() if "ports" in service})
-        self.assertEqual(["127.0.0.1:3000:3000"], self.services["grafana"]["ports"])
+        grafana_port = self.services["grafana"]["ports"][0]
+        self.assertEqual("127.0.0.1", grafana_port["host_ip"])
+        self.assertEqual("3000", grafana_port["published"])
+        self.assertEqual(3000, grafana_port["target"])
+        self.assertEqual("tcp", grafana_port["protocol"])
+        self.assertEqual("host", grafana_port["mode"])
         for name, service in self.services.items():
             if name != "grafana":
                 self.assertNotIn("ports", service)

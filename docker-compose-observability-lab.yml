@@ -1,11 +1,19 @@
 services:
   prometheus:
     ports:
-      - "127.0.0.1:9090:9090"
+      - target: 9090
+        published: "9090"
+        host_ip: 127.0.0.1
+        protocol: tcp
+        mode: host
 
   tempo:
     ports:
-      - "127.0.0.1:3200:3200"
+      - target: 3200
+        published: "3200"
+        host_ip: 127.0.0.1
+        protocol: tcp
+        mode: host
 
   grafana:
     healthcheck:

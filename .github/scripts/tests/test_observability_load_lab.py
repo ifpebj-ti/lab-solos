@@ -71,12 +71,19 @@ class ObservabilityLoadLabTests(unittest.TestCase):
                          {name for name, service in services.items() if "ports" in service})
         for name, service in services.items():
             for port in service.get("ports", []):
-                self.assertRegex(str(port), r"^127\.0\.0\.1:")
+                self.assertEqual("127.0.0.1", port["host_ip"])
+                self.assertEqual(port["target"], port["published"])
+                self.assertEqual("tcp", port["protocol"])
+                self.assertEqual("host", port["mode"])
         self.assertTrue(compose["networks"]["e2e_public"]["internal"])
         observability = yaml.safe_load(
             (ROOT / "infra/observability/compose.yml").read_text(encoding="utf-8"))
-        self.assertEqual(["127.0.0.1:3000:3000"],
-                         observability["services"]["grafana"]["ports"])
+        grafana_port = observability["services"]["grafana"]["ports"][0]
+        self.assertEqual("127.0.0.1", grafana_port["host_ip"])
+        self.assertEqual("3000", grafana_port["published"])
+        self.assertEqual(3000, grafana_port["target"])
+        self.assertEqual("tcp", grafana_port["protocol"])
+        self.assertEqual("host", grafana_port["mode"])
         self.assertIn("--internal", RUNNER.read_text(encoding="utf-8"))
         self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
         network_contract = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]["e2e_private"]
