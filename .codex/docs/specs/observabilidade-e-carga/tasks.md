@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: parcial — T001–T004 e T006 concluídas; T005 tem medição sintética de CI, mas falta evidência operacional da VM de produção (#519, #520).
+- Status: parcial — T001–T004 e T006 concluídas; T005 tem medição sintética de CI, mas o ensaio isolado na VM não produziu métricas válidas (#519, #520).
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -108,7 +108,7 @@ Testes verificam gatilhos e comandos, incluindo execução dos contratos de T003
 
 ## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519)
 
-- Status: parcial — ensaio sintético de CI concluído; medição da VM de produção pendente
+- Status: bloqueada/parcial — CI sintética concluída; ensaio isolado na VM iniciou a stack sintética, mas k6 encerrou com código 255 sem dados utilizáveis. Causa não identificada; sem retry adicional e sem carga em produção.
 - Dependências: T001, T002, T003, T004, T006
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-003, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-004, CA-005, CA-006
@@ -172,3 +172,4 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 | 2026-12-01 | T006 | Em andamento | #519 e #520 confirmadas abertas, `In Progress` e atribuídas a `nathannmvr`; 4 contratos do laboratório, 5 de cenários, 8 de stack, 3 de workflow, `py_compile`, `git diff --check` e Compose config/isolamento passaram | Workflow, runner e overlay implementados; nenhum container foi iniciado localmente. A execução remota da PR ainda precisa validar a inicialização e gerar o resumo sanitizado para T005. |
 | 2026-12-02 | T006 | Concluída | Job remoto `Observability load lab` passou no retry; artefato sanitizado disponível | Checkout testado: `5beb653193bd934690a1bcdb73c42b4a1e130c33`; head da PR: `9c329d97a16e96780da7916cac45049e8464eaa9`. O primeiro attempt falhou durante a inicialização do Grafana; a segunda tentativa completou. |
 | 2026-12-02 | T005 | Parcial | 21 testes do laboratório; 22 testes de segurança; `py_compile`; `git diff --check`; artefato CI | Health e products medidos com k6 a 1 VU/15 s, sem erros; trace consultável e correlação de log confirmada. Métricas e recursos são do runner efêmero; não representam a VM de produção. Sem acesso SSH atual ao host e sem ensaio de deploy/reinício. Ver `evidencias/T005.md`. |
+| 2026-12-02 | T005 (VM isolada) | Bloqueada/parcial | Stack Compose sintética iniciou e foi removida; verificação final do wrapper e imagem k6 `1.8.2` passou; 5/5 testes de cenários, 10/10 testes da stack (PyYAML 6.0.3 instalado só em `%TEMP%`) e `git diff --check` passaram | k6 encerrou com código 255 sem resumo; inspeção final não identificou causa objetiva e nenhum retry final foi feito. Sem métricas para a VM; projeto e artefatos descartáveis removidos; stack pública permaneceu Up e produção somente leitura. Nenhum tráfego de carga foi enviado à produção. Ver `evidencias/T005.md`. |

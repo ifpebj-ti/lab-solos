@@ -1,9 +1,9 @@
 # Tarefas: Evidências e operação da Unidade 2
 
-- Status: parcial — T001 e T003 bloqueadas; T002 concluída como investigação; T004 bloqueada; T005 concluída.
+- Status: parcial — T001 concluída com dispensa de sessão humana; T002 concluída como investigação; T003 concluída; T004 bloqueada por falta de demo integrada publicável; T005 concluída.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-12-01
+- Atualizado em: 2026-12-02
 
 ## Ondas de execução
 | Onda | Tarefas | Segurança |
@@ -13,7 +13,7 @@
 | 3 | T005 | Consolida as demais e as issues #518–#523 |
 
 ## T001 — Levantar manual por versão (#525)
-- Status: bloqueada
+- Status: concluída com dispensa explícita de sessão humana para a Unidade 2
 - Dependências: nenhuma
 - Paralela: sim
 - Requisitos: RF-003, RNF-001, RNF-003, CA-003
@@ -44,7 +44,7 @@ Teste falho de acesso anônimo e navegação por teclado, implementação mínim
 - `npm --prefix frontend run build`
 
 ## T003 — Ensaiar operação da VM (#526)
-- Status: bloqueada
+- Status: concluída
 - Dependências: nenhuma
 - Paralela: sim
 - Requisitos: RF-004, RNF-001, RNF-003, CA-004
@@ -59,7 +59,7 @@ Verificação objetiva inicial das evidências ausentes, ensaio e rechecagem; se
 - Comandos de leitura e ensaio registrados com resultados sanitizados.
 
 ## T004 — Rastrear seis fluxos (#521)
-- Status: bloqueada
+- Status: bloqueada — matriz e rastreabilidade atualizadas, mas falta demo integrada publicável dos seis fluxos e review/recuperação visual.
 - Dependências: T003
 - Paralela: não
 - Requisitos: RF-001, RNF-001, RNF-003, CA-001
@@ -107,3 +107,7 @@ Verificar inicialmente ausência de índice; criar inventário rastreável e rep
 | 2026-12-01 | T002 | Concluída (investigação) | Inventário técnico e fontes institucionais em evidências/privacidade.md; validação documental e diff passaram | Controlador aplicável, retenção efetiva, canal aprovado e conteúdo dependem de confirmação institucional. Issue #524 continua aberta. |
 | 2026-12-01 | T003 | Bloqueada | API OCI autenticada; duas instâncias RUNNING; regra de SSH temporária removida; SSH a labon-prod expirou; ver evidências/operacao.md | Nenhum deploy ou ensaio em produção; não há ambiente isolado. Issue #526 aberta. |
 | 2026-12-01 | T004 | Bloqueada | Índice e matriz de seis fluxos atualizados; links internos validados; ver evidências/fluxos.md | PR #528 e run 46541850812 comprovam a CI, mas não demonstram frontend/API/persistência integrados nem review de 25/11. Issue #521 aberta. |
+| 2026-12-02 | T003 | Em andamento | Acesso SSH somente leitura ao `labon-prod`; imagens 2.7.4, PostgreSQL saudável, SQLSTATE 23505 sanitizado; amostra do host registrada em evidências/operacao.md | Backend em ciclo de reinício. Falta ensaio isolado de deploy/reinício/demo e confirmação do critério de painel; nenhuma alteração ou carga em produção. |
+| 2026-12-02 | T001 | Concluída com dispensa humana | `check_manual.py` passou; testes documentais 24 passaram e 3 foram ignorados por ausência de clone Wiki nos fixtures; sincronização gerada e verificada; Wiki `d9c80a7` | Dispensa de 24/11 aplicada à Unidade 2 conforme autorização do responsável. A tabela registra resultado estrutural por jornada, sem afirmar autonomia observada ou êxito funcional. |
+| 2026-12-02 | T003 | Concluída | Compose E2E sintético com config oficial validada; startup saudável, reinício e health pós-restart passaram; teardown verificado; `git diff --check` passou | Versão 2.9.0; zero portas publicadas, redes internas, caps de CPU/memória; stack pública sem alteração e produção somente leitura. Sem demonstração funcional dos seis fluxos; ver evidências/operacao.md. |
+| 2026-12-02 | T004 | Bloqueada/parcial | Container CI run [46862259130](https://github.com/ifpebj-ti/lab-solos/actions/runs/46862259130), SHA `af48cea`; job Authentication E2E passou, 259 aprovados no agregado; links locais 60/60 resolvidos; `git diff --check` passou | Stack E2E Compose efêmera com Postgres e seed sintético, projetos `real`/`ui`; não há artefato visual. Sem demo integrada publicável dos seis fluxos, E2E dedicado a equipe/turma ou registro da review de 25/11. Ver evidências/fluxos.md. |

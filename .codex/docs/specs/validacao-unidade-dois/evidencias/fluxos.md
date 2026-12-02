@@ -33,6 +33,33 @@ Por causa desses pontos, o mapeamento é útil para navegação, mas RF-001/CA-0
 - O README e o script registram frontend local da tag 2.9.0 e respostas sintéticas interceptadas por `page.route('**/api/**', ...)`; portanto, as capturas não comprovam integração da API nem persistência no banco. Não há cobertura do fluxo Mentor/Mentorado com frontend, API e banco na mesma versão.
 - A captura do GitHub mostra o release 2.8.0 publicado em 25/11, mas não contém ata ou registro de review; esse release não altera o bloqueio de aceite da issue #521.
 
-## Revisão
+## Revisão anterior (2026-12-01)
 
 A tabela completa e os links versionados estão em [`docs/entregas/unidade-2/fluxos.md`](../../../../../docs/entregas/unidade-2/fluxos.md). A rechecagem `git diff --check` e a validação de destinos internos devem ser executadas pelo coordenador antes da PR.
+
+## Rechecagem de 2026-12-02
+
+- Referência atual de `develop`: `af48cea07677a459d776f3355f17864fde359cbe`, após a PR #535. A issue #521 continua aberta e o aceite integrado não foi presumido.
+- A timeline e os comentários de #521 foram consultados; não há evento nem comentário em 25/11/2026. A busca na área pública do repositório `LabOn-Presentation` também não encontrou uma nota ou demo dessa data. O release 2.8.0 nessa data não comprova a review.
+- O [Container CI 46862259130](https://github.com/ifpebj-ti/lab-solos/actions/runs/46862259130), iniciado em `2026-12-02T10:32:48Z` no SHA atual, concluiu com sucesso. O job [Authentication E2E](https://github.com/ifpebj-ti/lab-solos/actions/runs/46862259130/job/143394334156) executou `npm run test:e2e -- --project=real --project=ui` contra `docker-compose-e2e.yml`, com frontend, API, PostgreSQL e seed sintético. O resumo do job registra 259 testes aprovados em 10,5 minutos, sem resultado por arquivo/cenário.
+- Os arquivos reais configurados no Playwright incluem `critical/registration-approval.spec.ts` (acesso/cadastro), `critical/loans.spec.ts` (empréstimo/devolução), `critical/product-integrity.spec.ts`, `critical/product-alerts.spec.ts` e `critical/product-expiry.spec.ts` (materiais/estoque), `authentication-protection.real.spec.ts`, `user-data-contract.real.spec.ts` e `notifications-audit.real.spec.ts` (consulta/acompanhamento), e `credential-lifecycle.spec.ts` (conta/credenciais). Não há E2E real dedicado a equipe/turma listado no projeto `real`; seus contratos e navegação continuam em testes locais de frontend/API.
+- O projeto `ui` é separado e não substitui a pilha integrada. As apresentações visuais existentes dos fluxos 1–4 usam frontend local e respostas sintéticas/mocks; não comprovam persistência. Fluxos 5–6 não têm demo visível identificada. A busca de artefatos do run não encontrou artefato de `Authentication E2E`/Playwright; o sucesso oferece log agregado, não uma gravação ou relatório de demo por fluxo.
+- A T003 (#526) agora registra, na [evidência operacional](operacao.md), uma pilha Compose descartável com dados sintéticos, health, reinício e teardown. Esse ensaio operacional não percorreu fluxos de negócio no frontend e não cobre os critérios de demo desta T004.
+- Esta retomada não acessou produção nem a stack pública, não iniciou contêineres e não enviou tráfego. Não produziu vídeo, captura ou outro artefato público de recuperação.
+
+### Cobertura separada por tipo
+
+| Fluxo | E2E real no CI | Testes de contrato/UI/mock | Demo visível publicada |
+|---|---|---|---|
+| Acesso e cadastro | `registration-approval.spec.ts`; integrado ao seed/PostgreSQL do Compose efêmero | Testes de Auth/registro existentes | Visual 04/11; API em memória |
+| Empréstimo e devolução | `loans.spec.ts`; integrado ao seed/PostgreSQL do Compose efêmero | Testes backend de criação, decisão e devolução | Visual 04/11; API em memória |
+| Materiais e estoque | `product-integrity.spec.ts`, `product-alerts.spec.ts`, `product-expiry.spec.ts` | Testes de ciclo, projeção e alertas | Visuais 11/11 e 01/12; respostas interceptadas |
+| Consulta e acompanhamento | `authentication-protection.real.spec.ts`, `user-data-contract.real.spec.ts`, `notifications-audit.real.spec.ts` | Histórico/navegação e contratos listados no índice | Visuais 18/11 e 01/12; sem persistência demonstrada |
+| Equipe e turma | Nenhum E2E real dedicado identificado | `Class.contract.test.ts`, `Class.approval.test.ts`, `ViewClass.navigation.test.tsx` | Nenhuma localizada |
+| Conta e credenciais | `credential-lifecycle.spec.ts`; parte de `authentication-protection.real.spec.ts` | Contratos de Auth, sessões e testes backend | Nenhuma localizada |
+
+O status agregado de 259 testes não foi atribuído individualmente a cada arquivo nem elevado a demonstração publicável. A retomada de 2026-12-02 registra a recuperação das evidências disponíveis e a lacuna objetiva; a review de 25/11 e a demo integrada de recuperação continuam pendentes. T004/#521 permanece **parcial e bloqueada para aceite**.
+
+## Revisão
+
+A matriz está em [`docs/entregas/unidade-2/fluxos.md`](../../../../../docs/entregas/unidade-2/fluxos.md). Nesta retomada, `git diff --check` passou e a checagem de destinos Markdown encontrou 60 links locais resolvidos e nenhum destino ausente. Isso não transforma a CI ou os testes em demo manual.
