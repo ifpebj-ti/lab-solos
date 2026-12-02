@@ -12,6 +12,7 @@ const realTestFiles = [
   '**/critical/loans.spec.ts',
   '**/critical/product-integrity.spec.ts',
   '**/critical/product-alerts.spec.ts',
+  '**/critical/consultation-follow-up.spec.ts',
   '**/critical/product-expiry.spec.ts',
   '**/notifications-audit.real.spec.ts',
 ];

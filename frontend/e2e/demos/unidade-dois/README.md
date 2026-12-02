@@ -34,7 +34,7 @@ As capturas Playwright são limitadas a screenshot e vídeo; traces e logs bruto
 | Acesso e cadastro         | Aprovação pela interface do Mentor responsável               | UI real, API e persistência; screenshot/vídeo | Um cenário de aprovação, não todo o fluxo de cadastro               |
 | Empréstimo e devolução    | Devolução e consulta de autoria                              | UI real, API e persistência; screenshot/vídeo | Um cenário de devolução                                             |
 | Materiais e estoque       | Inventário, alertas e acesso móvel                           | UI real, API e persistência; screenshot/vídeo | Não substitui todos os casos de integridade e validade              |
-| Consulta e acompanhamento | Consulta autorizada do vínculo pelo Mentor                   | E2E Playwright de API, com seed real          | Caso sem página; não produz vídeo visual nem cobre todo o histórico |
+| Consulta e acompanhamento | Mentor abre o perfil do vínculo autorizado e consulta seu histórico | UI real, API e persistência; screenshot/vídeo | O seed não cria empréstimo; a evidência mostra o estado vazio real |
 | Equipe e turma            | Mentor consulta sua turma e não vê mentorado de outro Mentor | UI real, API e persistência; screenshot/vídeo | Não cobre aprovação, desativação ou histórico completos             |
 | Conta e credenciais       | Login válido e recusa de senha inválida                      | UI real, API e sessão; screenshot/vídeo       | Não demonstra recuperação de senha                                  |
 
@@ -44,4 +44,4 @@ Execute a validação do serializador sem stack com:
 node --test e2e/demos/unidade-dois/manifest.test.mjs
 ```
 
-O código de saída zero do runner significa que os seis casos selecionados passaram. A demo de consulta e acompanhamento continua sendo E2E de API sem evidência visual. A publicação dos arquivos exige inspecionar e aprovar as capturas. O runner não inventa nem altera o registro histórico da review semanal de 25/11.
+O código de saída zero do runner significa que os seis casos selecionados passaram. A demo de consulta e acompanhamento percorre Minha Turma até o perfil e o histórico do mentorado, com respostas reais da API sobre o vínculo e o histórico vazio do seed sintético. A publicação dos arquivos exige inspecionar as capturas. O runner não inventa nem altera o registro histórico da review semanal de 25/11.

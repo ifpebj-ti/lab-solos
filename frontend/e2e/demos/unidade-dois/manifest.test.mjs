@@ -30,7 +30,7 @@ const validInput = () => ({
     completedFlow('access-registration', 'access-registration-video.webm'),
     completedFlow('loan-return', 'loan-return-video.webm'),
     completedFlow('materials-stock', 'materials-stock-video.webm'),
-    completedFlow('consultation-follow-up'),
+    completedFlow('consultation-follow-up', 'consultation-follow-up-video.webm'),
     completedFlow('team-class', 'team-class-video.webm'),
     completedFlow('account-credentials', 'account-credentials-video.webm'),
   ],
@@ -53,7 +53,8 @@ test('builds a sanitized manifest for six fixed flows and marks visual evidence'
     ]
   );
   assert.equal(manifest.flows[0].visualEvidence, true);
-  assert.equal(manifest.flows[3].visualEvidence, false);
+  assert.equal(manifest.flows[3].evidenceType, 'real-playwright-ui-e2e');
+  assert.equal(manifest.flows[3].visualEvidence, true);
   assert.equal(manifest.flows[4].status, 'passed');
   assert.equal(manifest.flows[4].visualEvidence, true);
 });

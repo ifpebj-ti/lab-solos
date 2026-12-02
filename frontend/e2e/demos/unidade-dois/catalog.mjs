@@ -19,8 +19,9 @@ export const DEMO_CASES = Object.freeze([
   },
   {
     flowId: 'consultation-follow-up',
-    file: 'authentication-protection.real.spec.ts',
-    title: 'mentor só consulta e acompanha o vínculo autorizado',
+    file: 'critical/consultation-follow-up.spec.ts',
+    title:
+      'mentor consulta o perfil e histórico do mentorado vinculado pela interface',
   },
   {
     flowId: 'team-class',
@@ -61,8 +62,8 @@ export const FLOW_CATALOG = Object.freeze([
     id: 'consultation-follow-up',
     label: 'Consulta e acompanhamento',
     profiles: ['Mentor'],
-    testId: 'mentor-linked-access',
-    evidenceType: 'real-playwright-api-e2e',
+    testId: 'mentor-linked-history',
+    evidenceType: 'real-playwright-ui-e2e',
   },
   {
     id: 'team-class',
