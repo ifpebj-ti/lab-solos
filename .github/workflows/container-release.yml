@@ -1061,7 +1061,7 @@ jobs:
           raise SystemExit(0 if json.loads(Path(sys.argv[1]).read_text())["release_state"] == "draft" else 1)
           PY
           then
-            RELEASE_ID="$(gh api "repos/${REPOSITORY}/releases/tags/${VERSION}" --jq '.id')"
+            RELEASE_ID="$(gh release view "$VERSION" --json databaseId --jq '.databaseId')"
             gh api --method PATCH "repos/${REPOSITORY}/releases/${RELEASE_ID}" \
               -F draft=false > .tmp/release-published.json
             RELEASE_URL="$(python -c 'import json; print(json.load(open(".tmp/release-published.json", encoding="utf-8"))["html_url"])')"

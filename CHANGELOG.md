@@ -4,10 +4,17 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
-- Corrigir a classificação de notificações de validade para usar o relógio injetado e não marcar produtos próximos do vencimento como vencidos ([#512](https://github.com/ifpebj-ti/lab-solos/issues/512)).
-- Aplicar gate mínimo de 70% em branches por módulo e publicar badges automáticos de linhas e branches, além de relatórios HTML de frontend e backend ([#505](https://github.com/ifpebj-ti/lab-solos/issues/505)).
+## [2.9.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.9.0) — 2026-12-01
 
-- Padronizar exibição e seleção das datas civis de produtos no formato brasileiro, com contratos ISO e validação consistente ([#507](https://github.com/ifpebj-ti/lab-solos/issues/507), [#508](https://github.com/ifpebj-ti/lab-solos/issues/508)).
+- Consolidar o gate de cobertura crítica e a suíte de segurança, atualizar dependências do frontend, adicionar instrumentação e cenários limitados de carga e registrar evidências da Unidade 2, mantendo os aceites operacionais e humanos pendentes ([PR #528](https://github.com/ifpebj-ti/lab-solos/pull/528)).
+
+## [2.8.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.8.1) — 2026-11-30
+
+- Corrigir a classificação das notificações de validade usando o relógio injetado e ampliar os testes de branches do backend ([PR #515](https://github.com/ifpebj-ti/lab-solos/pull/515)).
+- Padronizar a exibição e a seleção de datas civis de produtos no formato brasileiro, com contratos ISO e validação consistente ([#507](https://github.com/ifpebj-ti/lab-solos/issues/507), [#508](https://github.com/ifpebj-ti/lab-solos/issues/508), [PR #509](https://github.com/ifpebj-ti/lab-solos/pull/509)).
+- Aplicar gate mínimo de 70% de cobertura de branches por módulo e publicar badges automáticos de linhas e branches, além de relatórios HTML do frontend e backend ([#505](https://github.com/ifpebj-ti/lab-solos/issues/505), [PR #510](https://github.com/ifpebj-ti/lab-solos/pull/510)).
+- Alinhar a medição de branches do backend ao `Summary.json` do ReportGenerator e atingir a meta de 80% por módulo, mantendo o gate em 70% ([#512](https://github.com/ifpebj-ti/lab-solos/issues/512), [PR #515](https://github.com/ifpebj-ti/lab-solos/pull/515)).
+- Documentar o canal privado do GitHub para divulgação responsável de vulnerabilidades ([PR #511](https://github.com/ifpebj-ti/lab-solos/pull/511)).
 
 ## [2.8.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.8.0) — 2026-11-25
 
