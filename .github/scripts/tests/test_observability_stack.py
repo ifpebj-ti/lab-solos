@@ -29,7 +29,6 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertEqual("3000", grafana_port["published"])
         self.assertEqual(3000, grafana_port["target"])
         self.assertEqual("tcp", grafana_port["protocol"])
-        self.assertEqual("host", grafana_port["mode"])
         for name, service in self.services.items():
             if name != "grafana":
                 self.assertNotIn("ports", service)

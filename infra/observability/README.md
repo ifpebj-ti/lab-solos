@@ -4,7 +4,7 @@ Este overlay prepara Prometheus para métricas, Tempo para traces, Grafana para 
 
 ## Rede e acesso
 
-`compose.yml` é um arquivo de extensão de `docker-compose-prod.yml`. Execute os comandos a partir de `/opt/labon` e sempre liste o Compose de produção primeiro. A definição parcial de `backend` ativa a instrumentação e define `http://otel-collector:4318`; as demais opções e redes do backend continuam vindo do arquivo de produção. O collector conecta-se à rede Docker privada `labon_private_network` por padrão. Se o projeto Compose foi criado com outro nome, configure `LABON_PRIVATE_NETWORK` no arquivo privado de ambiente.
+`compose.yml` é um arquivo de extensão de `docker-compose-prod.yml`. Execute os comandos a partir de `/opt/labon` e sempre liste o Compose de produção primeiro. A definição parcial de `backend` ativa a instrumentação e define a URL base `http://otel-collector:4318`; o backend configura explicitamente os caminhos HTTP Protobuf `/v1/traces` e `/v1/metrics` para os respectivos sinais. As demais opções e redes do backend continuam vindo do arquivo de produção. O collector conecta-se à rede Docker privada `labon_private_network` por padrão. Se o projeto Compose foi criado com outro nome, configure `LABON_PRIVATE_NETWORK` no arquivo privado de ambiente.
 
 Grafana publica somente `127.0.0.1:3000`. Prometheus, Tempo, node-exporter e as portas OTLP/Prometheus do collector não têm portas no host. A rede `observability` é interna ao Docker. O Grafana exige login, desativa acesso anônimo e cadastro, e recebe a senha inicial por um arquivo Compose secret. Não exponha a porta 3000 em outra interface nem configure uma rota no Caddy.
 
