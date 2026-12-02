@@ -54,7 +54,7 @@ export OBSERVABILITY_LAB_ENVIRONMENT='oci-recovery-vm-isolated-compose'
 python3 -B .github/scripts/run_observability_load_lab.py
 ```
 
-O alvo de k6 permanece `127.0.0.1:18080`, encaminhado pelo runner aos containers privados da stack sintética; ele nunca é o domínio público do LabOn. A telemetria de recursos vem do host de recuperação enquanto os serviços públicos continuam ativos. Por isso o relatório identifica `production_vm_measurement=true` e o ambiente como `oci-recovery-vm-isolated-compose`, sem atribuir à stack sintética o desempenho da produção. Não executar se o preflight falhar ou se os serviços públicos estiverem degradados; interromper e remover o projeto descartável ao observar pressão ou efeito inesperado.
+O alvo de k6 permanece `127.0.0.1:18080`, encaminhado pelo runner aos containers privados da stack sintética; ele nunca é o domínio público do LabOn. A telemetria de recursos vem do host de recuperação enquanto os serviços públicos continuam ativos. O relatório identifica `oci_vm_measurement=true` e `environment=oci-recovery-vm-isolated-compose`; isso diferencia a medição do host OCI das medições em CI e não atribui à stack sintética o desempenho da aplicação pública. Não executar se o preflight falhar ou se os serviços públicos estiverem degradados; interromper e remover o projeto descartável ao observar pressão ou efeito inesperado.
 
 ## Laboratório integrado em CI
 

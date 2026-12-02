@@ -77,12 +77,15 @@ def validate_report(report: dict[str, Any]) -> None:
         "grafana_anonymous_access_denied",
         "trace_id",
         "trace_found",
+        "trace_duration_ms",
+        "trace_span_count",
+        "trace_stages",
         "log_correlation_found",
-        "production_vm_measurement",
+        "oci_vm_measurement",
     }
     if not isinstance(report, dict) or set(report) != expected:
         raise ValueError("report fields do not match the sanitized schema")
-    if report["schema_version"] != 1 or not SHA_PATTERN.fullmatch(str(report["commit_sha"])):
+    if report["schema_version"] != 2 or not SHA_PATTERN.fullmatch(str(report["commit_sha"])):
         raise ValueError("report identity is invalid")
     if not _valid_utc(report["started_at_utc"]) or not _valid_utc(report["finished_at_utc"]):
         raise ValueError("report interval is invalid")
@@ -90,7 +93,7 @@ def validate_report(report: dict[str, Any]) -> None:
         raise ValueError("report interval is reversed")
     expected_vm_measurement = LAB_ENVIRONMENTS.get(report["environment"])
     if (expected_vm_measurement is None
-            or report["production_vm_measurement"] is not expected_vm_measurement):
+            or report["oci_vm_measurement"] is not expected_vm_measurement):
         raise ValueError("report environment is invalid")
     if not isinstance(report["scenarios"], list) or len(report["scenarios"]) != 2:
         raise ValueError("report must contain both load scenarios")
@@ -141,6 +144,24 @@ def validate_report(report: dict[str, Any]) -> None:
         raise ValueError("synthetic trace identifier is invalid")
     if report["trace_found"] is not True or report["log_correlation_found"] is not True:
         raise ValueError("synthetic trace or log correlation was not observed")
+    if not _finite_number(report["trace_duration_ms"]) or report["trace_duration_ms"] <= 0:
+        raise ValueError("synthetic trace duration is invalid")
+    if (not isinstance(report["trace_span_count"], int) or isinstance(report["trace_span_count"], bool)
+            or report["trace_span_count"] < 1):
+        raise ValueError("synthetic trace span count is invalid")
+    stage_kinds = {"http.request": "server", "application.request": "internal"}
+    stages = report["trace_stages"]
+    if not isinstance(stages, list) or not 1 <= len(stages) <= 16:
+        raise ValueError("synthetic trace stages are invalid")
+    for stage in stages:
+        if not isinstance(stage, dict) or set(stage) != {"name", "kind", "duration_ms"}:
+            raise ValueError("synthetic trace stage contains an invalid value")
+        name = stage["name"]
+        if (not isinstance(name, str) or name not in stage_kinds or stage["kind"] != stage_kinds[name]
+                or not _finite_number(stage["duration_ms"]) or stage["duration_ms"] <= 0):
+            raise ValueError("synthetic trace stage contains an invalid value")
+    if report["trace_span_count"] < len(stages):
+        raise ValueError("synthetic trace stage count is incomplete")
 
 
 def _finite_number(value: Any) -> bool:
@@ -755,7 +776,7 @@ def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
     }
 
 
-def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
+def _synthetic_trace(environment: dict[str, str]) -> tuple[str, dict[str, Any], bool]:
     trace_log_since = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat(timespec="seconds")
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
@@ -769,7 +790,7 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
         raise LabError("synthetic trace request did not return a valid correlation identifier")
 
     deadline = time.monotonic() + 120
-    trace_found = False
+    trace_summary: dict[str, Any] | None = None
     correlation_found = False
     trace_http_statuses: dict[str, int | str] = {
         "v2": "not_queried",
@@ -793,7 +814,7 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
             except LabError:
                 trace_http_statuses[api_version] = "unavailable"
                 trace_json_valid = False
-                trace_found = False
+                trace_summary = None
                 continue
             trace_http_statuses[api_version] = trace_http_status
             if trace_http_status != 200:
@@ -801,11 +822,11 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
             try:
                 trace_document = json.loads(trace_payload)
                 trace_json_valid = True
-                trace_found = _contains_trace_id(trace_document, trace_id)
+                trace_summary = _summarize_trace(trace_document, trace_id)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 trace_json_valid = False
-                trace_found = False
-            if trace_found:
+                trace_summary = None
+            if trace_summary:
                 break
         logs = _run(_compose_command() + [
             "logs", "--no-color", "--no-log-prefix", "--since", trace_log_since,
@@ -819,12 +840,12 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
         )
         if backend_log_query_ok:
             correlation_found = trace_id in logs.stdout or trace_id in logs.stderr
-        if trace_found and correlation_found:
-            return trace_id, True, True
+        if trace_summary and correlation_found:
+            return trace_id, trace_summary, True
         time.sleep(5)
     raise LabError(
         "synthetic trace verification failed "
-        f"(trace_found={str(trace_found).lower()}, "
+        f"(trace_found={str(bool(trace_summary)).lower()}, "
         f"log_correlation_found={str(correlation_found).lower()}, "
         f"tempo_v2_http_status={trace_http_statuses['v2']}, "
         f"tempo_v1_http_status={trace_http_statuses['v1']}, "
@@ -860,6 +881,80 @@ def _trace_id_matches(value: Any, trace_id: str) -> bool:
     except (binascii.Error, ValueError):
         return False
     return len(decoded) == 16 and decoded.hex() == trace_id.lower()
+
+
+def _summarize_trace(value: Any, trace_id: str) -> dict[str, Any] | None:
+    """Return only bounded durations and fixed stage labels for spans in the requested trace."""
+    stage_kinds = {"http.request": "server", "application.request": "internal"}
+    matching: list[tuple[str, str, float, int, int]] = []
+    for span in _iter_trace_spans(value):
+        span_trace_id = next((item for key, item in span.items()
+                              if isinstance(key, str) and key.lower() in {"traceid", "trace_id"}), None)
+        if not _trace_id_matches(span_trace_id, trace_id):
+            continue
+        name = span.get("name")
+        start = _span_timestamp(span, ("startTimeUnixNano", "start_time_unix_nano"))
+        end = _span_timestamp(span, ("endTimeUnixNano", "end_time_unix_nano"))
+        if start is None or end is None or end <= start:
+            continue
+        kind = stage_kinds.get(name) if isinstance(name, str) else None
+        observed_kind = _span_kind(span.get("kind"))
+        if kind and observed_kind == kind:
+            matching.append((name, kind, (end - start) / 1_000_000, start, end))
+        else:
+            matching.append(("", "", 0.0, start, end))
+    if not matching:
+        return None
+    start = min(item[3] for item in matching)
+    end = max(item[4] for item in matching)
+    stages = [
+        {"name": name, "kind": kind, "duration_ms": duration_ms}
+        for name, kind, duration_ms, _, _ in matching if name
+    ][:16]
+    if not stages or end <= start:
+        return None
+    return {
+        "trace_found": True,
+        "trace_duration_ms": (end - start) / 1_000_000,
+        "trace_span_count": len(matching),
+        "trace_stages": stages,
+    }
+
+
+def _iter_trace_spans(value: Any):
+    if isinstance(value, dict):
+        spans = value.get("spans")
+        if isinstance(spans, list):
+            for span in spans:
+                if isinstance(span, dict):
+                    yield span
+        for key, item in value.items():
+            if key != "spans":
+                yield from _iter_trace_spans(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _iter_trace_spans(item)
+
+
+def _span_timestamp(span: dict[str, Any], keys: tuple[str, ...]) -> int | None:
+    value = next((span.get(key) for key in keys if key in span), None)
+    if isinstance(value, bool):
+        return None
+    try:
+        timestamp = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return timestamp if timestamp > 0 else None
+
+
+def _span_kind(value: Any) -> str | None:
+    if isinstance(value, bool):
+        return None
+    if value in (1, "1", "SPAN_KIND_INTERNAL", "internal"):
+        return "internal"
+    if value in (2, "2", "SPAN_KIND_SERVER", "server"):
+        return "server"
+    return None
 
 
 def _write_report(report: dict[str, Any]) -> Path:
@@ -940,9 +1035,9 @@ def _run_lab() -> Path:
         requests_after_products = _wait_request_count_above(requests_after_health)
         host_after = _wait_host_resources()
         print("Checking a synthetic trace and its sanitized log correlation.")
-        trace_id, trace_found, log_correlation_found = _synthetic_trace(environment)
+        trace_id, trace_summary, log_correlation_found = _synthetic_trace(environment)
         report = {
-            "schema_version": 1,
+            "schema_version": 2,
             "commit_sha": commit_sha,
             "started_at_utc": started_at,
             "finished_at_utc": _utc_now(),
@@ -965,9 +1060,12 @@ def _run_lab() -> Path:
             },
             "grafana_anonymous_access_denied": grafana_denied,
             "trace_id": trace_id,
-            "trace_found": trace_found,
+            "trace_found": trace_summary["trace_found"],
+            "trace_duration_ms": trace_summary["trace_duration_ms"],
+            "trace_span_count": trace_summary["trace_span_count"],
+            "trace_stages": trace_summary["trace_stages"],
             "log_correlation_found": log_correlation_found,
-            "production_vm_measurement": LAB_ENVIRONMENTS[lab_environment],
+            "oci_vm_measurement": LAB_ENVIRONMENTS[lab_environment],
         }
         report_path = _write_report(report)
         print("Sanitized aggregate summary is ready for the CI artifact.")
