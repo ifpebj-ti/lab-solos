@@ -33,8 +33,10 @@ LAB_ENVIRONMENTS = {
     "github-hosted-linux-runner": False,
     "oci-recovery-vm-isolated-compose": True,
 }
-SCENARIO_VUS = "1"
-SCENARIO_DURATION_SECONDS = "15"
+SCENARIO_PROFILES = {
+    "github-hosted-linux-runner": {"vus": 5, "duration_seconds": 30},
+    "oci-recovery-vm-isolated-compose": {"vus": 1, "duration_seconds": 15},
+}
 E2E_BASE_URL = "http://127.0.0.1:18080"
 GRAFANA_URL = "http://127.0.0.1:3000"
 PROMETHEUS_URL = "http://127.0.0.1:9090"
@@ -95,6 +97,7 @@ def validate_report(report: dict[str, Any]) -> None:
     if (expected_vm_measurement is None
             or report["oci_vm_measurement"] is not expected_vm_measurement):
         raise ValueError("report environment is invalid")
+    scenario_profile = SCENARIO_PROFILES[report["environment"]]
     if not isinstance(report["scenarios"], list) or len(report["scenarios"]) != 2:
         raise ValueError("report must contain both load scenarios")
     scenario_fields = {
@@ -108,7 +111,9 @@ def validate_report(report: dict[str, Any]) -> None:
             raise ValueError("scenario interval is invalid")
         if scenario["finished_at_utc"] < scenario["started_at_utc"]:
             raise ValueError("scenario interval is reversed")
-        if scenario["name"] != expected_name or scenario["vus"] != 1 or scenario["duration_seconds"] != 15:
+        if (scenario["name"] != expected_name
+                or scenario["vus"] != scenario_profile["vus"]
+                or scenario["duration_seconds"] != scenario_profile["duration_seconds"]):
             raise ValueError("scenario limits do not match the lab profile")
         if not _finite_number(scenario["requests"]) or scenario["requests"] < 1:
             raise ValueError("scenario request count is invalid")
@@ -742,6 +747,7 @@ def _parse_k6_summary(stdout: str) -> dict[str, float]:
 def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
     if scenario not in SCENARIOS:
         raise LabError("unsupported synthetic load scenario")
+    scenario_profile = SCENARIO_PROFILES[_report_environment()]
     scenario_started = _utc_now()
     safe_environment = {
         key: os.environ[key]
@@ -751,8 +757,8 @@ def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
     safe_environment.update({
         "BASE_URL": E2E_BASE_URL,
         "SCENARIO": scenario,
-        "VUS": SCENARIO_VUS,
-        "DURATION_SECONDS": SCENARIO_DURATION_SECONDS,
+        "VUS": str(scenario_profile["vus"]),
+        "DURATION_SECONDS": str(scenario_profile["duration_seconds"]),
         "K6_NO_USAGE_REPORT": "true",
     })
     if scenario == "products":
@@ -768,8 +774,8 @@ def _run_k6(scenario: str, token: str | None) -> dict[str, Any]:
         "name": scenario,
         "started_at_utc": scenario_started,
         "finished_at_utc": _utc_now(),
-        "vus": 1,
-        "duration_seconds": 15,
+        "vus": scenario_profile["vus"],
+        "duration_seconds": scenario_profile["duration_seconds"],
         "requests": int(summary["requests"]),
         "p95_ms": float(summary["p95_ms"]),
         "error_rate": float(summary["error_rate"]),

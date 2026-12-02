@@ -207,8 +207,8 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             "http://127.0.0.1:9090",
             "http://127.0.0.1:3200",
             'SCENARIOS = ("health", "products")',
-            'SCENARIO_VUS = "1"',
-            'SCENARIO_DURATION_SECONDS = "15"',
+            '"github-hosted-linux-runner": {"vus": 5, "duration_seconds": 30}',
+            '"oci-recovery-vm-isolated-compose": {"vus": 1, "duration_seconds": 15}',
             "docker",
             "down",
             "--volumes",
@@ -216,6 +216,32 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, source)
         self.assertNotIn("ALLOW_REMOTE", source)
+
+    def test_k6_uses_ci_profile_and_keeps_recovery_profile_unchanged(self):
+        runner = self.load_runner()
+        result = subprocess.CompletedProcess(args=["k6", "run"], returncode=0, stdout="", stderr="")
+        summary = {"requests": 10.0, "p95_ms": 20.0, "error_rate": 0.0}
+        profiles = (
+            ("github-hosted-linux-runner", 5, 30),
+            ("oci-recovery-vm-isolated-compose", 1, 15),
+        )
+
+        for environment, expected_vus, expected_duration in profiles:
+            with self.subTest(environment=environment):
+                with (
+                    mock.patch.dict(runner.os.environ, {"OBSERVABILITY_LAB_ENVIRONMENT": environment}),
+                    mock.patch.object(runner, "_run", return_value=result) as run,
+                    mock.patch.object(runner, "_parse_k6_summary", return_value=summary),
+                ):
+                    scenario = runner._run_k6("health", None)
+
+                safe_environment = run.call_args.kwargs["env"]
+                self.assertEqual(str(expected_vus), safe_environment["VUS"])
+                self.assertEqual(str(expected_duration), safe_environment["DURATION_SECONDS"])
+                self.assertEqual("http://127.0.0.1:18080", safe_environment["BASE_URL"])
+                self.assertEqual(120, run.call_args.kwargs["timeout"])
+                self.assertEqual(expected_vus, scenario["vus"])
+                self.assertEqual(expected_duration, scenario["duration_seconds"])
 
     def test_report_contract_allows_aggregates_but_not_credentials_or_raw_payloads(self):
         self.assertTrue(RUNNER.is_file(), "lab runner is missing")
@@ -229,8 +255,8 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             "environment": "github-hosted-linux-runner",
             "scenarios": [
                 {"name": name, "started_at_utc": "2026-12-01T00:00:10Z",
-                 "finished_at_utc": "2026-12-01T00:00:25Z", "vus": 1,
-                 "duration_seconds": 15, "requests": 10, "p95_ms": 20.0, "error_rate": 0.0}
+                 "finished_at_utc": "2026-12-01T00:00:40Z", "vus": 5,
+                 "duration_seconds": 30, "requests": 10, "p95_ms": 20.0, "error_rate": 0.0}
                 for name in ("health", "products")
             ],
             "request_metrics": {"before": 1.0, "after_health": 10.0, "after_products": 20.0},
@@ -256,6 +282,9 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         vm_report = copy.deepcopy(report)
         vm_report["environment"] = "oci-recovery-vm-isolated-compose"
         vm_report["oci_vm_measurement"] = True
+        for scenario in vm_report["scenarios"]:
+            scenario["vus"] = 1
+            scenario["duration_seconds"] = 15
         runner.validate_report(vm_report)
         with self.assertRaises(ValueError):
             inconsistent_vm_report = copy.deepcopy(vm_report)
@@ -269,6 +298,11 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             unsafe_trace = copy.deepcopy(report)
             unsafe_trace["trace_stages"][0]["name"] = "GET /users/private@example.com"
             runner.validate_report(unsafe_trace)
+        with self.assertRaises(ValueError):
+            stale_ci_profile = copy.deepcopy(report)
+            stale_ci_profile["scenarios"][0]["vus"] = 1
+            stale_ci_profile["scenarios"][0]["duration_seconds"] = 15
+            runner.validate_report(stale_ci_profile)
         with mock.patch.dict(runner.os.environ,
                              {"OBSERVABILITY_LAB_ENVIRONMENT": "oci-recovery-vm-isolated-compose"}):
             self.assertEqual("oci-recovery-vm-isolated-compose", runner._report_environment())

@@ -9,8 +9,8 @@ const sourceFiles = [
 ];
 
 const nodeFiles = [
-  'e2e/**/*.{js,jsx,ts,tsx}',
-  '**/e2e/**/*.{js,jsx,ts,tsx}',
+  'e2e/**/*.{js,jsx,ts,tsx,mjs,cjs}',
+  '**/e2e/**/*.{js,jsx,ts,tsx,mjs,cjs}',
   '**/vite.config.{js,ts,mjs,cjs}',
   '**/playwright.config.{js,ts,mjs,cjs}',
 ];

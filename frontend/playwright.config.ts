@@ -8,6 +8,7 @@ const realTestFiles = [
   '**/authentication-protection.real.spec.ts',
   '**/infra/smoke.e2e.ts',
   '**/critical/registration-approval.spec.ts',
+  '**/critical/team-class.spec.ts',
   '**/critical/loans.spec.ts',
   '**/critical/product-integrity.spec.ts',
   '**/critical/product-alerts.spec.ts',

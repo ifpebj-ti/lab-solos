@@ -75,7 +75,8 @@ function assertSafeEnvironment() {
     'E2E_SEED_BORROWER_EMAIL',
     'E2E_SEED_BORROWER_PASSWORD',
   ]) {
-    if (process.env[name]) fail(`${name} não pode sobrescrever credenciais sintéticas.`);
+    if (process.env[name])
+      fail(`${name} não pode sobrescrever credenciais sintéticas.`);
   }
   resolveRemoteSeedConfig(process.env);
 
@@ -105,10 +106,17 @@ async function assertFrontendHealth(base) {
       redirect: 'error',
     });
   } catch {
-    fail('Preflight bloqueado: frontend E2E não respondeu no endereço loopback.');
+    fail(
+      'Preflight bloqueado: frontend E2E não respondeu no endereço loopback.'
+    );
   }
-  if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) {
-    fail('Preflight bloqueado: a resposta do frontend E2E não parece saudável.');
+  if (
+    !response.ok ||
+    !(response.headers.get('content-type') ?? '').includes('text/html')
+  ) {
+    fail(
+      'Preflight bloqueado: a resposta do frontend E2E não parece saudável.'
+    );
   }
 }
 
@@ -126,7 +134,12 @@ function flattenSpecs(suites, result = []) {
 
 function isInside(parent, target) {
   const relative = path.relative(parent, target);
-  return relative !== '' && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative);
+  return (
+    relative !== '' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    relative !== '..' &&
+    !path.isAbsolute(relative)
+  );
 }
 
 async function removeGeneratedDirectory(parent, target) {
@@ -138,14 +151,20 @@ async function removeGeneratedDirectory(parent, target) {
   await rm(resolvedTarget, { recursive: true, force: true });
 }
 
-async function captureArtifacts(flowId, results, playwrightOutputDirectory, runDirectory) {
+async function captureArtifacts(
+  flowId,
+  results,
+  playwrightOutputDirectory,
+  runDirectory
+) {
   const captured = [];
   const candidates = results.flatMap((result) => result.attachments ?? []);
   let index = 0;
 
   for (const attachment of candidates) {
     const mediaType = attachment.contentType;
-    if (!['video/webm', 'image/png'].includes(mediaType) || !attachment.path) continue;
+    if (!['video/webm', 'image/png'].includes(mediaType) || !attachment.path)
+      continue;
     const sourcePath = path.resolve(frontendDirectory, attachment.path);
     if (!isInside(playwrightOutputDirectory, sourcePath)) continue;
     let sourceStat;
@@ -175,10 +194,17 @@ async function captureArtifacts(flowId, results, playwrightOutputDirectory, runD
 }
 
 function summarizeCase(spec) {
-  if (!spec || !Array.isArray(spec.tests) || spec.tests.length === 0) return 'not-run';
-  const outcomes = spec.tests.flatMap((test) => test.results ?? []).map((result) => result.status);
+  if (!spec || !Array.isArray(spec.tests) || spec.tests.length === 0)
+    return 'not-run';
+  const outcomes = spec.tests
+    .flatMap((test) => test.results ?? [])
+    .map((result) => result.status);
   if (outcomes.includes('passed')) return 'passed';
-  if (outcomes.some((status) => ['failed', 'timedOut', 'interrupted'].includes(status))) {
+  if (
+    outcomes.some((status) =>
+      ['failed', 'timedOut', 'interrupted'].includes(status)
+    )
+  ) {
     return 'failed';
   }
   return 'not-run';
@@ -258,13 +284,12 @@ async function main() {
   const flowResults = [];
   try {
     for (const flow of FLOW_CATALOG) {
-      if (flow.id === 'team-class') {
-        flowResults.push({ flowId: flow.id, status: 'not-covered', artifacts: [] });
-        continue;
-      }
-      const planned = DEMO_CASES.find((candidate) => candidate.flowId === flow.id);
+      const planned = DEMO_CASES.find(
+        (candidate) => candidate.flowId === flow.id
+      );
       const spec = specs.find((candidate) => candidate.title === planned.title);
-      const testResults = spec?.tests?.flatMap((test) => test.results ?? []) ?? [];
+      const testResults =
+        spec?.tests?.flatMap((test) => test.results ?? []) ?? [];
       const artifacts = await captureArtifacts(
         flow.id,
         testResults,
@@ -298,10 +323,16 @@ async function main() {
       `${flow.id}: ${flow.status}; ${flow.artifacts.length} artefato(s) visual(is)\n`
     );
   }
-  process.stdout.write(`Manifesto sanitizado: ${path.join(runDirectory, 'manifest.json')}\n`);
-  process.stdout.write('A stack Compose não foi iniciada nem encerrada pelo runner.\n');
+  process.stdout.write(
+    `Manifesto sanitizado: ${path.join(runDirectory, 'manifest.json')}\n`
+  );
+  process.stdout.write(
+    'A stack Compose não foi iniciada nem encerrada pelo runner.\n'
+  );
 
-  const incomplete = manifest.flows.some((flow) => flow.status !== 'passed' && flow.status !== 'not-covered');
+  const incomplete = manifest.flows.some(
+    (flow) => flow.status !== 'passed' && flow.status !== 'not-covered'
+  );
   process.exitCode = testExitCode === 0 && !incomplete ? 0 : 1;
 }
 

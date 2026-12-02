@@ -12,9 +12,13 @@ function assertExactKeys(value, allowedKeys, description) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError(`${description} inválido.`);
   }
-  const unexpected = Object.keys(value).filter((key) => !allowedKeys.includes(key));
+  const unexpected = Object.keys(value).filter(
+    (key) => !allowedKeys.includes(key)
+  );
   if (unexpected.length > 0) {
-    throw new TypeError(`campo não permitido em ${description}: ${unexpected[0]}`);
+    throw new TypeError(
+      `campo não permitido em ${description}: ${unexpected[0]}`
+    );
   }
 }
 
@@ -59,7 +63,8 @@ export function buildDemoManifest(input) {
     ['sourceRevision', 'applicationVersion', 'generatedAt', 'flowResults'],
     'entrada do manifesto'
   );
-  const { sourceRevision, applicationVersion, generatedAt, flowResults } = input;
+  const { sourceRevision, applicationVersion, generatedAt, flowResults } =
+    input;
   if (!SOURCE_REVISION.test(sourceRevision ?? '')) {
     throw new TypeError('revisão de origem deve ser um SHA completo.');
   }
@@ -73,7 +78,10 @@ export function buildDemoManifest(input) {
   ) {
     throw new TypeError('data de geração deve estar em ISO UTC.');
   }
-  if (!Array.isArray(flowResults) || flowResults.length !== FLOW_CATALOG.length) {
+  if (
+    !Array.isArray(flowResults) ||
+    flowResults.length !== FLOW_CATALOG.length
+  ) {
     throw new TypeError('o manifesto deve declarar os seis fluxos.');
   }
 
@@ -93,21 +101,6 @@ export function buildDemoManifest(input) {
       throw new TypeError(`artefatos inválidos para ${flow.id}.`);
     }
 
-    if (flow.id === 'team-class') {
-      if (result.status !== 'not-covered' || result.artifacts.length > 0) {
-        throw new TypeError(
-          'evidência real de E2E não identificada para equipe e turma.'
-        );
-      }
-      return {
-        ...flow,
-        status: 'not-covered',
-        visualEvidence: false,
-        artifacts: [],
-        reasonCode: 'no-real-e2e',
-      };
-    }
-
     if (!['passed', 'failed', 'not-run'].includes(result.status)) {
       throw new TypeError(`status inválido para ${flow.id}.`);
     }
@@ -118,13 +111,19 @@ export function buildDemoManifest(input) {
       ...flow,
       status: result.status,
       visualEvidence: artifacts.some(
-        (artifact) => artifact.mediaType === 'image/png' || artifact.mediaType === 'video/webm'
+        (artifact) =>
+          artifact.mediaType === 'image/png' ||
+          artifact.mediaType === 'video/webm'
       ),
       artifacts,
     };
   });
 
-  if ([...resultsById.keys()].some((id) => !FLOW_CATALOG.some((flow) => flow.id === id))) {
+  if (
+    [...resultsById.keys()].some(
+      (id) => !FLOW_CATALOG.some((flow) => flow.id === id)
+    )
+  ) {
     throw new TypeError('fluxo não catalogado no manifesto.');
   }
 

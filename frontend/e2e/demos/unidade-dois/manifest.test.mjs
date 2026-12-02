@@ -31,11 +31,7 @@ const validInput = () => ({
     completedFlow('loan-return', 'loan-return-video.webm'),
     completedFlow('materials-stock', 'materials-stock-video.webm'),
     completedFlow('consultation-follow-up'),
-    {
-      flowId: 'team-class',
-      status: 'not-covered',
-      artifacts: [],
-    },
+    completedFlow('team-class', 'team-class-video.webm'),
     completedFlow('account-credentials', 'account-credentials-video.webm'),
   ],
 });
@@ -58,15 +54,18 @@ test('builds a sanitized manifest for six fixed flows and marks visual evidence'
   );
   assert.equal(manifest.flows[0].visualEvidence, true);
   assert.equal(manifest.flows[3].visualEvidence, false);
-  assert.equal(manifest.flows[4].status, 'not-covered');
-  assert.equal(manifest.flows[4].reasonCode, 'no-real-e2e');
+  assert.equal(manifest.flows[4].status, 'passed');
+  assert.equal(manifest.flows[4].visualEvidence, true);
 });
 
 test('rejects an artifact path that escapes the demo output directory', () => {
   const input = validInput();
   input.flowResults[0].artifacts[0].file = '../private-capture.webm';
 
-  assert.throws(() => buildDemoManifest(input), /caminho de artefato inválido/i);
+  assert.throws(
+    () => buildDemoManifest(input),
+    /caminho de artefato inválido/i
+  );
 });
 
 test('rejects arbitrary fields that could carry logs or credentials into the manifest', () => {
@@ -83,12 +82,12 @@ test('rejects arbitrary fields that could carry logs or credentials into the man
   );
 });
 
-test('requires the class flow to remain explicitly uncovered until real E2E exists', () => {
+test('rejects invalid class-flow media while accepting real E2E evidence', () => {
   const input = validInput();
-  input.flowResults[4] = completedFlow(
-    'team-class',
-    'team-class-video.webm'
-  );
+  input.flowResults[4].artifacts[0].file = '../private-capture.webm';
 
-  assert.throws(() => buildDemoManifest(input), /evidência real de E2E/i);
+  assert.throws(
+    () => buildDemoManifest(input),
+    /caminho de artefato inválido/i
+  );
 });
