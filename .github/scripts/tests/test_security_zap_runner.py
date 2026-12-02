@@ -542,6 +542,35 @@ class SecurityZapRunnerTests(unittest.TestCase):
         self.assertNotIn("synthetic-log-query-sentinel", repr(records))
         self.assertEqual(completed.stdout, "")
 
+    def test_caddy_log_reader_excludes_requests_started_before_capture_window(self) -> None:
+        prior_request_finishing_after_cutoff = self._access_log(
+            method="GET",
+            uri="/api/prior-probe",
+            status=200,
+            started_at=999.0,
+            duration=2.0,
+        )
+        request_inside_capture = self._access_log(
+            method="GET",
+            uri="/api/captured-request",
+            status=200,
+            started_at=1000.1,
+            duration=0.1,
+        )
+        completed = SimpleNamespace(
+            returncode=0,
+            stdout="\n".join((prior_request_finishing_after_cutoff, request_inside_capture)),
+        )
+        with patch.object(runner.subprocess, "run", return_value=completed):
+            records = runner.read_compose_caddy_access_logs(
+                Path("compose.yml"),
+                "lab-solos-ci-browser-security",
+                None,
+                datetime.fromtimestamp(1000.0, tz=timezone.utc),
+            )
+
+        self.assertEqual([record.uri for record in records], ["/api/captured-request"])
+
     def test_fails_closed_on_duplicate_or_missing_access_correlation(self) -> None:
         candidate = {
             "method": "GET",

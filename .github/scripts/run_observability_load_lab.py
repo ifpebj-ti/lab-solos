@@ -754,17 +754,50 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
     deadline = time.monotonic() + 120
     trace_found = False
     correlation_found = False
-    trace_url = f"{TEMPO_URL}/api/traces/{trace_id}"
+    trace_http_statuses: dict[str, int | str] = {
+        "v2": "not_queried",
+        "v1": "not_queried",
+    }
+    trace_json_valid = False
+    backend_log_query_ok = False
+    backend_correlation_message_seen = False
+    trace_urls = (
+        ("v2", f"{TEMPO_URL}/api/v2/traces/{trace_id}"),
+        ("v1", f"{TEMPO_URL}/api/traces/{trace_id}"),
+    )
     while time.monotonic() < deadline:
-        try:
-            _, trace_payload, _ = _loopback_request(trace_url, timeout=10)
-            trace_document = json.loads(trace_payload)
-            trace_found = _contains_trace_id(trace_document, trace_id)
-        except (LabError, json.JSONDecodeError, UnicodeDecodeError):
-            trace_found = False
+        for api_version, trace_url in trace_urls:
+            try:
+                trace_http_status, trace_payload, _ = _loopback_request(
+                    trace_url,
+                    expected_statuses=(200, 404, 500, 502, 503),
+                    timeout=10,
+                )
+            except LabError:
+                trace_http_statuses[api_version] = "unavailable"
+                trace_json_valid = False
+                trace_found = False
+                continue
+            trace_http_statuses[api_version] = trace_http_status
+            if trace_http_status != 200:
+                continue
+            try:
+                trace_document = json.loads(trace_payload)
+                trace_json_valid = True
+                trace_found = _contains_trace_id(trace_document, trace_id)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                trace_json_valid = False
+                trace_found = False
+            if trace_found:
+                break
         logs = _run(_compose_command() + ["logs", "--no-color", "--no-log-prefix", "--tail", "200", "backend"],
                     env=environment, label="backend correlation log query", timeout=20, check=False)
-        if logs.returncode == 0:
+        backend_log_query_ok = logs.returncode == 0
+        backend_correlation_message_seen = (
+            "API request correlation" in logs.stdout
+            or "API request correlation" in logs.stderr
+        )
+        if backend_log_query_ok:
             correlation_found = trace_id in logs.stdout or trace_id in logs.stderr
         if trace_found and correlation_found:
             return trace_id, True, True
@@ -772,7 +805,13 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, bool, bool]:
     raise LabError(
         "synthetic trace verification failed "
         f"(trace_found={str(trace_found).lower()}, "
-        f"log_correlation_found={str(correlation_found).lower()})"
+        f"log_correlation_found={str(correlation_found).lower()}, "
+        f"tempo_v2_http_status={trace_http_statuses['v2']}, "
+        f"tempo_v1_http_status={trace_http_statuses['v1']}, "
+        f"tempo_json_valid={str(trace_json_valid).lower()}, "
+        f"backend_log_query_ok={str(backend_log_query_ok).lower()}, "
+        "backend_correlation_message_seen="
+        f"{str(backend_correlation_message_seen).lower()})"
     )
 
 

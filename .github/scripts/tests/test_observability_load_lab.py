@@ -353,7 +353,7 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         with (
             mock.patch.object(runner.urllib.request, "build_opener", return_value=opener),
             mock.patch.object(runner, "_loopback_request",
-                              return_value=(200, json.dumps({"traceID": trace_id}).encode(), None)),
+                              return_value=(200, json.dumps({"traceID": trace_id}).encode(), None)) as request,
             mock.patch.object(runner, "_run", return_value=subprocess.CompletedProcess(
                 args=["docker", "compose", "logs"], returncode=0,
                 stdout=f"API request correlation {trace_id} status 200", stderr="")) as run,
@@ -363,6 +363,39 @@ class ObservabilityLoadLabTests(unittest.TestCase):
 
         self.assertEqual((trace_id, True, True), result)
         self.assertEqual(environment, run.call_args.kwargs["env"])
+        self.assertIn("/api/v2/traces/", request.call_args.args[0])
+
+    def test_synthetic_trace_failure_reports_only_sanitized_statuses(self):
+        runner = self.load_runner()
+        trace_id = "b" * 32
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.headers = {"X-Correlation-ID": trace_id}
+        opener = mock.MagicMock()
+        opener.open.return_value = response
+        with (
+            mock.patch.object(runner.urllib.request, "build_opener", return_value=opener),
+            mock.patch.object(runner, "_loopback_request",
+                              return_value=(404, b"trace-not-found-private-body", None)),
+            mock.patch.object(runner, "_run", return_value=subprocess.CompletedProcess(
+                args=["docker", "compose", "logs"], returncode=1,
+                stdout="API request correlation private-id", stderr="private-log-sentinel")),
+            mock.patch.object(runner.time, "monotonic", side_effect=(0.0, 1.0, 121.0)),
+            mock.patch.object(runner.time, "sleep"),
+        ):
+            with self.assertRaises(runner.LabError) as raised:
+                runner._synthetic_trace({})
+
+        message = str(raised.exception)
+        self.assertIn("tempo_v2_http_status=404", message)
+        self.assertIn("tempo_v1_http_status=404", message)
+        self.assertIn("backend_log_query_ok=false", message)
+        self.assertIn("backend_correlation_message_seen=true", message)
+        self.assertNotIn(trace_id, message)
+        self.assertNotIn("trace-not-found-private-body", message)
+        self.assertNotIn("private-id", message)
+        self.assertNotIn("private-log-sentinel", message)
 
     @staticmethod
     def load_runner():

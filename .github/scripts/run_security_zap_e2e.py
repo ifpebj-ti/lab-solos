@@ -687,6 +687,13 @@ def read_compose_caddy_access_logs(
     finally:
         # Do not retain the raw Docker output after extracting allowlisted fields.
         completed.stdout = ""
+    # Docker's --since filter uses the time the completed access-log line is
+    # written. A request that began before this capture window can therefore
+    # finish after it starts and otherwise look like an unmatched browser
+    # request. Reconcile only requests whose duration-derived start is inside
+    # the same window as the HAR observations.
+    capture_start = since.timestamp()
+    records = [record for record in records if record.started_at >= capture_start]
     if not records:
         raise AccessLogEvidenceError("access_log_missing")
     return records
