@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: T001–T006 e T008 concluídas; T007 em andamento, aguardando aplicar a correção no host e reativar/validar a telemetria. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente.
+- Status: T001–T006 e T008–T009 concluídas; T007 em andamento, aguardando aplicar a correção de deploy no host e validar a telemetria persistente. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-03
@@ -13,6 +13,8 @@
 | 2 | T003, T004 | Overlay consome contrato de T001; CI consome contratos de T002; caminhos independentes. |
 | 3 | T006 | Monta um laboratório CI efêmero sobre a stack sintética e os contratos existentes. |
 | 4 | T005 | Executa a medição controlada no laboratório de T006 e consolida evidência sanitizada. |
+| 5 | T008, T009 | Ajusta o deploy automático para preservar a stack e a configuração OTLP antes da validação operacional de T007. |
+| 6 | T007 | Aplica e valida no host público as correções do deploy e a persistência operacional. |
 
 ## T001 — Instrumentar requisições e correlação segura (#519)
 
@@ -160,14 +162,14 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 
 ## T007 — Confirmar telemetria persistente no ambiente público (#519)
 
-- Status: em andamento, T008 concluída; aplicar o script no host antes de reativar o overlay
-- Dependências: T003, T005, T006, T008
+- Status: em andamento, T008 e T009 concluídas; aplicar o script no host antes de reativar o overlay
+- Dependências: T003, T005, T006, T008, T009
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, RNF-003, CA-001, CA-002, CA-003, CA-006, CA-007
 - Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.codex/docs/specs/observabilidade-e-carga/tasks.md`, `infra/observability/README.md`
 
 ### Escopo
-Confirmar novamente qual instância atende o DNS público e acessar seu sistema operacional por SSH autorizado ou rede privada temporária. Antes de qualquer implantação, verificar backup, janela, recursos e armazenamento. Ativar a stack versionada com volumes persistentes, Grafana autenticado somente em loopback e retenção documentada; depois validar métricas da aplicação e do host, consulta anônima negada, trace sintético correlacionado a log sanitizado e retenção após reinício controlado. Não alterar a VM separada `labon-prod` presumindo que ela seja o host público. Aguardar a correção T008 aplicada no host antes de reativar o overlay; confirmar que uma execução de deploy/rollback da aplicação preserva seus contêineres e volumes.
+Confirmar novamente qual instância atende o DNS público e acessar seu sistema operacional por SSH autorizado ou rede privada temporária. Antes de qualquer implantação, verificar backup, janela, recursos e armazenamento. Ativar a stack versionada com volumes persistentes, Grafana autenticado somente em loopback e retenção documentada; depois validar métricas da aplicação e do host, consulta anônima negada, trace sintético correlacionado a log sanitizado e retenção após reinício controlado. Não alterar a VM separada `labon-prod` presumindo que ela seja o host público. Aguardar T008 e T009 aplicadas no host antes de reativar o overlay; confirmar que deploy e rollback mantêm a configuração OTLP do backend, os serviços e volumes consultáveis.
 
 ### Critérios de conclusão
 Os sinais consultados vêm da instância que efetivamente atende o DNS público e permanecem disponíveis após reinício controlado e deploy/rollback da aplicação pela automação. O acesso ao Grafana exige autenticação e só funciona por túnel SSH; as portas de coleta não são públicas. A evidência registra intervalos, versão, estado, retenção e correlação sem dados pessoais ou segredos. Falta de rota ou de credencial Linux mantém a tarefa bloqueada e a issue #519 aberta.
@@ -184,7 +186,7 @@ Os sinais consultados vêm da instância que efetivamente atende o DNS público 
 - `docker compose --env-file .env --env-file infra/observability/.env -f docker-compose-prod.yml -f infra/observability/compose.yml config --quiet`
 - Consultas read-only de métricas, trace, autenticação e retenção no host que atende o DNS público.
 
-## T008 — Preservar a stack de observabilidade no auto-update (#519)
+## T008 — Impedir remoção de órfãos no auto-update (#519)
 
 - Status: concluída
 - Dependências: T003, T006
@@ -193,15 +195,39 @@ Os sinais consultados vêm da instância que efetivamente atende o DNS público 
 - Caminhos sob responsabilidade: `infra/oci/scripts/deploy-release.sh`, `.github/scripts/tests/test_automatic_deployment.py`
 
 ### Escopo
-Ajustar o deploy de release e seu caminho de rollback para que o Compose base atualize apenas os serviços da aplicação explicitamente selecionados e não remova os serviços do overlay de observabilidade do mesmo projeto. Não remover volumes, não alterar o banco de negócio e não reduzir a validação/rollback existentes.
+Ajustar o deploy de release e seu caminho de rollback para que o Compose base atualize apenas os serviços da aplicação explicitamente selecionados e não remova serviços de overlays do mesmo projeto por limpeza global de órfãos. Não remover volumes, não alterar o banco de negócio e não reduzir a validação/rollback existentes. A preservação da configuração OTLP quando o backend é recriado é coberta por T009.
 
 ### Critérios de conclusão
-Um teste de contrato falha enquanto o deploy/rollback usa `--remove-orphans` e passa depois da correção. O script continua validando imagens e health antes de gravar estado; os comandos de sucesso e rollback preservam serviços e volumes fora do Compose base.
+Um teste de contrato falha enquanto o deploy/rollback usa `--remove-orphans` e passa depois da correção. O script continua validando imagens e health antes de gravar estado; os comandos de sucesso e rollback preservam serviços e volumes fora do Compose base ao não executar limpeza global de órfãos.
 
 ### Plano TDD
 - RED: acrescentar ao teste de deploy a verificação de que os caminhos de sucesso e rollback não removem serviços órfãos; observar a falha na implementação atual.
 - GREEN: retirar a remoção global de órfãos mantendo explícita a lista de serviços gerenciados.
 - REFACTOR: revisar ambos os caminhos para manter a mesma proteção e executar todos os contratos de deploy.
+
+### Validação
+- `python -B -m unittest discover -s .github/scripts/tests -p test_automatic_deployment.py -v`
+- `bash -n infra/oci/scripts/deploy-release.sh`
+- `git diff --check`
+
+## T009 — Preservar a configuração OTLP no deploy e rollback (#519)
+
+- Status: concluída
+- Dependências: T003, T008
+- Paralela: não
+- Requisitos: RNF-003, CA-007
+- Caminhos sob responsabilidade: `infra/oci/scripts/deploy-release.sh`, `.github/scripts/tests/test_automatic_deployment.py`, `.codex/docs/specs/observabilidade-e-carga/prd.md`, `.codex/docs/specs/observabilidade-e-carga/techspec.md`, `.codex/docs/specs/observabilidade-e-carga/tasks.md`
+
+### Escopo
+Combinar de forma opcional o Compose e env-file base com o overlay privado de observabilidade, mantendo a ordem base-first em todas as operações de deploy e rollback. Se o env-file do overlay existir sem o Compose correspondente, interromper antes de qualquer mutação. Preservar serviços selecionados, health gate, rollback e banco de negócio; não imprimir valores secretos.
+
+### Critérios de conclusão
+Testes de contrato exercitam os caminhos sem overlay, com overlay e env-file sem Compose; todos os comandos de deploy, rollback e health herdam as mesmas opções base-first. O health gate e o rollback existentes permanecem ativos e não há alteração no banco de negócio.
+
+### Plano TDD
+- RED: exigir configuração opcional e base-first do overlay, incluindo fail-closed para env-file sem Compose; confirmar falha antes de alterar o script.
+- GREEN: compartilhar as opções Compose e env-file entre configuração, pull, up, health e rollback.
+- REFACTOR: revisar os caminhos de sucesso e rollback e repetir os contratos.
 
 ### Validação
 - `python -B -m unittest discover -s .github/scripts/tests -p test_automatic_deployment.py -v`
@@ -233,3 +259,4 @@ Um teste de contrato falha enquanto o deploy/rollback usa `--remove-orphans` e p
 
 | 2026-12-03 | T007 (#519) | Em andamento | Release 2.9.1 executada pelo timer; T008 pronta para integrar e aplicar no host | Overlay removido pelo auto-update; volumes Prometheus/Tempo/Grafana permanecem. Nenhuma alteração de banco. |
 | 2026-12-03 | T008 (#519) | Concluída | RED confirmado nos dois caminhos; 8/8 testes de auto-update, `bash -n` e `git diff --check` passaram | Removido `--remove-orphans` do deploy e do rollback; T007 pode aplicar o script corrigido no host. |
+| 2026-12-03 | T009 (#519) | Concluída | RED: 3 contratos ausentes; GREEN/REFACTOR: 12/12 testes, `bash -n` e `git diff --check` passaram | Deploy/rollback combinam base e overlay OTLP com env-file privado quando presente; env sem Compose falha antes de chamar Docker. T007 depende desta correção antes de aplicar no host. |
