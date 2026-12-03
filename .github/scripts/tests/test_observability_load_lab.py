@@ -88,6 +88,19 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertIn('"network", "rm"', RUNNER.read_text(encoding="utf-8"))
         network_contract = compose["networks"]["e2e_private"]
         self.assertTrue(network_contract["external"])
+        expected_limits = {
+            "smtp-cert": ("64m", "0.10"),
+            "smtp": ("64m", "0.10"),
+            "db": ("512m", "0.25"),
+            "backend": ("768m", "0.50"),
+            "frontend": ("128m", "0.15"),
+            "e2e-seed": ("128m", "0.25"),
+            "grafana": ("384m", "0.50"),
+        }
+        for name, (memory, cpus) in expected_limits.items():
+            with self.subTest(service=name):
+                self.assertEqual(memory, services[name]["mem_limit"])
+                self.assertEqual(cpus, services[name]["cpus"])
         grafana_healthcheck = compose["services"]["grafana"]["healthcheck"]
         self.assertIn("/api/health", grafana_healthcheck["test"][1])
         self.assertLessEqual(int(grafana_healthcheck["retries"]), 30)
@@ -194,8 +207,8 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             "http://127.0.0.1:9090",
             "http://127.0.0.1:3200",
             'SCENARIOS = ("health", "products")',
-            'SCENARIO_VUS = "1"',
-            'SCENARIO_DURATION_SECONDS = "15"',
+            '"github-hosted-linux-runner": {"vus": 5, "duration_seconds": 30}',
+            '"oci-recovery-vm-isolated-compose": {"vus": 1, "duration_seconds": 15}',
             "docker",
             "down",
             "--volumes",
@@ -204,20 +217,46 @@ class ObservabilityLoadLabTests(unittest.TestCase):
                 self.assertIn(required, source)
         self.assertNotIn("ALLOW_REMOTE", source)
 
+    def test_k6_uses_ci_profile_and_keeps_recovery_profile_unchanged(self):
+        runner = self.load_runner()
+        result = subprocess.CompletedProcess(args=["k6", "run"], returncode=0, stdout="", stderr="")
+        summary = {"requests": 10.0, "p95_ms": 20.0, "error_rate": 0.0}
+        profiles = (
+            ("github-hosted-linux-runner", 5, 30),
+            ("oci-recovery-vm-isolated-compose", 1, 15),
+        )
+
+        for environment, expected_vus, expected_duration in profiles:
+            with self.subTest(environment=environment):
+                with (
+                    mock.patch.dict(runner.os.environ, {"OBSERVABILITY_LAB_ENVIRONMENT": environment}),
+                    mock.patch.object(runner, "_run", return_value=result) as run,
+                    mock.patch.object(runner, "_parse_k6_summary", return_value=summary),
+                ):
+                    scenario = runner._run_k6("health", None)
+
+                safe_environment = run.call_args.kwargs["env"]
+                self.assertEqual(str(expected_vus), safe_environment["VUS"])
+                self.assertEqual(str(expected_duration), safe_environment["DURATION_SECONDS"])
+                self.assertEqual("http://127.0.0.1:18080", safe_environment["BASE_URL"])
+                self.assertEqual(120, run.call_args.kwargs["timeout"])
+                self.assertEqual(expected_vus, scenario["vus"])
+                self.assertEqual(expected_duration, scenario["duration_seconds"])
+
     def test_report_contract_allows_aggregates_but_not_credentials_or_raw_payloads(self):
         self.assertTrue(RUNNER.is_file(), "lab runner is missing")
         source = RUNNER.read_text(encoding="utf-8")
         runner = self.load_runner()
         report = {
-            "schema_version": 1,
+            "schema_version": 2,
             "commit_sha": "a" * 40,
             "started_at_utc": "2026-12-01T00:00:00Z",
             "finished_at_utc": "2026-12-01T00:01:00Z",
             "environment": "github-hosted-linux-runner",
             "scenarios": [
                 {"name": name, "started_at_utc": "2026-12-01T00:00:10Z",
-                 "finished_at_utc": "2026-12-01T00:00:25Z", "vus": 1,
-                 "duration_seconds": 15, "requests": 10, "p95_ms": 20.0, "error_rate": 0.0}
+                 "finished_at_utc": "2026-12-01T00:00:40Z", "vus": 5,
+                 "duration_seconds": 30, "requests": 10, "p95_ms": 20.0, "error_rate": 0.0}
                 for name in ("health", "products")
             ],
             "request_metrics": {"before": 1.0, "after_health": 10.0, "after_products": 20.0},
@@ -230,10 +269,47 @@ class ObservabilityLoadLabTests(unittest.TestCase):
             "grafana_anonymous_access_denied": True,
             "trace_id": "b" * 32,
             "trace_found": True,
+            "trace_duration_ms": 4.0,
+            "trace_span_count": 2,
+            "trace_stages": [
+                {"name": "http.request", "kind": "server", "duration_ms": 4.0},
+                {"name": "application.request", "kind": "internal", "duration_ms": 0.2},
+            ],
             "log_correlation_found": True,
-            "production_vm_measurement": False,
+            "oci_vm_measurement": False,
         }
         runner.validate_report(report)
+        vm_report = copy.deepcopy(report)
+        vm_report["environment"] = "oci-recovery-vm-isolated-compose"
+        vm_report["oci_vm_measurement"] = True
+        for scenario in vm_report["scenarios"]:
+            scenario["vus"] = 1
+            scenario["duration_seconds"] = 15
+        runner.validate_report(vm_report)
+        with self.assertRaises(ValueError):
+            inconsistent_vm_report = copy.deepcopy(vm_report)
+            inconsistent_vm_report["oci_vm_measurement"] = False
+            runner.validate_report(inconsistent_vm_report)
+        with self.assertRaises(ValueError):
+            invalid_environment = copy.deepcopy(report)
+            invalid_environment["environment"] = "arbitrary-host-with-sensitive-name"
+            runner.validate_report(invalid_environment)
+        with self.assertRaises(ValueError):
+            unsafe_trace = copy.deepcopy(report)
+            unsafe_trace["trace_stages"][0]["name"] = "GET /users/private@example.com"
+            runner.validate_report(unsafe_trace)
+        with self.assertRaises(ValueError):
+            stale_ci_profile = copy.deepcopy(report)
+            stale_ci_profile["scenarios"][0]["vus"] = 1
+            stale_ci_profile["scenarios"][0]["duration_seconds"] = 15
+            runner.validate_report(stale_ci_profile)
+        with mock.patch.dict(runner.os.environ,
+                             {"OBSERVABILITY_LAB_ENVIRONMENT": "oci-recovery-vm-isolated-compose"}):
+            self.assertEqual("oci-recovery-vm-isolated-compose", runner._report_environment())
+        with mock.patch.dict(runner.os.environ,
+                             {"OBSERVABILITY_LAB_ENVIRONMENT": "untrusted-environment-value"}):
+            with self.assertRaises(runner.LabError):
+                runner._report_environment()
         self.assertEqual({"requests": 12.0, "p95_ms": 31.5, "error_rate": 0.0},
                          runner._parse_k6_summary('aggregate only\n{"requests":12,"p95_ms":31.5,"error_rate":0}\n'))
         with self.assertRaises(runner.LabError):
@@ -354,7 +430,14 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         with (
             mock.patch.object(runner.urllib.request, "build_opener", return_value=opener),
             mock.patch.object(runner, "_loopback_request",
-                              return_value=(200, json.dumps({"traceID": trace_id}).encode(), None)) as request,
+            return_value=(200, json.dumps({"resourceSpans": [{"scopeSpans": [{"spans": [
+                {"traceId": trace_id, "name": "http.request", "kind": 2,
+                 "startTimeUnixNano": "1000000", "endTimeUnixNano": "5000000"},
+                {"traceId": trace_id, "name": "application.request", "kind": 1,
+                 "startTimeUnixNano": "2000000", "endTimeUnixNano": "2200000"},
+                {"traceId": "f" * 32, "name": "secret.path?token=private", "kind": 2,
+                 "startTimeUnixNano": "1000000", "endTimeUnixNano": "9000000"},
+            ]}]}]}).encode(), None)) as request,
             mock.patch.object(runner, "_run", return_value=subprocess.CompletedProcess(
                 args=["docker", "compose", "logs"], returncode=0,
                 stdout=f"API request correlation {trace_id} status 200", stderr="")) as run,
@@ -362,7 +445,16 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         ):
             result = runner._synthetic_trace(environment)
 
-        self.assertEqual((trace_id, True, True), result)
+        self.assertEqual((trace_id, {
+            "trace_found": True,
+            "trace_duration_ms": 4.0,
+            "trace_span_count": 2,
+            "trace_stages": [
+                {"name": "http.request", "kind": "server", "duration_ms": 4.0},
+                {"name": "application.request", "kind": "internal", "duration_ms": 0.2},
+            ],
+        }, True), result)
+        self.assertNotIn("secret.path", json.dumps(result))
         self.assertEqual(environment, run.call_args.kwargs["env"])
         response.read.assert_called_once_with(1_000_000)
         log_command = run.call_args.args[0]
@@ -397,6 +489,31 @@ class ObservabilityLoadLabTests(unittest.TestCase):
 
         self.assertFalse(runner._contains_trace_id({"traceId": other_id}, trace_id))
         self.assertFalse(runner._contains_trace_id({"attribute": trace_id}, trace_id))
+
+    def test_trace_summary_only_exposes_allowlisted_stages_for_matching_trace(self):
+        runner = self.load_runner()
+        trace_id = "0123456789abcdef0123456789abcdef"
+        trace = {"resourceSpans": [{"scopeSpans": [{"spans": [
+            {"traceId": trace_id, "name": "http.request", "kind": 2,
+             "startTimeUnixNano": "1000000000", "endTimeUnixNano": "1006000000"},
+            {"traceId": trace_id, "name": "application.request", "kind": 1,
+             "startTimeUnixNano": "1001000000", "endTimeUnixNano": "1003000000"},
+            {"traceId": trace_id, "name": "GET /private?email=user@example.com", "kind": 2,
+             "startTimeUnixNano": "1000000000", "endTimeUnixNano": "1005000000"},
+        ]}]}]}
+
+        summary = runner._summarize_trace(trace, trace_id)
+
+        self.assertEqual({
+            "trace_found": True,
+            "trace_duration_ms": 6.0,
+            "trace_span_count": 3,
+            "trace_stages": [
+                {"name": "http.request", "kind": "server", "duration_ms": 6.0},
+                {"name": "application.request", "kind": "internal", "duration_ms": 2.0},
+            ],
+        }, summary)
+        self.assertNotIn("private", json.dumps(summary))
 
     def test_synthetic_trace_failure_reports_only_sanitized_statuses(self):
         runner = self.load_runner()

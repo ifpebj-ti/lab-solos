@@ -1,0 +1,63 @@
+{
+  "commit_sha": "c9728d0682c9497e2d2dda095aca1d4a7aba872f",
+  "environment": "oci-recovery-vm-isolated-compose",
+  "finished_at_utc": "2026-12-02T16:57:46Z",
+  "grafana_anonymous_access_denied": true,
+  "host_resources": {
+    "cpu_count": 2.0,
+    "load_1m_after_health": 0.59,
+    "load_1m_after_products": 0.77,
+    "load_1m_before": 0.88,
+    "memory_available_bytes_after_health": 2548666368.0,
+    "memory_available_bytes_after_products": 2560192512.0,
+    "memory_available_bytes_before": 2510110720.0,
+    "memory_total_bytes": 4092604416.0
+  },
+  "log_correlation_found": true,
+  "oci_vm_measurement": true,
+  "request_metrics": {
+    "after_health": 52.0,
+    "after_products": 84.0,
+    "before": 19.0
+  },
+  "scenarios": [
+    {
+      "duration_seconds": 15,
+      "error_rate": 0.0,
+      "finished_at_utc": "2026-12-02T16:55:54Z",
+      "name": "health",
+      "p95_ms": 21.638764999999974,
+      "requests": 15,
+      "started_at_utc": "2026-12-02T16:55:39Z",
+      "vus": 1
+    },
+    {
+      "duration_seconds": 15,
+      "error_rate": 0.0,
+      "finished_at_utc": "2026-12-02T16:56:55Z",
+      "name": "products",
+      "p95_ms": 259.9914775999997,
+      "requests": 14,
+      "started_at_utc": "2026-12-02T16:56:40Z",
+      "vus": 1
+    }
+  ],
+  "schema_version": 2,
+  "started_at_utc": "2026-12-02T16:53:57Z",
+  "trace_duration_ms": 2.7843,
+  "trace_found": true,
+  "trace_id": "17d044b2f2e7170fdf1e4773f49db351",
+  "trace_span_count": 2,
+  "trace_stages": [
+    {
+      "duration_ms": 0.0023,
+      "kind": "internal",
+      "name": "application.request"
+    },
+    {
+      "duration_ms": 2.7843,
+      "kind": "server",
+      "name": "http.request"
+    }
+  ]
+}

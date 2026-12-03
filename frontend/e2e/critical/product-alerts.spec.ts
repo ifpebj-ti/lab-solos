@@ -1,7 +1,3 @@
-import { execFile } from 'node:child_process';
-import path from 'node:path';
-import { promisify } from 'node:util';
-
 import {
   expect,
   test,
@@ -9,9 +5,11 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { scenarioData, seedE2eScenario } from '../infra/e2e-data';
-
-const execFileAsync = promisify(execFile);
+import {
+  clearE2eGlasswareCapacity,
+  scenarioData,
+  seedE2eScenario,
+} from '../infra/e2e-data';
 const validityReason = 'validade';
 const stockReason = 'estoque_abaixo_minimo';
 
@@ -169,38 +167,6 @@ const createProduct = async (
   const created = (await response.json()) as { id: number };
   expect(Number.isInteger(created.id)).toBe(true);
   return created.id;
-};
-
-const clearGlasswareCapacity = async (
-  composeProject: string,
-  productId: number
-): Promise<void> => {
-  const repositoryRoot = path.resolve(process.cwd(), '..');
-  const composeFile = path.join(repositoryRoot, 'docker-compose-e2e.yml');
-  const result = await execFileAsync(
-    'docker',
-    [
-      'compose',
-      '--project-name',
-      composeProject,
-      '--file',
-      composeFile,
-      'exec',
-      '-T',
-      'db',
-      'psql',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-U',
-      'lab_solos_e2e',
-      '-d',
-      'lab_solos_e2e',
-      '-c',
-      `UPDATE "Produtos" SET "Capacidade" = NULL WHERE "Id" = ${productId};`,
-    ],
-    { cwd: repositoryRoot, maxBuffer: 1024 * 1024 }
-  );
-  expect(result.stdout).toContain('UPDATE 1');
 };
 
 const openMobileNavigationLink = async (page: Page, label: string) => {
@@ -390,7 +356,7 @@ test.describe('alertas de produtos reais — T009', () => {
         graduada: true,
       }
     );
-    await clearGlasswareCapacity(data.composeProject, missingCapacityId);
+    await clearE2eGlasswareCapacity(data.composeProject, missingCapacityId);
     await add('chemicalLitres', {
       tipo: 'Quimico',
       quantidade: 4,

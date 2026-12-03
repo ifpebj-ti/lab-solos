@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: parcial — T001–T004 e T006 concluídas; T005 tem medição sintética de CI, mas falta evidência operacional da VM de produção (#519, #520).
+- Status: T001–T006 concluídas no escopo versionado; T007 bloqueada por falta de rota privada e acesso ao sistema operacional. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente no host público.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -106,16 +106,17 @@ Testes verificam gatilhos e comandos, incluindo execução dos contratos de T003
 - `python -m unittest discover -s .github/scripts/tests -p test_observability_ci.py -v`
 - `python -m unittest discover -s .github/scripts/tests -p test_load_scenarios.py -v`
 
-## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519)
+## T005 — Executar ensaio integrado e publicar evidência sanitizada (#519, #520)
 
-- Status: parcial — ensaio sintético de CI concluído; medição da VM de produção pendente
+- Status: concluída — CI e ensaio sintético no host OCI registrados; nenhuma carga na aplicação pública. O trace só ficou consultável durante o laboratório efêmero.
 - Dependências: T001, T002, T003, T004, T006
 - Paralela: não
+- Issues: #519, #520.
 - Requisitos: RF-001, RF-002, RF-003, RF-004, RF-005, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-004, CA-005, CA-006
-- Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/**`
+- Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.github/scripts/run_observability_load_lab.py`, `.github/scripts/tests/test_observability_load_lab.py`, `docker-compose-observability-lab.yml`, `infra/testing/load/README.md`
 
 ### Escopo
-Confirmar isolamento e capacidade da VM/ambiente, versão, dados sintéticos e limites de interrupção antes de ativar stack e ensaiar carga; usar acesso OCI/SSH disponível. Registrar acesso negado, retenção, variação de métricas, trace/log correlacionados e, para cada cenário, volume, p95, erros, recursos e intervalo. Analisar gargalos com evidências e limites.
+Confirmar isolamento e capacidade da VM/ambiente, versão, dados sintéticos e limites de interrupção antes de ativar stack e ensaiar carga; usar acesso OCI/SSH disponível. Adaptar o relatório sanitizado para identificar separadamente CI e medição do host OCI, limitar os serviços sintéticos e executar k6 como processo host para alcançar somente os encaminhamentos de loopback. Registrar acesso negado, retenção, variação de métricas, trace com duração/etapas correlacionado com log e, para cada cenário, volume, p95, erros, recursos e intervalo. Analisar gargalos com evidências e limites; nenhuma métrica do ensaio será atribuída à aplicação pública.
 
 ### Critérios de conclusão
 Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem segredos e recomendações proporcionais. Ambiente inseguro, capacidade insuficiente ou ausência de acesso impede execução e deve ser relatado como bloqueio; dados simulados não substituem a evidência.
@@ -128,6 +129,9 @@ Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem s
 ### Validação
 - `python -m unittest discover -s .github/scripts/tests -p test_observability_stack.py -v`
 - `python -m unittest discover -s .github/scripts/tests -p test_load_scenarios.py -v`
+- `python -m unittest discover -s .github/scripts/tests -p test_observability_load_lab.py -v`
+- `python -m py_compile .github/scripts/run_observability_load_lab.py`
+- `docker compose --env-file .env.example --env-file infra/observability/.env.example -f docker-compose-e2e.yml -f infra/observability/compose.yml -f docker-compose-observability-lab.yml config --quiet`
 - Repetir os comandos reais documentados pelo cenário e registrar saída agregada, versão e intervalo.
 
 ## T006 — Preparar laboratório isolado de observabilidade e carga em CI (#519, #520)
@@ -139,7 +143,7 @@ Relatório contém resultados reais e sanitizados, comandos reproduzíveis sem s
 - Caminhos sob responsabilidade: `.github/workflows/observability-load-lab.yml`, `docker-compose-observability-lab.yml`, `.github/scripts/run_observability_load_lab.py`, `.github/scripts/tests/test_observability_load_lab.py`, `infra/testing/load/README.md`, `infra/observability/README.md`
 
 ### Escopo
-Criar um job pré-merge em runner Linux efêmero que constrói a aplicação a partir do SHA testado, combina a stack E2E com o overlay de observabilidade e usa somente banco, usuários e dados sintéticos. Executar os cenários `health` e `products` com 1 VU por 15 segundos, usando autenticação sintética sem imprimir token. Não publicar portas Docker no host: validar os IPs dos containers dentro de sub-redes internas e usar relays temporários limitados a listeners em loopback. Consultar Grafana, Prometheus e Tempo apenas por essas interfaces; confirmar negação anônima, variação de métricas, recurso do host, trace de uma requisição sintética e correlação do trace com os logs sanitizados. Nunca atingir host público, VM de produção ou serviço persistente. Publicar somente um resumo agregado e sanitizado e remover o projeto Compose descartável mesmo em falha.
+Criar um job pré-merge em runner Linux efêmero que constrói a aplicação a partir do SHA testado, combina a stack E2E com o overlay de observabilidade e usa somente banco, usuários e dados sintéticos. No CI, executar `health` e `products` com 5 VUs por 30 segundos, usando autenticação sintética sem imprimir token. Para o ensaio no OCI de recuperação, manter o perfil conservador de 1 VU/15 s por cenário porque a VM também hospeda serviços públicos. Não publicar portas Docker no host: validar os IPs dos containers dentro de sub-redes internas e usar relays temporários limitados a listeners em loopback. Consultar Grafana, Prometheus e Tempo apenas por essas interfaces; confirmar negação anônima, variação de métricas, recurso do host, trace de uma requisição sintética e correlação do trace com os logs sanitizados. Nunca atingir host público, VM de produção ou serviço persistente. Publicar somente um resumo agregado e sanitizado e remover o projeto Compose descartável mesmo em falha.
 
 ### Critérios de conclusão
 O teste de contrato falha inicialmente sem o laboratório ou quando o workflow permite alvo público, excede os limites, publica portas de coleta ou tenta anexar saída bruta. O workflow executa ambos os cenários contra a stack E2E local; o relatório registra SHA, intervalo, requisições, p95, erros, sinais de recursos, acesso anônimo negado, trace e correlação observados. Credenciais sintéticas e trace bruto não aparecem em log ou artefato. A execução e o resumo ficam disponíveis para T005; nenhum resultado de CI é descrito como medição da VM de produção.
@@ -153,6 +157,32 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 - `python -B -m unittest discover -s .github/scripts/tests -p test_observability_load_lab.py -v`
 - `docker compose -p labon-observability-lab -f docker-compose-e2e.yml -f infra/observability/compose.yml -f docker-compose-observability-lab.yml config --quiet` com caminho de segredo sintético temporário e nome da rede de teste.
 - Execução remota do job `Observability load lab` na PR; revisar o resumo sanitizado e o teardown.
+
+## T007 — Confirmar telemetria persistente no ambiente público (#519)
+
+- Status: bloqueada por falta de acesso privado à VM
+- Dependências: T003, T005, T006
+- Paralela: não
+- Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-006
+- Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.codex/docs/specs/observabilidade-e-carga/tasks.md`, `infra/observability/README.md`
+
+### Escopo
+Confirmar novamente qual instância atende o DNS público e acessar seu sistema operacional por SSH autorizado ou rede privada temporária. Antes de qualquer implantação, verificar backup, janela, recursos e armazenamento. Ativar a stack versionada com volumes persistentes, Grafana autenticado somente em loopback e retenção documentada; depois validar métricas da aplicação e do host, consulta anônima negada, trace sintético correlacionado a log sanitizado e retenção após reinício controlado. Não alterar a VM separada `labon-prod` presumindo que ela seja o host público.
+
+### Critérios de conclusão
+Os sinais consultados vêm da instância que efetivamente atende o DNS público e permanecem disponíveis após reinício controlado. O acesso ao Grafana exige autenticação e só funciona por túnel SSH; as portas de coleta não são públicas. A evidência registra intervalos, versão, estado, retenção e correlação sem dados pessoais ou segredos. Falta de rota ou de credencial Linux mantém a tarefa bloqueada e a issue #519 aberta.
+
+### Plano de execução
+- Confirmar a instância pública por DNS e inspeção read-only da configuração ativa.
+- Confirmar a rota privada autorizada e a credencial de sistema antes de qualquer comando remoto.
+- Validar Compose e capacidade sem iniciar serviços; revisar backup e janela.
+- Ativar a stack apenas após essas verificações e registrar evidências sanitizadas.
+- Repetir consultas após reinício controlado e atualizar o estado da issue.
+
+### Validação
+- `python -B -m unittest discover -s .github/scripts/tests -p test_observability_stack.py -v`
+- `docker compose --env-file .env --env-file infra/observability/.env -f docker-compose-prod.yml -f infra/observability/compose.yml config --quiet`
+- Consultas read-only de métricas, trace, autenticação e retenção no host que atende o DNS público.
 
 ## Log de execução
 
@@ -172,3 +202,7 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 | 2026-12-01 | T006 | Em andamento | #519 e #520 confirmadas abertas, `In Progress` e atribuídas a `nathannmvr`; 4 contratos do laboratório, 5 de cenários, 8 de stack, 3 de workflow, `py_compile`, `git diff --check` e Compose config/isolamento passaram | Workflow, runner e overlay implementados; nenhum container foi iniciado localmente. A execução remota da PR ainda precisa validar a inicialização e gerar o resumo sanitizado para T005. |
 | 2026-12-02 | T006 | Concluída | Job remoto `Observability load lab` passou no retry; artefato sanitizado disponível | Checkout testado: `5beb653193bd934690a1bcdb73c42b4a1e130c33`; head da PR: `9c329d97a16e96780da7916cac45049e8464eaa9`. O primeiro attempt falhou durante a inicialização do Grafana; a segunda tentativa completou. |
 | 2026-12-02 | T005 | Parcial | 21 testes do laboratório; 22 testes de segurança; `py_compile`; `git diff --check`; artefato CI | Health e products medidos com k6 a 1 VU/15 s, sem erros; trace consultável e correlação de log confirmada. Métricas e recursos são do runner efêmero; não representam a VM de produção. Sem acesso SSH atual ao host e sem ensaio de deploy/reinício. Ver `evidencias/T005.md`. |
+| 2026-12-02 | T005 (VM isolada) | Bloqueada/parcial | Stack Compose sintética iniciou e foi removida; verificação final do wrapper e imagem k6 `1.8.2` passou; 5/5 testes de cenários, 10/10 testes da stack (PyYAML 6.0.3 instalado só em `%TEMP%`) e `git diff --check` passaram | k6 encerrou com código 255 sem resumo; inspeção final não identificou causa objetiva e nenhum retry final foi feito. Sem métricas para a VM; projeto e artefatos descartáveis removidos; stack pública permaneceu Up e produção somente leitura. Nenhum tráfego de carga foi enviado à produção. Ver `evidencias/T005.md`. |
+| 2026-12-02 | T005 (OCI, trace detalhado) | Concluída | 22 testes do runner, 5 dos cenários, `py_compile`, validação do esquema 2, Compose isolado e `git diff --check` passaram | k6 `1.8.2`, 1 VU/15 s: health 15 req/p95 21,639 ms/0%; products 14 req/p95 259,991 ms/0%. Trace de 2,7843 ms com 2 etapas e correlação; Grafana anônimo negado. Stack removida; IDs públicos inalterados, zero reinícios, DB saudável. Ver evidência JSON/Markdown. A aplicação pública não recebeu carga. |
+| 2026-12-02 | T006 (perfil CI de carga) | Concluída | 23 testes do laboratório passaram; `git diff --check` passou | CI aumentado para 5 VUs/30 s em cada cenário sintético; o runner preserva 1 VU/15 s para OCI. Sem executar carga neste ajuste; novos resultados aguardam o próximo run da PR. |
+| 2026-12-02 | T007 | Bloqueada | Console OCI autenticado e Cloud Shell abertos; rede pública confirmada; teste TCP/22 sem rota; nenhuma mudança de produção | A lista de redes privadas do Cloud Shell está vazia. A CLI OCI local não respondeu em 35 s e foi interrompida. Falta rota privada e credencial Linux autorizada para a VM que atende o DNS público. Ver `evidencias/T005.md`. |

@@ -1,8 +1,8 @@
 # Especificação técnica: Observabilidade e teste de carga
 
-- Status: planejado
+- Status: parcial — código e stack versionados; acesso e validação operacional persistente pendentes.
 - PRD: `./prd.md`
-- Atualizado em: 2026-11-30
+- Atualizado em: 2026-12-02
 - Validação de design: dispensada pelo usuário, que autorizou decisões sem perguntas.
 
 ## Resumo técnico e estado atual
@@ -42,7 +42,7 @@ RED: teste de integração exige trace ID igual ao cabeçalho/log e atributos se
 | Backend | `dotnet test backend/Tests/Tests.csproj` | `container-ci.yml` em PR para develop executa testes do projeto | Acrescentar testes ao projeto existente; solução inclui Tests. |
 | Contratos de infraestrutura | `python -m unittest discover -s .github/scripts/tests -p 'test_*.py'` | Confirmar inclusão de novos testes no job de scripts e adicionar gate dedicado se ausente | Execução k6 real não deve ocorrer automaticamente em produção. |
 | Frontend | `npm --prefix frontend run test -- --run` | Testes Vitest, lint e build em PR | Fora do escopo; infraestrutura existe. |
-| Carga e observabilidade integradas | `k6 run infra/testing/load/scenarios.js` com variáveis documentadas | `Observability load lab` executa `health` e `products` (1 VU, 15 s) contra stack E2E sintética na rede privada do runner; nenhum alvo público | O artefato contém apenas SHA, intervalo, volume, p95, erros, sinais agregados, estado de acesso, trace ID sintético e correlação observada; não representa desempenho da VM de produção. |
+| Carga e observabilidade integradas | `k6 run infra/testing/load/scenarios.js` com variáveis documentadas | `Observability load lab` executa `health` e `products` a 5 VUs por 30 s contra stack E2E sintética na rede privada do runner; o ensaio OCI de recuperação permanece em 1 VU/15 s por cenário por compartilhar host com os serviços públicos; nenhum alvo público recebe requisições | O artefato contém apenas SHA, intervalo, volume, p95, erros, sinais agregados, estado de acesso, trace ID sintético e correlação observada; o perfil CI não representa desempenho da VM de produção. |
 
 ## Matriz de rastreabilidade
 

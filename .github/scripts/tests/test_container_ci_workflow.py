@@ -258,12 +258,17 @@ class ContainerCiWorkflowTests(unittest.TestCase):
         self.assertIn("npm ci", e2e)
         self.assertIn("npx --no-install playwright install --with-deps chromium", e2e)
         self.assertIn(
-            "docker compose -f docker-compose-e2e.yml up -d --build --wait", e2e
+            "docker compose --project-name lab-solos-demo-ci -f docker-compose-e2e.yml up -d --build --wait",
+            e2e,
         )
         self.assertIn("npm run test:e2e -- --project=real --project=ui", e2e)
+        self.assertIn("E2E_COMPOSE_PROJECT: lab-solos-demo-ci", e2e)
+        self.assertIn("node e2e/demos/unidade-dois/run.mjs", e2e)
+        self.assertIn("name: unidade-dois-integrated-demo", e2e)
+        self.assertIn("frontend/e2e/demos/unidade-dois/artifacts/", e2e)
         self.assertIn("if: always()", e2e)
         self.assertIn(
-            "docker compose -f docker-compose-e2e.yml down --volumes --remove-orphans",
+            "docker compose --project-name lab-solos-demo-ci -f docker-compose-e2e.yml down --volumes --remove-orphans",
             e2e,
         )
         self.assertIn("if: failure()", e2e)
@@ -272,11 +277,17 @@ class ContainerCiWorkflowTests(unittest.TestCase):
         self.assertNotIn("secrets.", e2e.lower())
 
         self.assertLess(
-            e2e.index("docker compose -f docker-compose-e2e.yml up -d --build --wait"),
+            e2e.index(
+                "docker compose --project-name lab-solos-demo-ci -f docker-compose-e2e.yml up -d --build --wait"
+            ),
             e2e.index("npm run test:e2e"),
         )
         self.assertLess(
             e2e.index("npm run test:e2e"),
+            e2e.index("node e2e/demos/unidade-dois/run.mjs"),
+        )
+        self.assertLess(
+            e2e.index("node e2e/demos/unidade-dois/run.mjs"),
             e2e.index("if: always()"),
         )
 

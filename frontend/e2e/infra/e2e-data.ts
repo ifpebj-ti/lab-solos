@@ -1,6 +1,11 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
+import {
+  buildRemoteGlasswareCapacityResetInvocation,
+  buildRemoteSeedInvocation,
+  resolveRemoteSeedConfig,
+} from '../demos/unidade-dois/remote-seed.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -80,6 +85,25 @@ export async function seedE2eScenario(
   const data = scenarioData(scenario);
   const repositoryRoot = path.resolve(process.cwd(), '..');
   const composeFile = path.join(repositoryRoot, 'docker-compose-e2e.yml');
+  const remoteSeedConfig = resolveRemoteSeedConfig(process.env);
+  if (remoteSeedConfig) {
+    const invocation = buildRemoteSeedInvocation(
+      remoteSeedConfig,
+      data.scenario
+    );
+    try {
+      await execFileAsync(invocation.command, invocation.args, {
+        cwd: repositoryRoot,
+        env: process.env,
+        timeout: 5 * 60 * 1000,
+        maxBuffer: 1024 * 1024,
+      });
+    } catch {
+      throw new Error('A preparação do cenário E2E falhou.');
+    }
+    return;
+  }
+
   const environment = {
     ...process.env,
     E2E_COMPOSE_PROJECT: data.composeProject,
@@ -118,6 +142,68 @@ export async function seedE2eScenario(
       }
     );
   } catch {
+    throw new Error('A preparação do cenário E2E falhou.');
+  }
+}
+
+export async function clearE2eGlasswareCapacity(
+  composeProject: string,
+  productId: number
+): Promise<void> {
+  if (!Number.isSafeInteger(productId) || productId < 1) {
+    throw new TypeError('O identificador do produto E2E é inválido.');
+  }
+
+  const repositoryRoot = path.resolve(process.cwd(), '..');
+  const composeFile = path.join(repositoryRoot, 'docker-compose-e2e.yml');
+  const remoteSeedConfig = resolveRemoteSeedConfig(process.env);
+  let result: { stdout: string };
+
+  try {
+    if (remoteSeedConfig) {
+      if (remoteSeedConfig.project !== composeProject) {
+        throw new TypeError('remote seed project is invalid.');
+      }
+      const invocation = buildRemoteGlasswareCapacityResetInvocation(
+        remoteSeedConfig,
+        productId
+      );
+      result = await execFileAsync(invocation.command, invocation.args, {
+        cwd: repositoryRoot,
+        env: process.env,
+        timeout: 30_000,
+        maxBuffer: 1024 * 1024,
+      });
+    } else {
+      result = await execFileAsync(
+        'docker',
+        [
+          'compose',
+          '--project-name',
+          composeProject,
+          '--file',
+          composeFile,
+          'exec',
+          '-T',
+          'db',
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-U',
+          'lab_solos_e2e',
+          '-d',
+          'lab_solos_e2e',
+          '-c',
+          `UPDATE "Produtos" SET "Capacidade" = NULL WHERE "Id" = ${productId};`,
+        ],
+        { cwd: repositoryRoot, timeout: 30_000, maxBuffer: 1024 * 1024 }
+      );
+    }
+  } catch {
+    throw new Error('A preparação do cenário E2E falhou.');
+  }
+
+  if (!result.stdout.includes('UPDATE 1')) {
     throw new Error('A preparação do cenário E2E falhou.');
   }
 }
