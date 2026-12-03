@@ -1,8 +1,8 @@
 # Especificação técnica: Observabilidade e teste de carga
 
-- Status: planejado
+- Status: parcial — código e stack versionados; acesso e validação operacional persistente pendentes.
 - PRD: `./prd.md`
-- Atualizado em: 2026-11-30
+- Atualizado em: 2026-12-02
 - Validação de design: dispensada pelo usuário, que autorizou decisões sem perguntas.
 
 ## Resumo técnico e estado atual
