@@ -59,7 +59,7 @@ Verificação objetiva inicial das evidências ausentes, ensaio e rechecagem; se
 - Comandos de leitura e ensaio registrados com resultados sanitizados.
 
 ## T004 — Rastrear seis fluxos e publicar demos integradas (#521)
-- Status: concluída na branch #536; aguarda merge em `develop` — os seis casos integrados passaram, as capturas/manifesto foram inspecionados e versionados, e a lacuna de 25/11 aponta para a demo de recuperação executada em 02/12/2026.
+- Status: concluída; integrada em `develop` pela PR #536 e promovida pela PR #538 — os seis casos integrados passaram, as capturas/manifesto foram inspecionados e versionados, e a lacuna de 25/11 aponta para a demo de recuperação executada em 02/12/2026.
 - Dependências: T003
 - Paralela: sim
 - Requisitos: RF-001, RNF-001, RNF-003, CA-001
@@ -132,3 +132,5 @@ Para UI pública aprovada: RED com teste anônimo de rota/link e navegação por
 | 2026-12-02 | T006 | Concluída como rascunho interno | Aviso de privacidade e inventário técnico rastreáveis preparados | Não publicar nem fechar #524 até confirmar controlador, retenção efetiva, canal aplicável e aprovação institucional. |
 | 2026-12-02 | T004 | Parcial; cinco casos passaram | Execução limpa em 2026-12-02T18:05:01Z, runner SHA `da2e041d40c4a7ddba24eaa1d44066a9bd656926`, aplicação 2.9.0; manifesto e capturas em `docs/entregas/unidade-2/evidencias/demo-t004-2026-12-02/`; 13 testes unitários do runner/seed passaram, build frontend passou | Acesso/cadastro, empréstimo/devolução, materiais/estoque, consulta API e credenciais passaram. Equipe/turma permanece `not-covered`; a consulta não produz visual. Review de 25/11 continua sem comprovação; issue #521 permanece aberta. Pilha E2E sintética e isolada; nenhuma alteração/tráfego na stack pública. |
 | 2026-12-02 | T004 | Concluída na branch da PR #536 | [Container CI run 46948189290](https://github.com/ifpebj-ti/lab-solos/actions/runs/46948189290), head `0571f68`, passou Authentication E2E e os seis casos UI/API/PostgreSQL. O [manifesto e evidências](../../../../docs/entregas/unidade-2/evidencias/demo-t004-2026-12-02-ci-46948189290/README.md) registram a versão 2.9.0, perfis e capturas/vídeos; hashes e tamanhos conferidos. | Review de 25/11 não localizada; demo de recuperação datada de 02/12/2026. O critério alternativo está documentado nesta PR; a issue #521 aguarda merge em `develop`. |
+
+| 2026-12-03 | T003 (#526) | Concluída/reconciliada | Ensaios de 02/12 na VM pública e leitura sanitizada de labon-prod; seis demos integradas na PR #536; checklist 17.2 não nomeia painel | Distinção explícita entre labon-recovery-20261014 (DNS público) e labon-prod; backend de labon-prod permaneceu em crash-loop registrado, sem alteração. |
