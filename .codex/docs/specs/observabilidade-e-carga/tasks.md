@@ -1,9 +1,9 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: T001–T006 concluídas no escopo versionado; T007 bloqueada por falta de rota privada e acesso ao sistema operacional. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente no host público.
+- Status: T001–T006 e T008 concluídas; T007 em andamento, aguardando aplicar a correção no host e reativar/validar a telemetria. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-12-02
+- Atualizado em: 2026-12-03
 
 ## Ondas de execução
 
@@ -160,17 +160,17 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 
 ## T007 — Confirmar telemetria persistente no ambiente público (#519)
 
-- Status: em andamento nesta retomada
-- Dependências: T003, T005, T006
+- Status: em andamento, T008 concluída; aplicar o script no host antes de reativar o overlay
+- Dependências: T003, T005, T006, T008
 - Paralela: não
-- Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-006
+- Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, RNF-003, CA-001, CA-002, CA-003, CA-006, CA-007
 - Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.codex/docs/specs/observabilidade-e-carga/tasks.md`, `infra/observability/README.md`
 
 ### Escopo
-Confirmar novamente qual instância atende o DNS público e acessar seu sistema operacional por SSH autorizado ou rede privada temporária. Antes de qualquer implantação, verificar backup, janela, recursos e armazenamento. Ativar a stack versionada com volumes persistentes, Grafana autenticado somente em loopback e retenção documentada; depois validar métricas da aplicação e do host, consulta anônima negada, trace sintético correlacionado a log sanitizado e retenção após reinício controlado. Não alterar a VM separada `labon-prod` presumindo que ela seja o host público.
+Confirmar novamente qual instância atende o DNS público e acessar seu sistema operacional por SSH autorizado ou rede privada temporária. Antes de qualquer implantação, verificar backup, janela, recursos e armazenamento. Ativar a stack versionada com volumes persistentes, Grafana autenticado somente em loopback e retenção documentada; depois validar métricas da aplicação e do host, consulta anônima negada, trace sintético correlacionado a log sanitizado e retenção após reinício controlado. Não alterar a VM separada `labon-prod` presumindo que ela seja o host público. Aguardar a correção T008 aplicada no host antes de reativar o overlay; confirmar que uma execução de deploy/rollback da aplicação preserva seus contêineres e volumes.
 
 ### Critérios de conclusão
-Os sinais consultados vêm da instância que efetivamente atende o DNS público e permanecem disponíveis após reinício controlado. O acesso ao Grafana exige autenticação e só funciona por túnel SSH; as portas de coleta não são públicas. A evidência registra intervalos, versão, estado, retenção e correlação sem dados pessoais ou segredos. Falta de rota ou de credencial Linux mantém a tarefa bloqueada e a issue #519 aberta.
+Os sinais consultados vêm da instância que efetivamente atende o DNS público e permanecem disponíveis após reinício controlado e deploy/rollback da aplicação pela automação. O acesso ao Grafana exige autenticação e só funciona por túnel SSH; as portas de coleta não são públicas. A evidência registra intervalos, versão, estado, retenção e correlação sem dados pessoais ou segredos. Falta de rota ou de credencial Linux mantém a tarefa bloqueada e a issue #519 aberta.
 
 ### Plano de execução
 - Confirmar a instância pública por DNS e inspeção read-only da configuração ativa.
@@ -183,6 +183,30 @@ Os sinais consultados vêm da instância que efetivamente atende o DNS público 
 - `python -B -m unittest discover -s .github/scripts/tests -p test_observability_stack.py -v`
 - `docker compose --env-file .env --env-file infra/observability/.env -f docker-compose-prod.yml -f infra/observability/compose.yml config --quiet`
 - Consultas read-only de métricas, trace, autenticação e retenção no host que atende o DNS público.
+
+## T008 — Preservar a stack de observabilidade no auto-update (#519)
+
+- Status: concluída
+- Dependências: T003, T006
+- Paralela: não
+- Requisitos: RNF-003, CA-007
+- Caminhos sob responsabilidade: `infra/oci/scripts/deploy-release.sh`, `.github/scripts/tests/test_automatic_deployment.py`
+
+### Escopo
+Ajustar o deploy de release e seu caminho de rollback para que o Compose base atualize apenas os serviços da aplicação explicitamente selecionados e não remova os serviços do overlay de observabilidade do mesmo projeto. Não remover volumes, não alterar o banco de negócio e não reduzir a validação/rollback existentes.
+
+### Critérios de conclusão
+Um teste de contrato falha enquanto o deploy/rollback usa `--remove-orphans` e passa depois da correção. O script continua validando imagens e health antes de gravar estado; os comandos de sucesso e rollback preservam serviços e volumes fora do Compose base.
+
+### Plano TDD
+- RED: acrescentar ao teste de deploy a verificação de que os caminhos de sucesso e rollback não removem serviços órfãos; observar a falha na implementação atual.
+- GREEN: retirar a remoção global de órfãos mantendo explícita a lista de serviços gerenciados.
+- REFACTOR: revisar ambos os caminhos para manter a mesma proteção e executar todos os contratos de deploy.
+
+### Validação
+- `python -B -m unittest discover -s .github/scripts/tests -p test_automatic_deployment.py -v`
+- `bash -n infra/oci/scripts/deploy-release.sh`
+- `git diff --check`
 
 ## Log de execução
 
@@ -207,4 +231,5 @@ Os sinais consultados vêm da instância que efetivamente atende o DNS público 
 | 2026-12-02 | T006 (perfil CI de carga) | Concluída | 23 testes do laboratório passaram; `git diff --check` passou | CI aumentado para 5 VUs/30 s em cada cenário sintético; o runner preserva 1 VU/15 s para OCI. Sem executar carga neste ajuste; novos resultados aguardam o próximo run da PR. |
 | 2026-12-02 | T007 | Bloqueada | Console OCI autenticado e Cloud Shell abertos; rede pública confirmada; teste TCP/22 sem rota; nenhuma mudança de produção | A lista de redes privadas do Cloud Shell está vazia. A CLI OCI local não respondeu em 35 s e foi interrompida. Falta rota privada e credencial Linux autorizada para a VM que atende o DNS público. Ver `evidencias/T005.md`. |
 
-| 2026-12-03 | T007 (#519) | Em andamento | Stack persistente no host DNS; Grafana 200/401/200 pelo túnel; retenção Prometheus 7d/1GiB e Tempo 168h; 20 amostras de memória sobreviveram ao restart isolado de Prometheus/Tempo | Backend 2.9.0 envia OTLP à raiz; fix 88df8b4 aguarda release 2.9.1 para validar métricas e trace da aplicação. Sem mudança no DB/proxy/frontend. |
+| 2026-12-03 | T007 (#519) | Em andamento | Release 2.9.1 executada pelo timer; T008 pronta para integrar e aplicar no host | Overlay removido pelo auto-update; volumes Prometheus/Tempo/Grafana permanecem. Nenhuma alteração de banco. |
+| 2026-12-03 | T008 (#519) | Concluída | RED confirmado nos dois caminhos; 8/8 testes de auto-update, `bash -n` e `git diff --check` passaram | Removido `--remove-orphans` do deploy e do rollback; T007 pode aplicar o script corrigido no host. |
