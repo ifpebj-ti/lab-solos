@@ -155,6 +155,26 @@ python -m unittest discover -s .github/scripts/tests -p test_observability_stack
 
 O teste de configuração deve combinar o Compose de produção e este overlay, com as variáveis de exemplo e um arquivo de senha temporário vazio. `config --quiet` valida o merge e a sintaxe do Compose; não comprova que as imagens iniciam, que a capacidade é suficiente, nem que há métricas ou traces no ambiente.
 
+## Atualização automática e preservação do overlay
+
+O timer `labon-update.timer` verifica releases estáveis a cada cinco minutos. O serviço `labon-update.service` executa `/opt/labon/infra/oci/scripts/update-from-github.sh`, que chama o `deploy-release.sh` configurado no host.
+
+O deploy e o rollback não devem usar `--remove-orphans`: o overlay compartilha o projeto Compose `labon`, embora seus serviços não pertençam ao arquivo base `docker-compose-prod.yml`. O fix do PR #542 removeu essa opção e foi aplicado no host de recuperação em 2026-12-03; isso preserva os containers e volumes do overlay.
+
+O overlay também acrescenta `Observability__Enabled=true` e `Observability__OtlpEndpoint` ao backend. Um deploy usando somente o Compose base pode recriar o backend sem essas variáveis, mesmo mantendo Prometheus, Tempo, Grafana e os volumes em execução. Até a automação combinar o overlay ativo nos caminhos de deploy e rollback, confira a configuração do backend após uma release e reative a stack, se necessário, com:
+
+```bash
+sudo docker compose \
+  --env-file /opt/labon/.env \
+  --env-file /opt/labon/infra/observability/.env \
+  -f /opt/labon/docker-compose-prod.yml \
+  -f /opt/labon/infra/observability/compose.yml \
+  up -d --no-deps --wait --wait-timeout 120 \
+  backend otel-collector prometheus tempo node-exporter grafana
+```
+
+Esse comando recria apenas o backend e os serviços do overlay; `--no-deps` evita reiniciar o banco. A validação de persistência da configuração OTLP após deploy e rollback automático ainda está pendente e deve ser registrada antes de considerar a operação concluída.
+
 ## Overlay do laboratório de CI
 
 O workflow de laboratório combina a stack E2E sintética, este overlay e `docker-compose-observability-lab.yml` em um projeto Compose exclusivo no runner Linux. O overlay de CI remove todas as publicações de porta herdadas; os quatro serviços consultados permanecem somente nas redes Docker marcadas como internas. O runner valida as sub-redes e os IPs dos containers e cria relays temporários que escutam exclusivamente em `127.0.0.1`. A rede E2E não tem gateway de saída e o nome da rede privada do backend é calculado a partir do nome fixo e descartável do projeto.
