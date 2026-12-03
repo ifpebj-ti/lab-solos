@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: T001–T006 concluídas no escopo versionado. #519 e #520 ainda dependem de merge e confirmação operacional da configuração na instância pública.
+- Status: T001–T006 concluídas no escopo versionado; T007 bloqueada por falta de rota privada e acesso ao sistema operacional. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente no host público.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-02
@@ -158,6 +158,32 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 - `docker compose -p labon-observability-lab -f docker-compose-e2e.yml -f infra/observability/compose.yml -f docker-compose-observability-lab.yml config --quiet` com caminho de segredo sintético temporário e nome da rede de teste.
 - Execução remota do job `Observability load lab` na PR; revisar o resumo sanitizado e o teardown.
 
+## T007 — Confirmar telemetria persistente no ambiente público (#519)
+
+- Status: bloqueada por falta de acesso privado à VM
+- Dependências: T003, T005, T006
+- Paralela: não
+- Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-006
+- Caminhos sob responsabilidade: `.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md`, `.codex/docs/specs/observabilidade-e-carga/tasks.md`, `infra/observability/README.md`
+
+### Escopo
+Confirmar novamente qual instância atende o DNS público e acessar seu sistema operacional por SSH autorizado ou rede privada temporária. Antes de qualquer implantação, verificar backup, janela, recursos e armazenamento. Ativar a stack versionada com volumes persistentes, Grafana autenticado somente em loopback e retenção documentada; depois validar métricas da aplicação e do host, consulta anônima negada, trace sintético correlacionado a log sanitizado e retenção após reinício controlado. Não alterar a VM separada `labon-prod` presumindo que ela seja o host público.
+
+### Critérios de conclusão
+Os sinais consultados vêm da instância que efetivamente atende o DNS público e permanecem disponíveis após reinício controlado. O acesso ao Grafana exige autenticação e só funciona por túnel SSH; as portas de coleta não são públicas. A evidência registra intervalos, versão, estado, retenção e correlação sem dados pessoais ou segredos. Falta de rota ou de credencial Linux mantém a tarefa bloqueada e a issue #519 aberta.
+
+### Plano de execução
+- Confirmar a instância pública por DNS e inspeção read-only da configuração ativa.
+- Confirmar a rota privada autorizada e a credencial de sistema antes de qualquer comando remoto.
+- Validar Compose e capacidade sem iniciar serviços; revisar backup e janela.
+- Ativar a stack apenas após essas verificações e registrar evidências sanitizadas.
+- Repetir consultas após reinício controlado e atualizar o estado da issue.
+
+### Validação
+- `python -B -m unittest discover -s .github/scripts/tests -p test_observability_stack.py -v`
+- `docker compose --env-file .env --env-file infra/observability/.env -f docker-compose-prod.yml -f infra/observability/compose.yml config --quiet`
+- Consultas read-only de métricas, trace, autenticação e retenção no host que atende o DNS público.
+
 ## Log de execução
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
@@ -179,3 +205,4 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 | 2026-12-02 | T005 (VM isolada) | Bloqueada/parcial | Stack Compose sintética iniciou e foi removida; verificação final do wrapper e imagem k6 `1.8.2` passou; 5/5 testes de cenários, 10/10 testes da stack (PyYAML 6.0.3 instalado só em `%TEMP%`) e `git diff --check` passaram | k6 encerrou com código 255 sem resumo; inspeção final não identificou causa objetiva e nenhum retry final foi feito. Sem métricas para a VM; projeto e artefatos descartáveis removidos; stack pública permaneceu Up e produção somente leitura. Nenhum tráfego de carga foi enviado à produção. Ver `evidencias/T005.md`. |
 | 2026-12-02 | T005 (OCI, trace detalhado) | Concluída | 22 testes do runner, 5 dos cenários, `py_compile`, validação do esquema 2, Compose isolado e `git diff --check` passaram | k6 `1.8.2`, 1 VU/15 s: health 15 req/p95 21,639 ms/0%; products 14 req/p95 259,991 ms/0%. Trace de 2,7843 ms com 2 etapas e correlação; Grafana anônimo negado. Stack removida; IDs públicos inalterados, zero reinícios, DB saudável. Ver evidência JSON/Markdown. A aplicação pública não recebeu carga. |
 | 2026-12-02 | T006 (perfil CI de carga) | Concluída | 23 testes do laboratório passaram; `git diff --check` passou | CI aumentado para 5 VUs/30 s em cada cenário sintético; o runner preserva 1 VU/15 s para OCI. Sem executar carga neste ajuste; novos resultados aguardam o próximo run da PR. |
+| 2026-12-02 | T007 | Bloqueada | Console OCI autenticado e Cloud Shell abertos; rede pública confirmada; teste TCP/22 sem rota; nenhuma mudança de produção | A lista de redes privadas do Cloud Shell está vazia. A CLI OCI local não respondeu em 35 s e foi interrompida. Falta rota privada e credencial Linux autorizada para a VM que atende o DNS público. Ver `evidencias/T005.md`. |
