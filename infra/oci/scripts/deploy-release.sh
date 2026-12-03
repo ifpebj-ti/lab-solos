@@ -97,7 +97,7 @@ rollback() {
     log "Falha na ${target_version}; revertendo para ${previous_version}"
     export LABON_IMAGE_VERSION="$previous_version"
     compose pull frontend backend
-    compose up -d --remove-orphans db frontend backend proxy
+    compose up -d db frontend backend proxy
     if wait_until_healthy; then
       write_env_value LABON_IMAGE_VERSION "$previous_version"
       printf '%s\n' "$previous_version" > "$state_file"
@@ -115,7 +115,7 @@ trap rollback ERR
 export LABON_IMAGE_VERSION="$target_version"
 log "Baixando imagens ${target_version} do GHCR"
 compose pull frontend backend
-compose up -d --remove-orphans db frontend backend proxy
+compose up -d db frontend backend proxy
 wait_until_healthy
 
 write_env_value LABON_IMAGE_VERSION "$target_version"

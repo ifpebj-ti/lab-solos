@@ -39,6 +39,18 @@ class AutomaticDeploymentTests(unittest.TestCase):
         state_write = text.rindex("printf '%s\\n' \"$target_version\" > \"$state_file\"")
         self.assertLess(health_gate, state_write)
 
+    def test_deploy_and_rollback_preserve_overlay_services(self):
+        commands = [
+            line.strip()
+            for line in DEPLOY.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("compose up -d ")
+        ]
+        self.assertEqual(len(commands), 2)
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertNotIn("--remove-orphans", command)
+                self.assertTrue(command.endswith("db frontend backend proxy"))
+
     def test_updater_only_consumes_latest_stable_release(self):
         text = UPDATER.read_text(encoding="utf-8")
         self.assertIn("/releases/latest", text)
