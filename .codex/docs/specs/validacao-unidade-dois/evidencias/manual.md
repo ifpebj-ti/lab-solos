@@ -76,3 +76,15 @@ As evidências anteriores T015, T016 e T017 registram que nenhuma sessão foi re
 ### Estado e pendências
 
 A fonte é estruturalmente válida e os rótulos revisados correspondem ao código-fonte. O aceite da issue #525 continua pendente: a Wiki não está sincronizada e os percursos funcionais da versão implantada não foram observados. A Wiki deve ser conciliada pelo procedimento de `docs/manual/manutencao.md`, preservando o manifesto legado para revisão antes de qualquer geração/publicação.
+
+## Retomada — 2026-12-02
+
+- A fonte aprovada no checkout atual está no commit `af48cea07677a459d776f3355f17864fde359cbe`; `docs/manual/manual.json` continua em `2026-11-30.1`, com `produtoValidado` `8c2a8bd173723b8b154aad03da2f511499fbb83b`. `python -B .github/scripts/check_manual.py --source docs/manual` passou. Não foi observada mudança que justifique alterar páginas ou promover o SHA do produto validado.
+- O clone da Wiki continua limpo em `e38a0823c4daf4299e62255ce5061cec8d7df205`. Seu manifesto aponta para a fonte `f615dff5af6e5a9cc931f976b2c263e7034c7d0e`, versão `2026-09-14.2` e produto `2c78dbe1c3ec41f4004f53c42be8fed556080192`. As sete páginas gerenciadas conferem com os hashes do manifesto depois de normalizar CRLF para LF; a divergência de hash no clone Windows é conversão de fim de linha, não evidência de edição direta do conteúdo.
+- Em clones temporários LF de fonte e Wiki, `sync_manual_to_wiki.py --mode check --ref af48cea07677a459d776f3355f17864fde359cbe` terminou com código 1 e `check: divergência detectada`: a Wiki ainda não corresponde à fonte atual. O clone compartilhado não foi alterado. Mudanças posteriores em páginas fora de `arquivosGerenciados` foram preservadas; não devem ser incluídas na sincronização do manual.
+- A sincronização foi preparada e revisada em clone LF descartável. O gerador alterou exatamente as sete páginas declaradas em `arquivosGerenciados` e `manual-publicacao.json`; `git diff --check` e `sync_manual_to_wiki.py --mode check` passaram após a geração. O remoto recebeu o commit `d9c80a7` (`docs: atualizar manual do usuario para novembro`), baseado no commit Wiki `0cb5808`; a atualização intermediária de PRD foi preservada.
+- Nenhuma jornada J01–J11 foi percorrida por uma pessoa nesta retomada. Pela autorização ampla do responsável para decidir e concluir as tarefas sem novas perguntas, aplica-se à Unidade 2 a dispensa de sessão humana registrada em 2026-11-24. A dispensa cobre somente a sessão de autonomia: não afirma que houve observação, não valida o runtime nem transforma os resultados estruturais da tabela em êxito funcional.
+
+### Resultado e limitações
+
+A fonte aprovada está sincronizada com a Wiki e os resultados estruturais de J01–J11 estão registrados. T001 e a issue #525 podem ser concluídas com a dispensa aplicada, sem afirmar autonomia observada nem execução funcional das jornadas. A fonte marca `produtoValidado` como `8c2a8bd173723b8b154aad03da2f511499fbb83b`; a publicação não altera esse SHA nem afirma validação de uma versão de runtime posterior.

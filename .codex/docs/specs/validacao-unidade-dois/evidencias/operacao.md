@@ -33,6 +33,13 @@ Nenhum comando de deploy, reinício ou alteração foi enviado à VM de produç�
 
 Até obter essas evidências, a tarefa permanece bloqueada; o HTTP 200 não representa aceite do ensaio.
 
+## Acesso SSH recuperado para ensaio sintético — 2026-12-02
+
+- SSH autenticado funcionou diretamente no host `labon-recovery-20261014`, que atende o DNS público. Este acesso não deve ser confundido com `labon-prod`.
+- O uso remoto limitou-se ao laboratório sintético efêmero da T005. Não foram feitos deploy, reinício, alteração de configuração ou coleta de logs dos serviços públicos; nenhum cenário enviou tráfego ao domínio público.
+- Antes e depois do laboratório, os quatro containers públicos mantiveram os mesmos IDs e zero reinícios; PostgreSQL permaneceu `healthy`. A stack descartável foi removida, sem containers, volumes ou redes do projeto.
+- Este resultado comprova acesso SSH ao host de recuperação e operação isolada do Compose. Não conclui #526: faltam o ensaio de deploy/reinício/demonstração em ambiente preparado para a operação, a confirmação do critério de painel e as evidências operacionais exigidas para `labon-prod`.
+
 ## Validação documental
 
 - `git diff --check -- infra/oci/README.md`: passou.
@@ -111,3 +118,32 @@ O `infra/oci/README.md` já descreve a conferência de produção em modo soment
 - A checagem não enviou comandos à VM de produção nem alterou seus serviços, contêineres ou dados. Houve apenas a alteração temporária e já revertida da lista OCI acima.
 
 **Conclusão atualizada:** a API OCI está autenticada e o host que atende o DNS foi acessível por SSH na verificação anterior; o `labon-prod` nomeado no histórico não foi acessado por SSH nesta sessão. Para T003, ainda faltam acesso SSH verificável ao alvo, ensaio em ambiente isolado e confirmação do critério de painel.
+
+## Verificação de `labon-prod` em 2026-12-02
+
+- Horário da amostra do host: 13:44 UTC. O acesso SSH ao `labon-prod` foi recuperado por meio do bastion da instância de recuperação. Nesta verificação, os comandos remotos foram somente de leitura; a stack pública da instância de recuperação não foi alterada nem usada para ensaio.
+- Imagens observadas no `labon-prod`: frontend e backend `2.7.4`. O frontend, o proxy e o PostgreSQL estavam ativos; o PostgreSQL estava saudável. O backend estava em ciclo de reinício, com código de saída 133 e 30 reinícios na última inspeção.
+- Uma varredura sanitizada dos últimos 500 registros do backend encontrou seis ocorrências do SQLSTATE `23505`. A mensagem, tabela, valores e parâmetros não foram extraídos; esse código isolado não determina a causa operacional.
+- Amostra do host: 3,8 GiB de RAM total e 3,2 GiB disponíveis; swap de 2 GiB sem uso; filesystem de 48 GiB, com 34 GiB disponíveis; load average `0.27 / 0.19 / 0.19`. É um snapshot pontual, não uma série histórica.
+- Não houve deploy, restart, chamada sintética, migração ou carga em produção nesta retomada. O acesso de leitura melhora a evidência da versão, do estado de serviços e dos logs, mas o ciclo de reinício do backend continua visível.
+- Naquele ponto da verificação, o procedimento de deploy/restart/demo ainda aguardava ensaio em ambiente isolado com versão e dados sintéticos. A checklist 17.2 exige apenas “Plataforma de gerenciamento disponível” e não nomeia um produto de painel; a gestão disponível usa OCI Console para a VM e SSH/Docker Compose para os contêineres. Não atribuir ao avaliador um requisito nominal que a checklist não registra.
+
+**Estado naquele ponto da verificação:** T003 permanecia parcial enquanto o ensaio isolado ainda não havia sido executado. O critério de ferramenta verificado era genérico, sem painel específico nomeado.
+
+## Tentativas abortadas antes do ensaio isolado concluído — 2026-12-02
+
+- Uma tentativa abortou antes do Compose porque o coletor de baseline consultou `.State.Health` em contêineres sem healthcheck.
+- Outra tentativa passou pelo `docker compose config`, mas um verificador temporário rejeitou o formato normalizado de `mem_limit` antes do `up`. Nenhum serviço ou recurso do ensaio foi iniciado nessas tentativas.
+- A limpeza dessas tentativas confirmou zero containers, volumes e redes temporários e stack pública inalterada. Esses resultados são históricos e foram superados pelo ensaio concluído abaixo.
+
+## Ensaio isolado concluído pela coordenação — 2026-12-02 15:26:34 UTC
+
+- Identificação do cenário: projeto Compose descartável baseado em `docker-compose-e2e.yml`, com override temporário e dados sintéticos. A validação oficial `docker compose config --quiet` passou. Cinco imagens necessárias já estavam em cache; não houve build nem pull.
+- Versão do aplicativo: imagens backend/frontend da release `2.9.0`. O SHA de origem registrado para essa release na evidência manual é `f3a43fea63020cadb5a1b272a6430bde46fca7d37`; o resultado desta sessão não informou um digest Docker separado.
+- Isolamento: projeto, volumes e redes próprios; redes internas, nenhuma porta publicada e limites explícitos de CPU/memória. O banco e os dados eram sintéticos. O preflight passou com o piso de 2,9 GiB de memória disponível e 25 GiB livres em disco.
+- Operação: `docker compose up -d --wait --no-build --pull never` iniciou a stack. DB, backend e frontend ficaram saudáveis; SMTP permaneceu em execução. Em seguida, foi feito um reinício único de SMTP, DB, backend e frontend; a saúde pós-restart passou.
+- Teardown: o projeto temporário, volumes e redes foram removidos e a limpeza foi verificada no mesmo acesso. Os quatro containers públicos mantiveram os mesmos IDs e estados antes/depois; DB permaneceu healthy e `public_stack=unchanged`.
+- Amostra final do host: `3.052.148 KiB` de memória disponível (cerca de 2,91 GiB) e `30.394.584 KiB` livres em disco (cerca de 29,0 GiB). Produção permaneceu somente leitura; não houve carga nem comandos de deploy/restart nela. A sessão usou chave SSH direta com host verificado e não exibiu logs brutos.
+- Gestão: a checklist 17.2 diz apenas “Plataforma de gerenciamento disponível” e não nomeia um painel. A evidência observada é OCI Console para a VM e SSH/Docker Compose para os contêineres; não se atribui requisito nominal ao avaliador.
+
+**Estado atualizado de T003:** o ensaio operacional isolado de deploy, restart, health e teardown foi concluído e documentado. A aceitação de painel específico não foi observada nem é explicitada pela checklist; não afirmar validação funcional das jornadas de produto com base neste ensaio sintético.

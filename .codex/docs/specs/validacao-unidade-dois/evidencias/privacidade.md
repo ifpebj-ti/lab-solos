@@ -53,3 +53,35 @@ A conferência do código nesta retomada confirmou que `frontend/src/pages/Creat
 A aprovação geral do usuário para decisões de implementação e para não fazer perguntas não substitui a aprovação factual do responsável institucional que a issue #524 exige. Portanto, a implementação do aviso, o procedimento de atendimento e o aceite da issue permanecem bloqueados até confirmação institucional verificável do controlador aplicável, do inventário/finalidades e retenção efetivas, do canal e do texto aprovado. Depois disso, a página pública e seu link poderão ser implementados com teste anônimo e navegação por teclado.
 
 A issue #524 permanece aberta, atribuída a `nathannmvr` e `In Progress` no Project #41. Nenhum dado pessoal, solicitação real ou segredo foi consultado nesta investigação.
+## T006 — 2026-12-02: minuta interna rastreável (#524)
+
+### Estado e fontes
+
+- Issue #524 confirmada aberta, atribuída a `nathannmvr` e `In Progress` no Project #41 antes desta execução. Nenhum campo da issue/Project foi alterado.
+- Reconsulta da fonte oficial [Proteção de Dados (LGPD) — IFPE](https://portal.ifpe.edu.br/acesso-a-informacao/protecao-de-dados-lgpd/) em 02/12/2026. A página, indicada como atualizada em 04/12/2025, informa Maria Dayana Lopes de Oliveira como titular da Controladoria e Encarregada, designada pela Portaria IFPE nº 1.440 de 27/11/2025; publica `controladoria@reitoria.ifpe.edu.br` e Fala.BR, assunto “Dados Pessoais – LGPD”, para contatos relativos ao tratamento de dados no IFPE.
+- O fato institucional acima não comprova que o IFPE controle o LabOn nem que a Encarregada/canais sejam o canal aprovado para o aplicativo. Não foi consultado VM, banco, log ou dado real nesta tarefa; não houve contato com a instituição.
+- O inventário técnico base continua sendo o descrito nesta evidência: campos e mecanismos inferidos da revisão do código não provam coleta, preenchimento, configuração ou retenção efetiva em produção. A minuta vincula cada categoria a finalidades apenas técnicas e marca a validação institucional pendente. Prazos localizados: sessão 60 min de inatividade/8 h absoluta (`SessaoService`); auditoria 365 dias e diagnóstico 30 dias (`AuditoriaEventCatalog`, com expurgo implementado em serviço/middleware); troca de e-mail com carência de 7 dias e `RetainUntil` de 30 dias (`EmailAddressReservationService`). Não são compromissos operacionais ou política geral.
+
+### RED documental
+
+Antes da minuta, `Test-Path docs/privacidade/aviso-rascunho.md` retornou `False`. A checagem do inventário anterior confirmou como pendentes: controlador/aplicabilidade do IFPE, retenção efetiva, aprovação institucional. Sem essas fontes/aprovações, os requisitos de aviso público não poderiam ser satisfeitos; por isso não foi implementada nem publicada interface.
+
+### GREEN documental
+
+Criada [minuta interna de aviso](../../../../../docs/privacidade/aviso-rascunho.md) com categorias e usos observáveis, citação direta à fonte oficial atual, distinção explícita entre regra de código e retenção efetiva, e marcadores `[PENDENTE]` para fatos sem fonte ou aprovação. A primeira seção proíbe publicação, vínculo ao cadastro ou apresentação como aprovada. Nenhum componente, rota, API, banco, produção, Wiki ou issue foi alterado.
+
+### Pendências objetivas para concluir #524
+
+1. Confirmação institucional documentada de qual entidade controla o LabOn, da unidade responsável e de quem tem autoridade para aprovar o aviso; confirmar especificamente se a governança/canal geral do IFPE se aplica ao produto.
+2. Validação do inventário real de campos e fluxos, necessidade/finalidade por categoria, dados eventualmente sensíveis ou de menores e bases legais, por responsável institucional.
+3. Relação aprovada de operadores/terceiros, hospedagem, envio de e-mail, monitoramento, suporte, destinatários, localização e eventuais transferências.
+4. Prazos e critérios aprovados por categoria, incluindo contas, empréstimos, notificações, filas de recuperação/troca de e-mail, auditoria, logs, legados, backups e comprovante de expurgo/eliminação aplicável na operação real.
+5. Canal e procedimento aprovados para direitos e incidentes: equipe receptora, identificação proporcional, acesso restrito, encaminhamento, acompanhamento e prazos institucionais. A Encarregada e canais gerais do IFPE não devem ser apresentados como canal do LabOn sem confirmação.
+6. Aprovação formal rastreável do conteúdo final (responsável autorizado, versão e data). Depois da aprovação, implementar página pública e link no cadastro sem login; executar validação automatizada de acesso anônimo e navegação por teclado, além dos testes disponíveis, lint e build frontend.
+
+### Validações desta execução
+
+- RED/GREEN documental: confirmado acima; a minuta contém fonte primária, marcação de rascunho interno e pendências explícitas.
+- `git diff --check -- .codex/docs/specs/validacao-unidade-dois/evidencias/privacidade.md docs/privacidade/aviso-rascunho.md`: passou.
+- Testes/lint/build frontend não executados: a condição de aprovação para alteração de UI permanece ausente; nenhum arquivo de produção foi alterado. O workflow de testes da interface fica para a etapa de publicação após aprovação.
+- Nenhum dado pessoal, segredo, solicitação real, VM ou serviço de rede foi acessado.

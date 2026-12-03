@@ -542,7 +542,7 @@ jobs:
     permissions:
       contents: read
     env:
-      E2E_COMPOSE_PROJECT: lab-solos-quality-e2e
+      E2E_COMPOSE_PROJECT: lab-solos-demo-ci
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -580,13 +580,31 @@ jobs:
       - name: Start synthetic E2E stack
         env:
           BUILDX_BUILDER: ${{ steps.e2e-builder.outputs.name }}
-        run: docker compose -f docker-compose-e2e.yml up -d --build --wait
+        run: docker compose --project-name lab-solos-demo-ci -f docker-compose-e2e.yml up -d --build --wait
 
       - name: Run authentication E2E tests
         env:
           BUILDX_BUILDER: ${{ steps.e2e-builder.outputs.name }}
         working-directory: frontend
         run: npm run test:e2e -- --project=real --project=ui
+
+      - name: Run six-flow integrated demo
+        working-directory: frontend
+        env:
+          E2E_DEMO_VERSION: 2.9.0
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_API_URL: http://127.0.0.1:18080/api
+          E2E_SMTP_API_URL: http://127.0.0.1:18025
+        run: node e2e/demos/unidade-dois/run.mjs
+
+      - name: Upload integrated demo evidence
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unidade-dois-integrated-demo
+          path: frontend/e2e/demos/unidade-dois/artifacts/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload E2E artifacts on failure
         if: failure()
@@ -599,7 +617,7 @@ jobs:
 
       - name: Remove synthetic E2E stack
         if: always()
-        run: docker compose -f docker-compose-e2e.yml down --volumes --remove-orphans
+        run: docker compose --project-name lab-solos-demo-ci -f docker-compose-e2e.yml down --volumes --remove-orphans
 
   browser-security:
     name: Browser security E2E

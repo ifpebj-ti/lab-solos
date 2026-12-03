@@ -1,14 +1,34 @@
 services:
+  smtp-cert:
+    mem_limit: 64m
+    cpus: 0.10
+
   smtp:
+    mem_limit: 64m
+    cpus: 0.10
     ports: !reset []
 
+  db:
+    mem_limit: 512m
+    cpus: 0.25
+
+  e2e-seed:
+    mem_limit: 128m
+    cpus: 0.25
+
   backend:
+    mem_limit: 768m
+    cpus: 0.50
     ports: !reset []
 
   frontend:
+    mem_limit: 128m
+    cpus: 0.15
     ports: !reset []
 
   grafana:
+    mem_limit: 384m
+    cpus: 0.50
     ports: !reset []
     healthcheck:
       test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null"]
