@@ -1,5 +1,9 @@
-import unittest
+import os
 import shlex
+import shutil
+import subprocess
+import tempfile
+import unittest
 from pathlib import Path
 
 import yaml
@@ -14,6 +18,79 @@ TIMER = ROOT / "infra" / "oci" / "systemd" / "labon-update.timer"
 
 
 class AutomaticDeploymentTests(unittest.TestCase):
+    def _bash_executable(self):
+        candidates = []
+        if os.name == "nt":
+            candidates.extend(
+                [
+                    Path(r"C:\Program Files\Git\bin\bash.exe"),
+                    Path(r"C:\Program Files\Git\usr\bin\bash.exe"),
+                ]
+            )
+        else:
+            bash = shutil.which("bash")
+            if bash:
+                candidates.append(Path(bash))
+        for candidate in candidates:
+            if candidate.is_file():
+                return str(candidate)
+        self.fail("Bash is required to exercise the deploy Compose helper")
+
+    def _bash_path(self, path):
+        if os.name != "nt":
+            return str(path)
+        cygpath = Path(r"C:\Program Files\Git\usr\bin\cygpath.exe")
+        self.assertTrue(cygpath.is_file(), "Git Bash cygpath is required on Windows")
+        result = subprocess.run(
+            [str(cygpath), "-u", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return result.stdout.strip()
+
+    def _run_compose_helper(
+        self, compose_file, env_file, overlay_compose, overlay_env
+    ):
+        text = DEPLOY.read_text(encoding="utf-8")
+        marker = "# Configure Compose from the base and optional observability overlay."
+        self.assertIn(marker, text)
+        start = text.index(marker)
+        end = text.index("\n\nwait_until_healthy", start)
+        helper = text[start:end]
+        source = f"""set -Eeuo pipefail
+compose_file={shlex.quote(self._bash_path(compose_file))}
+env_file={shlex.quote(self._bash_path(env_file))}
+observability_compose_file={shlex.quote(self._bash_path(overlay_compose))}
+observability_env_file={shlex.quote(self._bash_path(overlay_env))}
+fail() {{ printf 'fail: %s\\n' "$*" >&2; exit 1; }}
+docker() {{ printf '%s\\0' "$@" '__CALL_END__'; }}
+{helper}
+compose config --quiet
+compose pull frontend backend
+compose up -d db frontend backend proxy
+compose pull frontend backend
+compose up -d db frontend backend proxy
+"""
+        return subprocess.run(
+            [self._bash_executable(), "-c", source],
+            capture_output=True,
+            check=False,
+            text=False,
+        )
+
+    @staticmethod
+    def _decode_docker_calls(output):
+        calls = []
+        current = []
+        for value in output.decode().split("\0"):
+            if value == "__CALL_END__":
+                calls.append(current)
+                current = []
+            elif value:
+                current.append(value)
+        return calls
+
     def test_compose_uses_versioned_ghcr_images_without_local_builds(self):
         text = COMPOSE.read_text(encoding="utf-8")
         self.assertIn("ghcr.io/ifpebj-ti/lab-solos-frontend", text)
@@ -50,6 +127,145 @@ class AutomaticDeploymentTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertNotIn("--remove-orphans", command)
                 self.assertTrue(command.endswith("db frontend backend proxy"))
+
+    def test_observability_overlay_is_optional_and_fails_closed(self):
+        text = DEPLOY.read_text(encoding="utf-8")
+        self.assertIn(
+            'observability_env_file="${LABON_OBSERVABILITY_ENV_FILE:-'
+            '${deploy_dir}/infra/observability/.env}"',
+            text,
+        )
+        self.assertIn(
+            'observability_compose_file="${LABON_OBSERVABILITY_COMPOSE_FILE:-'
+            '${deploy_dir}/infra/observability/compose.yml}"',
+            text,
+        )
+        self.assertIn('if [[ -f "$observability_env_file" ]]; then', text)
+        self.assertIn(
+            '[[ -f "$observability_compose_file" ]] \\',
+            text,
+        )
+        self.assertIn(
+            '|| fail "Compose de observabilidade não encontrado:',
+            text,
+        )
+        self.assertIn(
+            'compose_env_args+=(--env-file "$observability_env_file")',
+            text,
+        )
+        self.assertIn(
+            'compose_file_args+=(-f "$observability_compose_file")',
+            text,
+        )
+
+    def test_compose_helper_merges_base_and_observability_files_in_order(self):
+        text = DEPLOY.read_text(encoding="utf-8")
+        base_env = 'compose_env_args=(--env-file "$env_file")'
+        base_compose = 'compose_file_args=(-f "$compose_file")'
+        overlay_env = 'compose_env_args+=(--env-file "$observability_env_file")'
+        overlay_compose = 'compose_file_args+=(-f "$observability_compose_file")'
+        self.assertIn(base_env, text)
+        self.assertIn(base_compose, text)
+        self.assertIn(overlay_env, text)
+        self.assertIn(overlay_compose, text)
+        self.assertLess(text.index(base_env), text.index(overlay_env))
+        self.assertLess(text.index(base_compose), text.index(overlay_compose))
+        self.assertIn(
+            'docker compose "${compose_env_args[@]}" "${compose_file_args[@]}" "$@"',
+            text,
+        )
+
+    def test_deploy_and_rollback_use_the_shared_overlay_compose_helper(self):
+        commands = [
+            line.strip()
+            for line in DEPLOY.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith(("compose pull ", "compose up "))
+        ]
+        self.assertEqual(commands.count("compose pull frontend backend"), 2)
+        self.assertEqual(commands.count("compose up -d db frontend backend proxy"), 2)
+        compose_invocations = [
+            line.strip()
+            for line in DEPLOY.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("docker compose ")
+        ]
+        self.assertEqual(len(compose_invocations), 2)
+
+    def test_compose_helper_exercises_optional_and_overlay_paths(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            compose_file = root / "docker-compose-prod.yml"
+            env_file = root / ".env"
+            overlay_compose = root / "infra" / "observability" / "compose.yml"
+            overlay_env = root / "infra" / "observability" / ".env"
+            for path in (compose_file, env_file):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+
+            base_env_args = [
+                "compose",
+                "--env-file",
+                self._bash_path(env_file),
+            ]
+            base_file_args = [
+                "-f",
+                self._bash_path(compose_file),
+            ]
+            operations = [
+                ["config", "--quiet"],
+                ["pull", "frontend", "backend"],
+                ["up", "-d", "db", "frontend", "backend", "proxy"],
+                ["pull", "frontend", "backend"],
+                ["up", "-d", "db", "frontend", "backend", "proxy"],
+            ]
+
+            with self.subTest(overlay="absent"):
+                result = self._run_compose_helper(
+                    compose_file, env_file, overlay_compose, overlay_env
+                )
+                self.assertEqual(result.returncode, 0, result.stderr.decode())
+                self.assertEqual(
+                    self._decode_docker_calls(result.stdout),
+                    [
+                        base_env_args + base_file_args + operation
+                        for operation in operations
+                    ],
+                )
+
+            overlay_compose.parent.mkdir(parents=True, exist_ok=True)
+            overlay_compose.touch()
+            overlay_env.touch()
+            overlay_env_args = [
+                "--env-file",
+                self._bash_path(overlay_env),
+            ]
+            overlay_file_args = [
+                "-f",
+                self._bash_path(overlay_compose),
+            ]
+            with self.subTest(overlay="present"):
+                result = self._run_compose_helper(
+                    compose_file, env_file, overlay_compose, overlay_env
+                )
+                self.assertEqual(result.returncode, 0, result.stderr.decode())
+                self.assertEqual(
+                    self._decode_docker_calls(result.stdout),
+                    [
+                        base_env_args
+                        + overlay_env_args
+                        + base_file_args
+                        + overlay_file_args
+                        + operation
+                        for operation in operations
+                    ],
+                )
+
+            overlay_compose.unlink()
+            with self.subTest(overlay="env_without_compose"):
+                result = self._run_compose_helper(
+                    compose_file, env_file, overlay_compose, overlay_env
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"")
 
     def test_updater_only_consumes_latest_stable_release(self):
         text = UPDATER.read_text(encoding="utf-8")

@@ -4,6 +4,8 @@ set -Eeuo pipefail
 deploy_dir="${LABON_DEPLOY_DIR:-/opt/labon}"
 compose_file="${LABON_COMPOSE_FILE:-${deploy_dir}/docker-compose-prod.yml}"
 env_file="${LABON_ENV_FILE:-${deploy_dir}/.env}"
+observability_compose_file="${LABON_OBSERVABILITY_COMPOSE_FILE:-${deploy_dir}/infra/observability/compose.yml}"
+observability_env_file="${LABON_OBSERVABILITY_ENV_FILE:-${deploy_dir}/infra/observability/.env}"
 state_file="${LABON_STATE_FILE:-${deploy_dir}/.deployed-version}"
 lock_file="${LABON_LOCK_FILE:-${deploy_dir}/.deploy.lock}"
 target_version="${1:-}"
@@ -41,8 +43,18 @@ write_env_value() {
   mv -- "$temporary" "$env_file"
 }
 
+# Configure Compose from the base and optional observability overlay.
+compose_env_args=(--env-file "$env_file")
+compose_file_args=(-f "$compose_file")
+if [[ -f "$observability_env_file" ]]; then
+  [[ -f "$observability_compose_file" ]] \
+    || fail "Compose de observabilidade não encontrado: ${observability_compose_file}"
+  compose_env_args+=(--env-file "$observability_env_file")
+  compose_file_args+=(-f "$observability_compose_file")
+fi
+
 compose() {
-  docker compose --env-file "$env_file" -f "$compose_file" "$@"
+  docker compose "${compose_env_args[@]}" "${compose_file_args[@]}" "$@"
 }
 
 wait_until_healthy() {
