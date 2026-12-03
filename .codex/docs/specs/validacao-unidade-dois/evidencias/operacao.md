@@ -147,3 +147,13 @@ O `infra/oci/README.md` já descreve a conferência de produção em modo soment
 - Gestão: a checklist 17.2 diz apenas “Plataforma de gerenciamento disponível” e não nomeia um painel. A evidência observada é OCI Console para a VM e SSH/Docker Compose para os contêineres; não se atribui requisito nominal ao avaliador.
 
 **Estado atualizado de T003:** o ensaio operacional isolado de deploy, restart, health e teardown foi concluído e documentado. A aceitação de painel específico não foi observada nem é explicitada pela checklist; não afirmar validação funcional das jornadas de produto com base neste ensaio sintético.
+
+## Consolidação dos critérios de #526 — 2026-12-03
+
+- O roteiro reproduzível está em `infra/oci/README.md`: comandos de consulta da versão e serviços, health, diagnóstico sanitizado, ensaio isolado de deploy/reinício e rollback. A gestão identificada é OCI Console para a VM e SSH com Docker Compose para os contêineres.
+- O ensaio operacional sintético de 02/12, na VM que atende `labon.nmvr.me`, registrou a release 2.9.0, configuração validada, serviços DB/backend/frontend saudáveis, SMTP ativo, reinício único seguido de health aprovado e remoção dos recursos temporários. Os quatro contêineres públicos mantiveram IDs/estados; não houve alteração de banco ou tráfego de carga à aplicação pública.
+- As seis demos integradas de fluxos de negócio estão versionadas pela PR #536, integrada em `develop`, e sua promoção #538 chegou a `main`; elas complementam o ensaio operacional e não são atribuídas ao simples health check.
+- A consulta somente de leitura da instância OCI denominada `labon-prod` registrou versão 2.7.4, estado dos serviços e resumo sanitizado de logs; o backend estava em reinício contínuo e essa condição foi preservada como evidência, sem restart, migração nem correção em produção. O domínio público resolve para a VM distinta `labon-recovery-20261014`, cuja versão 2.9.0 e estado foram registrados separadamente. Não se afirma que os dois identificadores sejam a mesma máquina.
+- A checklist de avaliação consultada exige genericamente “Plataforma de gerenciamento disponível” e não nomeia painel de contêineres; a evidência registra OCI Console, SSH e Docker Compose sem presumir ferramenta nominal.
+
+**Conclusão de T003/#526:** os passos, o ensaio reproduzível em ambiente preparado, a demonstração integrada, a leitura de versão/logs em modo somente leitura e a ferramenta de gerenciamento estão documentados. A falha observada no backend da instância nomeada `labon-prod` permanece registrada; ela não foi ocultada nem alterada durante o ensaio. Ver também `evidencias/fluxos.md` e a PR #536.
