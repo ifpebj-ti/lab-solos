@@ -32,6 +32,30 @@ O node-exporter roda sem privilégios, com capabilities removidas, filesystem de
 
    O arquivo contém apenas caminhos e nomes de rede; não adicione a senha nele. O Compose lê o secret diretamente do arquivo indicado por `GRAFANA_ADMIN_PASSWORD_FILE`.
 
+Se a senha administrativa precisar ser redefinida, faça primeiro uma cópia protegida do volume de dados do Grafana com o serviço parado. Depois passe o arquivo de senha à CLI por stdin; não use `--password <valor>` nem coloque o valor no histórico ou nos argumentos do processo:
+
+```bash
+set -euo pipefail
+BACKUP="/opt/labon/backups/grafana-data-pre-admin-reset-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+GRAFANA_STOPPED=0
+restart_grafana() {
+  if [ "$GRAFANA_STOPPED" = 1 ]; then sudo docker start labon-grafana-1 >/dev/null; fi
+}
+trap restart_grafana EXIT
+sudo install -d -o root -g root -m 0700 /opt/labon/backups
+test ! -e "$BACKUP"
+sudo docker stop labon-grafana-1 >/dev/null
+GRAFANA_STOPPED=1
+sudo tar --numeric-owner -czf "$BACKUP" -C /var/lib/docker/volumes/labon_grafana_data/_data .
+sudo chmod 0600 "$BACKUP"
+sudo tar -tzf "$BACKUP" | grep -E '(^|/)grafana\.db$' >/dev/null
+sudo docker start labon-grafana-1 >/dev/null
+GRAFANA_STOPPED=0
+sudo sh -c 'cat /opt/labon/secrets/grafana-admin-password | docker exec -i labon-grafana-1 grafana cli admin reset-admin-password --password-from-stdin'
+```
+
+Confirme que o serviço voltou saudável e valide o login pelo túnel SSH. Se a cópia do volume falhar, reinicie o contêiner Grafana antes de encerrar a sessão.
+
 ## Conferir e ativar em ambiente preparado
 
 Use uma janela aprovada, confirme o backup e a capacidade disponível. Teste primeiro em ambiente isolado com dados sintéticos. A configuração combinada pode ser validada sem iniciar contêineres:
@@ -69,12 +93,16 @@ curl --silent --output /dev/null --write-out '%{http_code}\n' \
   http://127.0.0.1:3000/api/admin/settings
 ```
 
-O listener deve aparecer em `127.0.0.1:3000`, nunca em `0.0.0.0:3000` ou no
-endereço público. A saúde deve responder HTTP 200 e a chamada anônima ao
-endpoint administrativo deve responder HTTP 401. Esses são comandos de
-verificação pós-implantação; a validação local do Compose não comprova esses
-resultados.
-Para consultar a interface, abra um túnel SSH autenticado a partir da estação do operador:
+Se a publicação estiver ativa, `docker port labon-grafana-1` e `ss` devem mostrar somente `127.0.0.1:3000`, nunca `0.0.0.0:3000` ou o endereço público. Nesse caso, a saúde deve responder HTTP 200 e o endpoint administrativo anônimo, HTTP 401. Esses são comandos de verificação pós-implantação; a validação local do Compose não comprova esses resultados.
+
+Em uma VM OCI validada em 2026-12-03, o Docker manteve `HostIp=127.0.0.1` na configuração do contêiner, mas não ativou a publicação em runtime (`docker port` vazio e sem listener do host). Como o Grafana continua somente na rede Docker `internal`, use um túnel SSH diretamente ao IP privado atual do contêiner, sem publicar portas adicionais. Consulte o endereço antes de cada túnel, pois ele pode mudar após recriação:
+
+```bash
+GRAFANA_IP="$(ssh -o StrictHostKeyChecking=yes ubuntu@<endereco-da-vm> 'docker inspect --format "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" labon-grafana-1')"
+ssh -o StrictHostKeyChecking=yes -N -L "127.0.0.1:3000:${GRAFANA_IP}:3000" ubuntu@<endereco-da-vm>
+```
+
+Se a publicação em loopback estiver ativa, abra o túnel SSH autenticado padrão a partir da estação do operador:
 
 ```bash
 ssh -N -L 3000:127.0.0.1:3000 ubuntu@<endereco-da-vm>

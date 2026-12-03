@@ -4,6 +4,10 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.9.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.9.1) — 2026-12-03
+
+- Corrigir a exportação OTLP de métricas e traces para os endpoints de sinal do Collector, permitindo telemetria consultável no ambiente operacional ([#519](https://github.com/ifpebj-ti/lab-solos/issues/519)).
+
 ## [2.9.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.9.0) — 2026-12-01
 
 - Consolidar o gate de cobertura crítica e a suíte de segurança, atualizar dependências do frontend, adicionar instrumentação e cenários limitados de carga e registrar evidências da Unidade 2, mantendo os aceites operacionais e humanos pendentes ([PR #528](https://github.com/ifpebj-ti/lab-solos/pull/528)).

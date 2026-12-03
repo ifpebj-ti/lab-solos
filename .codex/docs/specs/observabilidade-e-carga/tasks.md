@@ -160,7 +160,7 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 
 ## T007 — Confirmar telemetria persistente no ambiente público (#519)
 
-- Status: bloqueada por falta de acesso privado à VM
+- Status: em andamento nesta retomada
 - Dependências: T003, T005, T006
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, CA-001, CA-002, CA-003, CA-006
@@ -206,3 +206,5 @@ Os sinais consultados vêm da instância que efetivamente atende o DNS público 
 | 2026-12-02 | T005 (OCI, trace detalhado) | Concluída | 22 testes do runner, 5 dos cenários, `py_compile`, validação do esquema 2, Compose isolado e `git diff --check` passaram | k6 `1.8.2`, 1 VU/15 s: health 15 req/p95 21,639 ms/0%; products 14 req/p95 259,991 ms/0%. Trace de 2,7843 ms com 2 etapas e correlação; Grafana anônimo negado. Stack removida; IDs públicos inalterados, zero reinícios, DB saudável. Ver evidência JSON/Markdown. A aplicação pública não recebeu carga. |
 | 2026-12-02 | T006 (perfil CI de carga) | Concluída | 23 testes do laboratório passaram; `git diff --check` passou | CI aumentado para 5 VUs/30 s em cada cenário sintético; o runner preserva 1 VU/15 s para OCI. Sem executar carga neste ajuste; novos resultados aguardam o próximo run da PR. |
 | 2026-12-02 | T007 | Bloqueada | Console OCI autenticado e Cloud Shell abertos; rede pública confirmada; teste TCP/22 sem rota; nenhuma mudança de produção | A lista de redes privadas do Cloud Shell está vazia. A CLI OCI local não respondeu em 35 s e foi interrompida. Falta rota privada e credencial Linux autorizada para a VM que atende o DNS público. Ver `evidencias/T005.md`. |
+
+| 2026-12-03 | T007 (#519) | Em andamento | Stack persistente no host DNS; Grafana 200/401/200 pelo túnel; retenção Prometheus 7d/1GiB e Tempo 168h; 20 amostras de memória sobreviveram ao restart isolado de Prometheus/Tempo | Backend 2.9.0 envia OTLP à raiz; fix 88df8b4 aguarda release 2.9.1 para validar métricas e trace da aplicação. Sem mudança no DB/proxy/frontend. |
