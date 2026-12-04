@@ -15,13 +15,17 @@ import {
 import {
   getAdminProductCatalog,
   getAllProducts,
+  getMaterialSpreadsheetCatalog,
   type ProductAlertReason,
 } from '@/integration/Product';
 import { getSystemQuantities } from '@/integration/System';
 import ClickableItemTable from '../global/table/ItemClickable';
 import ErrorFeedback from '../global/ErrorFeedback';
 import { OPERATION_IDS } from '@/errors/errorCatalog';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Download } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { presentError, type ErrorPresentation } from '@/errors/presentError';
+import { downloadMaterialExport } from '@/features/material-spreadsheets';
 
 export interface IAllProducts {
   id: number;
@@ -111,6 +115,8 @@ function SearchMaterialComponent({
   const [system, setSystem] = useState<DashboardData>();
   const [productsError, setProductsError] = useState<unknown | null>(null);
   const [systemError, setSystemError] = useState<unknown | null>(null);
+  const [exportError, setExportError] = useState<ErrorPresentation | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const requestSequence = useRef(0);
   const tableColumns = userType === 'admin' ? adminColumns : columns;
 
@@ -145,6 +151,24 @@ function SearchMaterialComponent({
   useEffect(() => {
     void loadCatalog();
   }, [loadCatalog]);
+
+  const exportSpreadsheet = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    setExportError(null);
+
+    try {
+      const catalog = await getMaterialSpreadsheetCatalog();
+      await downloadMaterialExport(catalog);
+    } catch (error) {
+      setExportError({
+        ...presentError(error, OPERATION_IDS.products),
+        title: 'Não foi possível exportar a planilha',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const [value, setValue] = useState('todos');
   const [currentPage, setCurrentPage] = useState(1);
@@ -309,9 +333,27 @@ function SearchMaterialComponent({
               </div>
             </div>
 
-            <p className='mt-3 w-full text-sm text-muted-foreground'>
-              Pesquise por nome, categoria, quantidade, unidade ou status. Use o filtro de categoria para restringir o índice.
-            </p>
+            <div className='mt-3 flex w-full flex-wrap items-center justify-between gap-3'>
+              <p className='text-sm text-muted-foreground'>
+                Pesquise por nome, categoria, quantidade, unidade ou status. Use o filtro de categoria para restringir o índice.
+              </p>
+              <Button
+                type='button'
+                variant='outline'
+                className='w-full sm:ml-auto sm:w-auto'
+                onClick={() => void exportSpreadsheet()}
+                disabled={isExporting}
+                aria-busy={isExporting}
+              >
+                <Download aria-hidden='true' />
+                {isExporting
+                  ? 'Exportando planilha...'
+                  : 'Exportar para planilha'}
+              </Button>
+            </div>
+            {exportError && (
+              <ErrorFeedback presentation={exportError} className='mt-3' />
+            )}
 
             <div className='w-full min-w-0 mt-4'>
               {userType === 'admin' && (

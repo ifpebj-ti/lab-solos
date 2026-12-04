@@ -17,7 +17,7 @@ namespace LabSolos_Server_DotNet8.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class ProdutosController : ControllerBase
+    public partial class ProdutosController : ControllerBase
     {
         private const string HistoryReadFailureMessage =
             "Erro interno do servidor. Tente novamente mais tarde.";
@@ -232,12 +232,7 @@ namespace LabSolos_Server_DotNet8.Controllers
                 return Conflict(problema);
             }
 
-            Produto produto = tipoProduto switch
-            {
-                TipoProduto.Quimico => _mapper.Map<Quimico>(addProdutoDTO),
-                TipoProduto.Vidraria => _mapper.Map<Vidraria>(addProdutoDTO),
-                _ => _mapper.Map<Produto>(addProdutoDTO)
-            };
+            var produto = MapearProdutoParaCadastro(tipoProduto, addProdutoDTO);
 
             _uow.ProdutoRepository.Criar(produto);
             await _uow.CommitAsync();
