@@ -4,6 +4,10 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.10.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.10.0) — 2026-12-04
+
+- Importar materiais por categoria em lote com modelos XLSX e exportar o catálogo ativo em uma planilha com as abas Químicos, Vidrarias e Outros ([#532](https://github.com/ifpebj-ti/lab-solos/issues/532)).
+
 ## [2.9.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.9.1) — 2026-12-03
 
 - Corrigir a exportação OTLP de métricas e traces para os endpoints de sinal do Collector, permitindo telemetria consultável no ambiente operacional ([#519](https://github.com/ifpebj-ti/lab-solos/issues/519)).

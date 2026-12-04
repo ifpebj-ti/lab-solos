@@ -85,6 +85,8 @@ No menu lateral, abra **Pesquisar Material**.
 
 Os materiais que correspondem ao nome e ao tipo selecionados aparecem em uma lista de consulta. A tela de **Verificação** mostra o detalhe disponível para a visão do Mentor, sem apresentar uma ação de edição.
 
+Na lista, **Exportar para planilha** baixa o catálogo ativo completo em `materiais.xlsx`, com as abas **Químicos**, **Vidrarias** e **Outros**. Os filtros da pesquisa afetam apenas a lista na tela.
+
 ### Erros comuns
 
 - **Nenhum dado disponível para exibição** pode significar que não há correspondência para o texto/tipo escolhido ou que o carregamento do catálogo falhou; limpe a pesquisa e volte a conferir antes de concluir que o material não existe.

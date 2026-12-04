@@ -3,6 +3,12 @@ import { parseResourceId } from '@/contracts/identifier';
 
 import { OPERATION_IDS } from '@/errors/errorCatalog';
 import { reportAppError } from '@/errors/reportAppError';
+import {
+  MATERIAL_CATEGORIES,
+  type MaterialCategory,
+  type MaterialExportProduct,
+  type MaterialSpreadsheetCatalog,
+} from '@/features/material-spreadsheets';
 
 interface IGetProductById {
   id: number;
@@ -119,6 +125,25 @@ export const getAdminProductCatalog = async (): Promise<
     throw reportAppError(error, OPERATION_IDS.products);
   }
 };
+
+export const getMaterialSpreadsheetCatalog =
+  async (): Promise<MaterialSpreadsheetCatalog> => {
+    const getCategory = (category: MaterialCategory) =>
+      getAllProductPages<MaterialExportProduct>(
+        `Produtos/tipo/${MATERIAL_CATEGORIES[category].typeId}`
+      );
+
+    try {
+      const [quimicos, vidrarias, outros] = await Promise.all([
+        getCategory('Quimico'),
+        getCategory('Vidraria'),
+        getCategory('Outro'),
+      ]);
+      return { Quimico: quimicos, Vidraria: vidrarias, Outro: outros };
+    } catch (error) {
+      throw reportAppError(error, OPERATION_IDS.products);
+    }
+  };
 
 export const getAlertProducts = async () => {
   try {

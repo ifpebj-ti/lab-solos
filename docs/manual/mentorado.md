@@ -41,6 +41,8 @@ No menu lateral, abra **Pesquisar Material**.
 
 Os materiais correspondentes aparecem na lista e o detalhe **Verificação** mostra a visão de consulta do Mentorado, sem ações administrativas.
 
+Na lista, **Exportar para planilha** baixa o catálogo ativo completo em `materiais.xlsx`, com as abas **Químicos**, **Vidrarias** e **Outros**. O arquivo inclui todas as categorias, mesmo com um filtro ativo.
+
 ### Erros comuns
 
 - **Nenhum dado disponível para exibição** pode ser resultado do filtro, do nome pesquisado ou de falha no carregamento; limpe os filtros antes de concluir que não existe material.
