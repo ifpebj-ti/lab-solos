@@ -321,7 +321,7 @@ Revise os campos indicados e envie novamente somente depois de confirmar se um r
 Em **Produtos > Adicionar**, abra a aba **Químicos**, **Vidrarias** ou **Outros**.
 
 1. Acione **Baixar planilha modelo** na aba da categoria que vai cadastrar.
-2. Preencha o arquivo XLSX mantendo o nome da aba, os cabeçalhos e a ordem das colunas. O limite é de 500 linhas de dados e 2 MiB por arquivo.
+2. Consulte a aba **Exemplo** para ver uma linha preenchida. Nas categorias com datas, use o formato dia/mês/ano, como `15/04/2026`. Insira seus dados na aba da categoria, mantendo o nome da aba, os cabeçalhos e a ordem das colunas. A importação lê apenas a aba da categoria. O limite é de 500 linhas de dados e 2 MiB por arquivo.
 3. Na mesma aba, acione **Importar planilha** e selecione o arquivo preenchido. Se houver químicos vencidos, confira as linhas e as datas antes de confirmar.
 4. Aguarde a confirmação do total cadastrado e consulte os registros em **Produtos > Meus Produtos**.
 

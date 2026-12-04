@@ -73,13 +73,27 @@ function readHeaders(sheet?: Worksheet) {
 
 describe('planilhas de materiais', () => {
   it.each(definitions)(
-    'gera um modelo com os cabeçalhos de %s',
+    'gera um modelo de %s com a aba de cadastro vazia e um exemplo preenchido',
     async (category, title, headers) => {
       const workbook = await openWorkbook(
         await createMaterialTemplate(category)
       );
-      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([title]);
-      expect(readHeaders(workbook.getWorksheet(title))).toEqual(headers);
+      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+        title,
+        'Exemplo',
+      ]);
+      const data = workbook.getWorksheet(title)!;
+      const example = workbook.getWorksheet('Exemplo')!;
+      expect(readHeaders(data)).toEqual(headers);
+      expect(readHeaders(example)).toEqual(headers);
+      expect(data.getRow(2).hasValues).toBe(false);
+      expect(example.getRow(2).actualCellCount).toBe(headers.length);
+      headers.forEach((header, index) => {
+        const exampleCell = example.getCell(2, index + 1);
+        if (!header.startsWith('Data de ')) return;
+        expect(exampleCell.type).toBe(ExcelJS.ValueType.Date);
+        expect(exampleCell.numFmt).toBe('dd/mm/yyyy');
+      });
     }
   );
 
@@ -173,6 +187,47 @@ describe('leitura de materiais em XLSX', () => {
     await expect(readMaterialSpreadsheet('Vidraria', file)).rejects.toThrow(
       'Vidrarias'
     );
+  });
+
+  it('ignora a aba Exemplo e rejeita abas extras fora do modelo', async () => {
+    const workbook = await openWorkbook(await createMaterialTemplate('Outro'));
+    const data = workbook.getWorksheet('Outros')!;
+    data.getRow(4).values = [
+      'Material a cadastrar',
+      null,
+      10,
+      2,
+      null,
+      '15/04/2026',
+      '30/09/2030',
+    ];
+
+    await expect(
+      readMaterialSpreadsheet(
+        'Outro',
+        workbookFile(await workbook.xlsx.writeBuffer())
+      )
+    ).resolves.toEqual([
+      {
+        linha: 4,
+        produto: {
+          tipo: 'Outro',
+          nomeProduto: 'Material a cadastrar',
+          quantidade: 10,
+          quantidadeMinima: 2,
+          dataFabricacao: '2026-04-15',
+          dataValidade: '2030-09-30',
+        },
+      },
+    ]);
+
+    workbook.addWorksheet('Rascunho').getCell('A1').value = 'Outro material';
+    await expect(
+      readMaterialSpreadsheet(
+        'Outro',
+        workbookFile(await workbook.xlsx.writeBuffer())
+      )
+    ).rejects.toThrow('aba Outros');
   });
 
   it('indica linha e campo de todas as células inválidas', async () => {
