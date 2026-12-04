@@ -1,9 +1,9 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: T001–T009 concluídas. T007 validou telemetria persistente no host público; #519 permanece aberta até a promoção destas evidências a main. #520 mantém evidência sintética limitada.
+- Status: T001–T009 concluídas. T007 validou telemetria persistente no host público; #519 foi concluída e fechada após a promoção a main em 2026-12-04. #520 mantém evidência sintética limitada.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
-- Atualizado em: 2026-12-03
+- Atualizado em: 2026-12-04
 
 ## Ondas de execução
 
@@ -260,4 +260,4 @@ Testes de contrato exercitam os caminhos sem overlay, com overlay e env-file sem
 | 2026-12-03 | T008 (#519) | Concluída | RED confirmado nos dois caminhos; 8/8 testes de auto-update, `bash -n` e `git diff --check` passaram | Removido `--remove-orphans` do deploy e do rollback; T007 pode aplicar o script corrigido no host. |
 | 2026-12-03 | T009 (#519) | Concluída | RED: 3 contratos ausentes; GREEN/REFACTOR: 12/12 testes, `bash -n` e `git diff --check` passaram | Deploy/rollback combinam base e overlay OTLP com env-file privado quando presente; env sem Compose falha antes de chamar Docker. T007 depende desta correção antes de aplicar no host. |
 
-| 2026-12-03 | T007 (#519) | Concluída | Script 590b966 2.9.1 validado; backend recriado isoladamente com base + overlay; rollback automatizado 2.9.1 concluiu após falha sintética antes do comando up da candidata 2.9.0; 12/12 testes deploy, 10/10 stack, bash -n, Compose config --quiet | Health 200, requests/duration 1→3 após duas chamadas sintéticas, trace mascarado com 2 spans e uma linha de log; state/env 2.9.1 preservados, DB sem migration/restart, timer ativo, cinco regras OCI permanentes intactas e regra temporária removida. Evidência em evidencias/T005.md.
+| 2026-12-03 | T007 (#519) | Concluída | Script 590b966 2.9.1 validado; backend recriado isoladamente com base + overlay; rollback automatizado 2.9.1 concluiu após falha sintética antes do comando up da candidata 2.9.0; 12/12 testes deploy, 10/10 stack, bash -n, Compose config --quiet | Health 200, requests/duration 1→3 após duas chamadas sintéticas, trace mascarado com 2 spans e uma linha de log; state/env 2.9.1 preservados, DB sem migration/restart, timer ativo, cinco regras OCI permanentes intactas e regra temporária removida. Evidência em evidencias/T005.md; issue #519 fechada após PR #546 em 2026-12-04.
