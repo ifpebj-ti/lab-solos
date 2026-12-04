@@ -1,6 +1,6 @@
 # Tarefas: Observabilidade e teste de carga
 
-- Status: T001–T006 e T008–T009 concluídas; T007 em andamento, aguardando aplicar a correção de deploy no host e validar a telemetria persistente. #520 tem evidência sintética limitada; #519 permanece aberta até confirmar telemetria persistente.
+- Status: T001–T009 concluídas. T007 validou telemetria persistente no host público; #519 permanece aberta até a promoção destas evidências a main. #520 mantém evidência sintética limitada.
 - PRD: `./prd.md`
 - Especificação técnica: `./techspec.md`
 - Atualizado em: 2026-12-03
@@ -162,7 +162,7 @@ O teste de contrato falha inicialmente sem o laboratório ou quando o workflow p
 
 ## T007 — Confirmar telemetria persistente no ambiente público (#519)
 
-- Status: em andamento, T008 e T009 concluídas; aplicar o script no host antes de reativar o overlay
+- Status: concluída em 2026-12-03; T008 e T009 aplicadas no host e deploy/rollback verificados.
 - Dependências: T003, T005, T006, T008, T009
 - Paralela: não
 - Requisitos: RF-001, RF-002, RF-003, RNF-001, RNF-002, RNF-003, CA-001, CA-002, CA-003, CA-006, CA-007
@@ -257,6 +257,7 @@ Testes de contrato exercitam os caminhos sem overlay, com overlay e env-file sem
 | 2026-12-02 | T006 (perfil CI de carga) | Concluída | 23 testes do laboratório passaram; `git diff --check` passou | CI aumentado para 5 VUs/30 s em cada cenário sintético; o runner preserva 1 VU/15 s para OCI. Sem executar carga neste ajuste; novos resultados aguardam o próximo run da PR. |
 | 2026-12-02 | T007 | Bloqueada | Console OCI autenticado e Cloud Shell abertos; rede pública confirmada; teste TCP/22 sem rota; nenhuma mudança de produção | A lista de redes privadas do Cloud Shell está vazia. A CLI OCI local não respondeu em 35 s e foi interrompida. Falta rota privada e credencial Linux autorizada para a VM que atende o DNS público. Ver `evidencias/T005.md`. |
 
-| 2026-12-03 | T007 (#519) | Em andamento | Release 2.9.1 executada pelo timer; T008 pronta para integrar e aplicar no host | Overlay removido pelo auto-update; volumes Prometheus/Tempo/Grafana permanecem. Nenhuma alteração de banco. |
 | 2026-12-03 | T008 (#519) | Concluída | RED confirmado nos dois caminhos; 8/8 testes de auto-update, `bash -n` e `git diff --check` passaram | Removido `--remove-orphans` do deploy e do rollback; T007 pode aplicar o script corrigido no host. |
 | 2026-12-03 | T009 (#519) | Concluída | RED: 3 contratos ausentes; GREEN/REFACTOR: 12/12 testes, `bash -n` e `git diff --check` passaram | Deploy/rollback combinam base e overlay OTLP com env-file privado quando presente; env sem Compose falha antes de chamar Docker. T007 depende desta correção antes de aplicar no host. |
+
+| 2026-12-03 | T007 (#519) | Concluída | Script 590b966 2.9.1 validado; backend recriado isoladamente com base + overlay; rollback automatizado 2.9.1 concluiu após falha sintética antes do comando up da candidata 2.9.0; 12/12 testes deploy, 10/10 stack, bash -n, Compose config --quiet | Health 200, requests/duration 1→3 após duas chamadas sintéticas, trace mascarado com 2 spans e uma linha de log; state/env 2.9.1 preservados, DB sem migration/restart, timer ativo, cinco regras OCI permanentes intactas e regra temporária removida. Evidência em evidencias/T005.md.

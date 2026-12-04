@@ -8,7 +8,7 @@ Este overlay prepara Prometheus para métricas, Tempo para traces, Grafana para 
 
 Antes de ativar, confirme o domínio público em uso, compare seus registros DNS com o IP público da VNIC e verifique que o projeto `labon` está ativo nessa instância. O nome da instância ou do compartimento, isoladamente, não identifica qual host atende o tráfego público. Se os sinais não coincidirem, interrompa a implantação até identificar o destino correto.
 
-Grafana publica somente `127.0.0.1:3000`. Prometheus, Tempo, node-exporter e as portas OTLP/Prometheus do collector não têm portas no host. A rede `observability` é interna ao Docker. O Grafana exige login, desativa acesso anônimo e cadastro, e recebe a senha inicial por um arquivo Compose secret. Não exponha a porta 3000 em outra interface nem configure uma rota no Caddy.
+O Compose restringe Grafana a 127.0.0.1:3000; Prometheus, Tempo, node-exporter e as portas OTLP/Prometheus do collector não são publicadas no host. Na VM OCI validada em 2026-12-03, a publicação em loopback estava definida na configuração, mas não havia listener de host em runtime; Grafana ficou somente na rede Docker interna e foi acessado por túnel SSH ao IP interno atual do container. Nunca exponha esses serviços em interface pública.
 
 O node-exporter roda sem privilégios, com capabilities removidas, filesystem de contêiner somente leitura e mounts de `/proc`, `/sys` e `/` do host em leitura. Não monta o socket do Docker. O perfil define limites de memória total de aproximadamente 800 MiB e CPU total de 1,85 núcleo. Isso é um teto de configuração, não uma medição de consumo ou prova de que a VM tem capacidade disponível. Confirme memória e disco antes de ativar o overlay.
 
@@ -80,7 +80,7 @@ docker compose \
   up -d backend otel-collector prometheus tempo node-exporter grafana
 ```
 
-O `backend` será recriado com a exportação ligada. Não execute esse comando em produção sem a janela e a verificação de capacidade aprovadas. O overlay não foi implantado como parte desta tarefa.
+O backend é recriado com a exportação ligada. A validação operacional T007 confirmou a instalação e a telemetria no host que atende o DNS público; veja o [registro sanitizado T005](../../.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md). Não execute a ativação em produção sem revisar backup, capacidade e janela.
 
 Confira o estado sem imprimir variáveis de ambiente ou configuração:
 
@@ -159,9 +159,9 @@ O teste de configuração deve combinar o Compose de produção e este overlay, 
 
 O timer `labon-update.timer` verifica releases estáveis a cada cinco minutos. O serviço `labon-update.service` executa `/opt/labon/infra/oci/scripts/update-from-github.sh`, que chama o `deploy-release.sh` configurado no host.
 
-O deploy e o rollback não devem usar `--remove-orphans`: o overlay compartilha o projeto Compose `labon`, embora seus serviços não pertençam ao arquivo base `docker-compose-prod.yml`. O fix do PR #542 removeu essa opção e foi aplicado no host de recuperação em 2026-12-03; isso preserva os containers e volumes do overlay.
+O deploy e o rollback não usam --remove-orphans: o overlay compartilha o projeto Compose labon, embora seus serviços não pertençam ao arquivo base. O PR #542 removeu essa opção. O PR #544 (merge commit 590b966) fez o script combinar Compose e env-files base e de observabilidade para config, pull, up, health e rollback quando o env privado existe; se o env existir sem o Compose correspondente, o script falha antes de chamar Docker. O script instalado na instância do DNS foi verificado com SHA-256 começando em 795c44f; a versão anterior está protegida em backup root:root 0600.
 
-O overlay também acrescenta `Observability__Enabled=true` e `Observability__OtlpEndpoint` ao backend. Um deploy usando somente o Compose base pode recriar o backend sem essas variáveis, mesmo mantendo Prometheus, Tempo, Grafana e os volumes em execução. Até a automação combinar o overlay ativo nos caminhos de deploy e rollback, confira a configuração do backend após uma release e reative a stack, se necessário, com:
+O overlay acrescenta Observability__Enabled=true e Observability__OtlpEndpoint ao backend. O deploy-release.sh agora inclui os caminhos base + overlay e env-files correspondentes, preservando essas variáveis também no rollback. No host, o deploy 2.9.1 passou com a configuração já convergida; para provar que o overlay chega a um novo processo, T007 recriou somente o backend 2.9.1 usando os dois Compose e --no-deps --force-recreate, sem reiniciar o banco.
 
 ```bash
 sudo docker compose \
@@ -173,7 +173,7 @@ sudo docker compose \
   backend otel-collector prometheus tempo node-exporter grafana
 ```
 
-Esse comando recria apenas o backend e os serviços do overlay; `--no-deps` evita reiniciar o banco. A validação de persistência da configuração OTLP após deploy e rollback automático ainda está pendente e deve ser registrada antes de considerar a operação concluída.
+A validação T007 confirmou que a recriação isolada preservou OTLP, saúde, métricas, traces e volumes; o banco manteve o mesmo container e zero reinícios. Um rollback automatizado foi exercitado com uma falha sintética antes do Docker aplicar a versão candidata 2.9.0; o script usou o Compose combinado para recuperar 2.9.1 e registrou “Rollback para 2.9.1 concluído”. A versão 2.9.0 não foi aplicada. Os detalhes e limites estão no [registro T005](../../.codex/docs/specs/observabilidade-e-carga/evidencias/T005.md).
 
 ## Overlay do laboratório de CI
 
