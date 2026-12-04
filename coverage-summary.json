@@ -1,45 +1,45 @@
 {
   "schemaVersion": 1,
   "status": "available",
-  "sha": "4adbcd7615ab2f52246b75a579d0d72985696a25",
-  "run_id": "47250223518",
+  "sha": "371b62cbd072bc344d6fdfcb9d67b9e056211cda",
+  "run_id": "47257950982",
   "run_attempt": 1,
   "metrics": {
     "lines": {
       "status": "available",
-      "covered": 4387,
-      "total": 4992,
-      "percent": 87.88,
+      "covered": 4632,
+      "total": 5240,
+      "percent": 88.4,
       "limiting_module": "frontend",
       "modules": {
         "frontend": {
-          "covered": 4387,
-          "total": 4992,
-          "percent": 87.88
+          "covered": 4632,
+          "total": 5240,
+          "percent": 88.4
         },
         "backend": {
-          "covered": 28911,
-          "total": 30210,
-          "percent": 95.7
+          "covered": 29053,
+          "total": 30371,
+          "percent": 95.66
         }
       }
     },
     "branches": {
       "status": "available",
-      "covered": 3032,
-      "total": 3710,
-      "percent": 81.73,
+      "covered": 3121,
+      "total": 3832,
+      "percent": 81.45,
       "limiting_module": "backend",
       "modules": {
         "frontend": {
-          "covered": 2900,
-          "total": 3525,
-          "percent": 82.27
+          "covered": 3064,
+          "total": 3714,
+          "percent": 82.5
         },
         "backend": {
-          "covered": 3032,
-          "total": 3710,
-          "percent": 81.73
+          "covered": 3121,
+          "total": 3832,
+          "percent": 81.45
         }
       }
     }
