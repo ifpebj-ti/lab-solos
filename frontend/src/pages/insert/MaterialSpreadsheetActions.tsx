@@ -196,7 +196,8 @@ function MaterialSpreadsheetActions({ category, onImportingChange }: Props) {
         />
       </div>
       <p className='mt-2 text-sm text-clt-1'>
-        Use o modelo desta aba. Envie um arquivo .xlsx de até 2 MiB, com até{' '}
+        Consulte a aba Exemplo do modelo e preencha a aba da categoria. Envie um
+        arquivo .xlsx de até 2 MiB, com até{' '}
         {MATERIAL_SPREADSHEET_MAX_ROWS} linhas de dados.
       </p>
       <div role='status' className='text-sm font-inter-medium text-clt-2'>
