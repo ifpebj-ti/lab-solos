@@ -29,6 +29,44 @@ const MIME_XLSX =
 export const MATERIAL_SPREADSHEET_MAX_BYTES = 2 * 1024 * 1024;
 export const MATERIAL_SPREADSHEET_MAX_ROWS = 500;
 
+const EXAMPLE_SHEET_NAME = 'Exemplo';
+
+const templateExamples: Record<MaterialCategory, MaterialExportProduct> = {
+  Quimico: {
+    nomeProduto: 'Cloreto de sódio',
+    formulaQuimica: 'NaCl',
+    pesoMolecular: 58.443,
+    fornecedor: 'Marca Exemplo',
+    quantidade: 500,
+    quantidadeMinima: 100,
+    localizacaoProduto: 'Armário 1',
+    grupo: 'Sal',
+    unidadeMedida: 'Grama',
+    dataFabricacao: '2026-04-15',
+    dataValidade: '2030-09-30',
+  },
+  Vidraria: {
+    nomeProduto: 'Béquer',
+    fornecedor: 'Marca Exemplo',
+    quantidade: 12,
+    quantidadeMinima: 4,
+    capacidade: 250,
+    localizacaoProduto: 'Prateleira 2',
+    formato: 'Cilindrica',
+    material: 'VidroBorossilicato',
+    graduada: true,
+  },
+  Outro: {
+    nomeProduto: 'Luvas de proteção',
+    fornecedor: 'Fornecedor Exemplo',
+    quantidade: 50,
+    quantidadeMinima: 10,
+    localizacaoProduto: 'Armário 3',
+    dataFabricacao: '2026-04-15',
+    dataValidade: '2030-09-30',
+  },
+};
+
 const numberFormats: Record<MaterialColumn['kind'], string> = {
   text: '@',
   option: '@',
@@ -116,9 +154,10 @@ async function newWorkbook() {
 function addMaterialSheet(
   workbook: Workbook,
   category: MaterialCategory,
-  products?: readonly MaterialExportProduct[]
+  products?: readonly MaterialExportProduct[],
+  sheetName = MATERIAL_CATEGORIES[category].sheetName
 ) {
-  const { sheetName, columns } = MATERIAL_CATEGORIES[category];
+  const { columns } = MATERIAL_CATEGORIES[category];
   const worksheet = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', ySplit: 1 }],
   });
@@ -139,10 +178,15 @@ function addMaterialSheet(
         )
       );
     }
-    return;
+    return worksheet;
   }
 
   columns.forEach((column, index) => {
+    if (column.kind === 'date') {
+      worksheet.getCell(1, index + 1).note =
+        'Use dd/mm/aaaa. Exemplo: 15/04/2026.';
+    }
+
     const options =
       column.kind === 'option'
         ? column.options.map(({ label }) => label)
@@ -162,6 +206,7 @@ function addMaterialSheet(
       };
     }
   });
+  return worksheet;
 }
 
 export async function createMaterialTemplate(
@@ -169,6 +214,22 @@ export async function createMaterialTemplate(
 ): Promise<ArrayBuffer> {
   const workbook = await newWorkbook();
   addMaterialSheet(workbook, category);
+  const example = addMaterialSheet(
+    workbook,
+    category,
+    [templateExamples[category]],
+    EXAMPLE_SHEET_NAME
+  );
+  const { columns, sheetName } = MATERIAL_CATEGORIES[category];
+  example.mergeCells(4, 1, 4, columns.length);
+  const instructions = example.getCell('A4');
+  instructions.value = `Use este exemplo como referência. Preencha seus dados na aba ${sheetName}.`;
+  instructions.alignment = { wrapText: true, vertical: 'middle' };
+  example.getRow(4).height = 24;
+  if (columns.some(({ kind }) => kind === 'date')) {
+    example.mergeCells(5, 1, 5, columns.length);
+    example.getCell('A5').value = 'Datas no formato dd/mm/aaaa.';
+  }
   return workbook.xlsx.writeBuffer();
 }
 
@@ -377,10 +438,13 @@ export async function readMaterialSpreadsheet(
 ): Promise<MaterialImportRow[]> {
   const { sheetName, columns } = MATERIAL_CATEGORIES[category];
   const workbook = await openUpload(file);
-  const [worksheet] = workbook.worksheets;
-  if (workbook.worksheets.length !== 1 || worksheet.name !== sheetName) {
+  const dataSheets = workbook.worksheets.filter(
+    ({ name }) => name !== EXAMPLE_SHEET_NAME
+  );
+  const [worksheet] = dataSheets;
+  if (dataSheets.length !== 1 || worksheet.name !== sheetName) {
     throw new MaterialSpreadsheetError(
-      `Use um arquivo com apenas a aba ${sheetName}, como no modelo.`
+      `Use um arquivo com a aba ${sheetName} e, se houver, a aba Exemplo do modelo.`
     );
   }
 

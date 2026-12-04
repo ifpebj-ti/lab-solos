@@ -4,6 +4,10 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.11.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.11.0) — 2026-12-04
+
+- Incluir um exemplo preenchido em cada modelo de importação de materiais para mostrar o formato das datas e dos outros campos ([#532](https://github.com/ifpebj-ti/lab-solos/issues/532)).
+
 ## [2.10.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.10.0) — 2026-12-04
 
 - Importar materiais por categoria em lote com modelos XLSX e exportar o catálogo ativo em uma planilha com as abas Químicos, Vidrarias e Outros ([#532](https://github.com/ifpebj-ti/lab-solos/issues/532)).

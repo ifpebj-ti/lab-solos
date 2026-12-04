@@ -382,7 +382,13 @@ test('baixa um modelo XLSX e importa o arquivo preenchido na categoria original'
 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.read(await download.createReadStream());
-  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Outros']);
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+    'Outros',
+    'Exemplo',
+  ]);
+  const example = workbook.getWorksheet('Exemplo')!;
+  expect(example.getCell('F2').value).toBeInstanceOf(Date);
+  expect(example.getCell('F2').numFmt).toBe('dd/mm/yyyy');
   const worksheet = workbook.getWorksheet('Outros')!;
   worksheet.getRow(2).values = [
     'Material sintético',
