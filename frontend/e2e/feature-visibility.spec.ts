@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import ExcelJS from 'exceljs';
 
 import { mockResponsiveSession } from './responsive-support';
 
@@ -337,10 +338,16 @@ for (const viewport of viewports) {
       const tab = page.getByRole('tab', { name: tabName });
       await expect(tab).toBeVisible();
       await tab.click();
-      await expect(page.getByRole('tabpanel')).toBeVisible();
-      await expect(page.getByRole('tabpanel').getByLabel('Nome')).toBeVisible();
+      const panel = page.getByRole('tabpanel');
+      await expect(panel).toBeVisible();
+      await expect(panel.getByLabel('Nome')).toBeVisible();
+      await expect(
+        panel.getByRole('button', { name: 'Baixar planilha modelo' })
+      ).toBeVisible();
+      await expect(
+        panel.getByRole('button', { name: 'Importar planilha' })
+      ).toBeVisible();
     }
-    await expect(page.getByText(/Planilha|Inser.*Lotes/i)).toHaveCount(0);
 
     await page.goto('/admin/settings');
     main = page.getByRole('main');
@@ -353,6 +360,79 @@ for (const viewport of viewports) {
     await expect(main.getByText(/Adicione aqui as op/)).toHaveCount(0);
   });
 }
+
+test('baixa um modelo XLSX e importa o arquivo preenchido na categoria original', async ({
+  page,
+}) => {
+  await mockResponsiveSession(page, 'Administrador');
+  const imports: unknown[] = [];
+  await page.route('**/api/Produtos/importacao/*', (route) => {
+    imports.push(route.request().postDataJSON());
+    expect(route.request().url()).toMatch(/\/importacao\/Outro$/);
+    return route.fulfill({ status: 201, json: { cadastrados: 1 } });
+  });
+  await page.goto('/admin/insert');
+  await page.getByRole('tab', { name: 'Outros' }).click();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar planilha modelo' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('modelo-outros.xlsx');
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.read(await download.createReadStream());
+  expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Outros']);
+  const worksheet = workbook.getWorksheet('Outros')!;
+  worksheet.getRow(2).values = [
+    'Material sintético',
+    'Fornecedor sintético',
+    10,
+    1,
+    'Armário',
+    new Date('2026-09-01T00:00:00.000Z'),
+    new Date('2099-09-01T00:00:00.000Z'),
+  ];
+
+  const spreadsheet = {
+    name: 'outros.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+  };
+  await page.getByRole('tab', { name: 'Vidrarias' }).click();
+  await page.getByLabel('Arquivo .xlsx').setInputFiles(spreadsheet);
+  await expect(page.getByRole('alert')).toContainText('aba Vidrarias');
+  expect(imports).toEqual([]);
+
+  await page.getByRole('tab', { name: 'Outros' }).click();
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Importar planilha' }).click(),
+  ]);
+  await picker.setFiles(spreadsheet);
+  await expect(
+    page.getByRole('status').filter({ hasText: '1 material cadastrado.' })
+  ).toBeVisible();
+  expect(imports).toEqual([
+    {
+      linhas: [
+        {
+          linha: 2,
+          produto: {
+            tipo: 'Outro',
+            nomeProduto: 'Material sintético',
+            fornecedor: 'Fornecedor sintético',
+            quantidade: 10,
+            quantidadeMinima: 1,
+            localizacaoProduto: 'Armário',
+            dataFabricacao: '2026-09-01',
+            dataValidade: '2099-09-01',
+          },
+        },
+      ],
+    },
+  ]);
+});
 
 for (const removedRoute of removedRoutes) {
   for (const session of ['visitante', 'sessao-sintetica'] as const) {

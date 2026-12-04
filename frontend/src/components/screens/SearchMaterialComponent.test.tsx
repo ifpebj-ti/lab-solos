@@ -1,18 +1,30 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import SearchMaterialComponent from './SearchMaterialComponent';
 import {
   getAdminProductCatalog,
   getAllProducts,
+  getMaterialSpreadsheetCatalog,
   type ProductAlertReason,
 } from '@/integration/Product';
 import { getSystemQuantities } from '@/integration/System';
+import { downloadMaterialExport } from '@/features/material-spreadsheets';
 import { AxiosHeaders } from 'axios';
 
 vi.mock('@/integration/Product', () => ({
   getAdminProductCatalog: vi.fn(),
   getAllProducts: vi.fn(),
+  getMaterialSpreadsheetCatalog: vi.fn(),
+}));
+vi.mock('@/features/material-spreadsheets', () => ({
+  downloadMaterialExport: vi.fn(),
 }));
 vi.mock('@/integration/System', () => ({ getSystemQuantities: vi.fn() }));
 vi.mock('../global/OpenSearch', () => ({ default: () => null }));
@@ -137,6 +149,66 @@ describe('produtos: contratos existentes', () => {
       }
     }
   );
+});
+
+describe('exportação de materiais', () => {
+  const catalog = {
+    Quimico: [products[1]],
+    Vidraria: [products[0]],
+    Outro: [],
+  };
+
+  it.each(['admin', 'mentor', 'mentee'] as const)(
+    'baixa todas as categorias no perfil %s, preservando os filtros',
+    async (profile) => {
+      vi.mocked(getMaterialSpreadsheetCatalog).mockResolvedValueOnce(catalog);
+      vi.mocked(downloadMaterialExport).mockResolvedValueOnce(undefined);
+      mount(profile);
+      await screen.findByText('Produto 1');
+
+      const search = screen.getByRole('textbox');
+      const category = screen.getByRole('combobox');
+      fireEvent.change(search, { target: { value: 'Produto 1' } });
+      fireEvent.change(category, { target: { value: 'Vidraria' } });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Exportar para planilha' })
+      );
+
+      await waitFor(() =>
+        expect(downloadMaterialExport).toHaveBeenCalledWith(catalog)
+      );
+      expect(getMaterialSpreadsheetCatalog).toHaveBeenCalledExactlyOnceWith();
+      expect(downloadMaterialExport).toHaveBeenCalledTimes(1);
+      expect(search).toHaveValue('Produto 1');
+      expect(category).toHaveValue('Vidraria');
+      expect(screen.queryByText('Produto 2')).not.toBeInTheDocument();
+    }
+  );
+
+  it('sinaliza uma falha sem baixar um arquivo parcial e permite nova tentativa', async () => {
+    vi.mocked(getMaterialSpreadsheetCatalog)
+      .mockRejectedValueOnce(new Error('falha em uma categoria'))
+      .mockResolvedValueOnce(catalog);
+    vi.mocked(downloadMaterialExport).mockResolvedValueOnce(undefined);
+    mount();
+
+    const button = await screen.findByRole('button', {
+      name: 'Exportar para planilha',
+    });
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível exportar a planilha');
+    expect(downloadMaterialExport).not.toHaveBeenCalled();
+    expect(button).toBeEnabled();
+    expect(screen.getByText('Produto 1')).toBeVisible();
+
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(downloadMaterialExport).toHaveBeenCalledExactlyOnceWith(catalog)
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
 
 describe('indicação administrativa de alertas', () => {

@@ -316,6 +316,21 @@ O produto é criado e a tela informa **Produto criado**. A descrição orienta v
 
 Revise os campos indicados e envie novamente somente depois de confirmar se um registro foi criado. O botão **Cancelar** aparece nos formulários, mas nesta versão não limpa nem navega de forma confiável; para sair sem enviar, não acione **Adicionar** e use o menu ou o retorno para a pesquisa.
 
+### Ação de importar materiais em lote
+
+Em **Produtos > Adicionar**, abra a aba **Químicos**, **Vidrarias** ou **Outros**.
+
+1. Acione **Baixar planilha modelo** na aba da categoria que vai cadastrar.
+2. Preencha o arquivo XLSX mantendo o nome da aba, os cabeçalhos e a ordem das colunas. O limite é de 500 linhas de dados e 2 MiB por arquivo.
+3. Na mesma aba, acione **Importar planilha** e selecione o arquivo preenchido. Se houver químicos vencidos, confira as linhas e as datas antes de confirmar.
+4. Aguarde a confirmação do total cadastrado e consulte os registros em **Produtos > Meus Produtos**.
+
+Se uma linha tiver dados inválidos, nenhum material daquele arquivo será cadastrado. Corrija a linha e o campo indicados e envie a planilha novamente. Para um arquivo incompatível, baixe o modelo da categoria correta e transfira os dados para ele.
+
+### Ação de exportar o catálogo
+
+Em **Produtos > Meus Produtos**, acione **Exportar para planilha**. O arquivo `materiais.xlsx` reúne o catálogo ativo completo, independentemente dos filtros e da página da lista. As abas **Químicos**, **Vidrarias** e **Outros** usam as mesmas colunas dos modelos de importação. Categorias vazias aparecem com os cabeçalhos.
+
 ### Ação: consultar e editar um material
 
 **Quem pode executar**
