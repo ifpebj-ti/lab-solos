@@ -2,7 +2,7 @@
 
 - Status: parcial — instrumentação e laboratório sintético entregues; a validação persistente no ambiente público está pendente.
 - Responsável: não definido
-- Atualizado em: 2026-12-02
+- Atualizado em: 2026-12-03
 - Validação de descoberta: dispensada pelo usuário, que autorizou decisões e pediu que não fossem feitas perguntas.
 - Issues: [#519](https://github.com/ifpebj-ti/lab-solos/issues/519), [#520](https://github.com/ifpebj-ti/lab-solos/issues/520).
 
@@ -40,6 +40,7 @@ Capacidade garantida para produção, testes destrutivos, publicação de dados 
 
 - **RNF-001:** a coleta e as evidências excluem segredos, credenciais, corpos de requisição e dados pessoais; consulta exige autenticação e autorização.
 - **RNF-002:** a execução limita carga e é interrompível; indisponibilidade da coleta deve ser explícita, sem alterar o resultado funcional da requisição.
+- **RNF-003:** uma atualização ou reversão normal da aplicação preserva a configuração OTLP do backend, não remove nem interrompe os serviços da stack de observabilidade já implantada e mantém seus volumes persistentes consultáveis.
 
 ## Critérios de aceitação
 
@@ -60,6 +61,9 @@ Capacidade garantida para produção, testes destrutivos, publicação de dados 
 
 ### CA-006 — falha e privacidade (RNF-001, RNF-002)
 - Dado coleta indisponível, quando a aplicação atende uma requisição, então a falha de coleta é observável e não altera o contrato funcional; evidências não contêm credenciais, corpos ou dados pessoais.
+
+### CA-007 — persistência entre releases (RNF-003)
+- Dada a stack de observabilidade ativa, quando o timer implanta uma release da aplicação ou executa seu rollback, então a configuração OTLP do backend permanece aplicada e os serviços e volumes de observabilidade permanecem intactos e consultáveis.
 
 ## Estratégia de validação
 

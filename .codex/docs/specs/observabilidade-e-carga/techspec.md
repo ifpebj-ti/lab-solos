@@ -2,7 +2,7 @@
 
 - Status: parcial — código e stack versionados; acesso e validação operacional persistente pendentes.
 - PRD: `./prd.md`
-- Atualizado em: 2026-12-02
+- Atualizado em: 2026-12-03
 - Validação de design: dispensada pelo usuário, que autorizou decisões sem perguntas.
 
 ## Resumo técnico e estado atual
@@ -29,6 +29,10 @@ Sem migração de banco de negócio. Volumes próprios têm retenção de sete d
 
 Revisar configurações e limites de recursos em ambiente controlado antes do deploy. Ativar inicialmente por configuração explícita e validar saúde, acesso e amostras. Reverter desativando instrumentação e overlay; preservar volumes até decisão de retenção, sem modificar dados do negócio. Não comprovar o cenário operacional apenas com testes simulados.
 
+O timer `labon-update.timer` executa o deploy versionado da aplicação a cada cinco minutos. O script de deploy e seu rollback devem operar somente os serviços da release explicitamente listados; não podem usar `--remove-orphans` no Compose base, pois o overlay de observabilidade compartilha o projeto `labon` e seria removido como órfão. O comportamento é protegido por teste de contrato para manter os serviços e volumes fora do escopo da release.
+
+Para que uma recriação do backend também preserve a exportação OTLP, o script deve manter o Compose de produção como base e, quando existir o arquivo privado `infra/observability/.env`, acrescentar o Compose `infra/observability/compose.yml` e esse arquivo de ambiente a todas as operações de configuração, pull, up, health check e rollback. A ordem deve ser base antes do overlay, tanto para os arquivos Compose quanto para os arquivos de ambiente. Se o arquivo privado existir sem o Compose correspondente, interromper o deploy antes de qualquer mutação; se não existir, continuar com a configuração base. Permitir sobrescrever os caminhos por variáveis específicas do deploy sem imprimir ou incorporar valores secretos em logs.
+
 Para produzir evidência repetível sem depender da VM pública, a CI terá um job separado que constrói o `docker-compose-e2e.yml` com usuários e dados sintéticos, anexa o overlay de observabilidade a redes Docker internas descartáveis e executa os dois cenários k6 com limites mínimos. O runner não publica portas dos serviços: valida os IPs de backend, Grafana, Prometheus e Tempo dentro de sub-redes marcadas como internas e encaminha conexões apenas de listeners locais em `127.0.0.1`. O job consulta Grafana, Prometheus e Tempo somente em loopback, verifica o trace e sua correlação com logs sem guardar saída bruta, registra agregados junto ao SHA e intervalo e remove todo o projeto Compose ao final. Essa execução mede o runner Linux efêmero; não comprova capacidade da VM de produção nem autoriza tráfego em destino público.
 
 ## Estratégia TDD e pirâmide de testes
@@ -53,6 +57,7 @@ RED: teste de integração exige trace ID igual ao cabeçalho/log e atributos se
 | RF-003, RNF-001, CA-003, CA-006 | túnel SSH, Grafana, filtros, guia | acesso e exclusão de campos | inspeção de acesso e amostras |
 | RF-004, RNF-002, CA-004, CA-006 | cenários k6, limites e falha de coletor | contratos e integração | comando, limites e interrupção |
 | RF-005, CA-005 | relatório e sinais | validação de completude | medição real por cenário |
+| RNF-003, CA-007 | deploy automático, configuração OTLP e rollback Compose | contrato do script de deploy para overlay, env, serviços e volumes | backend mantém exportação OTLP e overlay/volumes continuam consultáveis após atualização ou rollback |
 
 ## Alternativas e decisões
 
