@@ -1,8 +1,8 @@
 # PRD: Observabilidade e teste de carga
 
-- Status: parcial — instrumentação e laboratório sintético entregues; a validação persistente no ambiente público está pendente.
+- Status: parcial — #519 concluída após validação persistente no host público e promoção a main em 2026-12-04; #520 permanece parcial, com evidência sintética limitada.
 - Responsável: não definido
-- Atualizado em: 2026-12-03
+- Atualizado em: 2026-12-04
 - Validação de descoberta: dispensada pelo usuário, que autorizou decisões e pediu que não fossem feitas perguntas.
 - Issues: [#519](https://github.com/ifpebj-ti/lab-solos/issues/519), [#520](https://github.com/ifpebj-ti/lab-solos/issues/520).
 
