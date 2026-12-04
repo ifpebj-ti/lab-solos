@@ -1,8 +1,8 @@
 # Especificação técnica: Observabilidade e teste de carga
 
-- Status: parcial — código e stack versionados; acesso e validação operacional persistente pendentes.
+- Status: validação operacional de #519 concluída no host público e promovida a main em 2026-12-04; #520 segue parcial pela limitação do ensaio sintético, sem carga na aplicação pública.
 - PRD: `./prd.md`
-- Atualizado em: 2026-12-03
+- Atualizado em: 2026-12-04
 - Validação de design: dispensada pelo usuário, que autorizou decisões sem perguntas.
 
 ## Resumo técnico e estado atual
