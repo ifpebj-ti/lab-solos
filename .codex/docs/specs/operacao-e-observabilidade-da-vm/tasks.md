@@ -31,7 +31,7 @@ Laboratório: `observability-load-lab.yml` no PR.
 
 ## T001 — Exportar logs do backend por OTLP
 
-- Status: pendente
+- Status: concluída
 - Issue: #559
 - Dependências: nenhuma
 - Paralela: sim
@@ -69,7 +69,7 @@ Laboratório: `observability-load-lab.yml` no PR.
 
 ## T002 — Adicionar Loki, pipeline de logs, `httpcheck` e rotação no overlay
 
-- Status: pendente
+- Status: concluída
 - Issue: #559
 - Dependências: nenhuma
 - Paralela: sim
@@ -150,7 +150,7 @@ As regras e a política estão fixadas por teste de contrato. A carga real no Gr
 
 ## T004 — Criar o overlay de gestão com o Portainer CE
 
-- Status: pendente
+- Status: concluída
 - Issue: #558
 - Dependências: nenhuma
 - Paralela: sim
@@ -184,6 +184,18 @@ O contrato garante a ausência de portas, a imagem fixada, os limites, a senha e
 
 - `python -m unittest discover -s .github/scripts/tests -p "test_management_stack.py" -v`
 - `docker compose --env-file .env.prod.example --env-file infra/management/.env.example -f docker-compose-prod.yml -f infra/management/compose.yml config --quiet`
+
+### Notas
+
+- Imagem fixada: `portainer/portainer-ce:2.45.5@sha256:5511b5ce4f5d40edc4cacb639e1e901cb13483caebbe921fd8b2818bfe556d6a` (mesmo digest da tag `lts`).
+- Saída do `--help` da imagem fixada (trecho):
+
+  ```text
+  --[no-]no-analytics        Disable Analytics in app (deprecated)
+  --admin-password-file=ADMIN-PASSWORD-FILE
+  ```
+
+  As duas flags existem; `--no-analytics` aparece como obsoleta, mas é aceita.
 
 ## T005 — Estender o laboratório da CI com Loki, `httpcheck` e alertas
 
@@ -343,3 +355,6 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
 |---|---|---|---|---|
+| 2026-12-12 | T001 | concluída | [evidencias/T001.md](./evidencias/T001.md) | Onda 1. |
+| 2026-12-12 | T002 | concluída | [evidencias/T002.md](./evidencias/T002.md) | Onda 1. Repasse do `Host` no `httpcheck` confirmado na prática. |
+| 2026-12-12 | T004 | concluída | [evidencias/T004.md](./evidencias/T004.md) | Onda 1. |
