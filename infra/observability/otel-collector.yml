@@ -5,6 +5,14 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
+  httpcheck:
+    collection_interval: 30s
+    targets:
+      - endpoint: http://backend:8080/health
+        method: GET
+        headers:
+          # O filtro AllowedHosts de produção só aceita o host público.
+          Host: labon.nmvr.me
 
 processors:
   memory_limiter:
@@ -41,6 +49,21 @@ processors:
         action: delete
       - key: http.request.body
         action: delete
+  attributes/httpcheck:
+    actions:
+      # Mantém uma única série por classe de status (httpcheck_status{http_status_class="2xx"}).
+      - key: http.status_code
+        action: delete
+  transform/redact-logs:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - 'replace_pattern(body, "(?i)Bearer\\s+[A-Za-z0-9._~+/=-]+", "[redigido]")'
+          - 'replace_pattern(body, "eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*", "[redigido]")'
+          - 'replace_pattern(body, "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[redigido]")'
+          - 'replace_pattern(body, "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b", "[redigido]")'
+          - 'replace_pattern(body, "(?i)(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}", "[redigido]")'
   batch:
     timeout: 5s
     send_batch_size: 512
@@ -55,6 +78,10 @@ exporters:
       enabled: false
   otlphttp/tempo:
     endpoint: http://tempo:4318
+    timeout: 5s
+  # O exportador acrescenta /v1/logs. Com Loki fora do ar o collector descarta após as tentativas.
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
     timeout: 5s
 
 extensions:
@@ -72,3 +99,11 @@ service:
       receivers: [otlp]
       processors: [memory_limiter, attributes/sanitize, batch]
       exporters: [otlphttp/tempo]
+    metrics/httpcheck:
+      receivers: [httpcheck]
+      processors: [attributes/httpcheck]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/sanitize, transform/redact-logs, batch]
+      exporters: [otlphttp/loki]

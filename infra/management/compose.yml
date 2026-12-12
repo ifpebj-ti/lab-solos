@@ -1,0 +1,42 @@
+# Overlay de gestão sobre docker-compose-prod.yml. Âncoras YAML não atravessam
+# arquivos do Compose, então o x-logging abaixo é próprio deste arquivo.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.5@sha256:5511b5ce4f5d40edc4cacb639e1e901cb13483caebbe921fd8b2818bfe556d6a
+    command:
+      - --admin-password-file=/run/secrets/portainer_admin_password
+      - --no-analytics
+    restart: unless-stopped
+    expose:
+      - "9443"
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    cpus: 0.25
+    logging: *default-logging
+    volumes:
+      # Risco aceito: o socket concede controle total do host (ver SECURITY.md).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    secrets:
+      - portainer_admin_password
+    networks:
+      - management
+
+networks:
+  management:
+    driver: bridge
+    internal: true
+
+volumes:
+  portainer_data:
+
+secrets:
+  portainer_admin_password:
+    file: ${PORTAINER_ADMIN_PASSWORD_FILE:?set PORTAINER_ADMIN_PASSWORD_FILE to the protected password file}

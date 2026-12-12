@@ -4,6 +4,8 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+- Exportar os logs do backend por OTLP com `service.name` próprio e buckets de latência em segundos, preparar o Loki com sanitização de dados sensíveis, medir a disponibilidade da API pelo `httpcheck` do Collector e criar o overlay de gestão com o Portainer CE, sem portas publicadas ([#558](https://github.com/ifpebj-ti/lab-solos/issues/558), [#559](https://github.com/ifpebj-ti/lab-solos/issues/559)).
+
 ## [2.11.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.11.0) — 2026-12-04
 
 - Incluir um exemplo preenchido em cada modelo de importação de materiais para mostrar o formato das datas e dos outros campos ([#532](https://github.com/ifpebj-ti/lab-solos/issues/532)).
