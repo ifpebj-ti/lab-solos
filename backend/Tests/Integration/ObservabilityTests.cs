@@ -215,10 +215,12 @@ public sealed class ObservabilityTests
     public async Task DurationHistogramExportsSecondBucketsInsteadOfDefaults()
     {
         // Porta livre escolhida pelo sistema, para o teste não colidir com outro processo na CI.
-        var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
+        int port;
+        using (var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+        {
+            probe.Start();
+            port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        }
         using var listener = new HttpListener();
         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
         listener.Start();
@@ -228,7 +230,10 @@ public sealed class ObservabilityTests
             while (listener.IsListening)
             {
                 HttpListenerContext context;
-                try { context = await listener.GetContextAsync(); } catch { return; }
+                // listener.Stop() encerra a espera com uma destas exceções.
+                try { context = await listener.GetContextAsync(); }
+                catch (HttpListenerException) { return; }
+                catch (ObjectDisposedException) { return; }
                 using var buffer = new MemoryStream();
                 await context.Request.InputStream.CopyToAsync(buffer);
                 received.Add((context.Request.Url!.AbsolutePath, buffer.ToArray()));
