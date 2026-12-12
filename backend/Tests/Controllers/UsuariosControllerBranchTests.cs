@@ -121,7 +121,7 @@ public sealed class UsuariosControllerBranchTests
 
         var result = await harness.Controller.ObterEmprestimosDosDependentes(5);
 
-        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<object>>(Assert.IsType<OkObjectResult>(result).Value));
+        Assert.Empty(Assert.IsType<IEnumerable<object>>(Assert.IsType<OkObjectResult>(result).Value, exactMatch: false));
         harness.UnitOfWork.VerifyGet(work => work.EmprestimoRepository, Times.Never);
     }
 

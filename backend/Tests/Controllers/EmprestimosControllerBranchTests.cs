@@ -47,8 +47,8 @@ public sealed class EmprestimosControllerBranchTests
 
         var result = await controller.ObterEmprestimosAprovadosUsuario(8);
 
-        var loans = Assert.IsAssignableFrom<IEnumerable<EmprestimoAcompanhamentoDTO>>(
-            Assert.IsType<OkObjectResult>(result).Value);
+        var loans = Assert.IsType<IEnumerable<EmprestimoAcompanhamentoDTO>>(
+            Assert.IsType<OkObjectResult>(result).Value, exactMatch: false);
         Assert.Empty(loans);
     }
 

@@ -78,9 +78,9 @@ internal static class ControllerTestSupport
 
     public static ProblemDetails AssertProblem(IActionResult result, int status)
     {
-        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
+        var objectResult = Assert.IsType<ObjectResult>(result, exactMatch: false);
         Assert.Equal(status, objectResult.StatusCode);
-        var problem = Assert.IsAssignableFrom<ProblemDetails>(objectResult.Value);
+        var problem = Assert.IsType<ProblemDetails>(objectResult.Value, exactMatch: false);
         Assert.Equal(status, problem.Status);
         return problem;
     }
