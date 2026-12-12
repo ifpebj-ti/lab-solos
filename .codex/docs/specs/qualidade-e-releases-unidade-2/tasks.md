@@ -468,7 +468,7 @@ Toda tag tem release ou consta na matriz pública. Nenhum rascunho permanece. O 
 
 ## T012 — Subir o gate geral para 90% e alinhar a documentação
 
-- Status: em andamento
+- Status: concluída
 - Issue: #557
 - Dependências: T001, T005, T007, T008, T010
 - Paralela: não
@@ -640,3 +640,4 @@ Risco comprovado na revisão da T015 e aprovado pelo usuário em 2026-12-12 como
 | 2026-12-11 | T015 | concluída | RED 9/12 falhas com o código original (`/status ""`, PATCH sem alterações, opção vazia extra), confirmado por mutação; GREEN modals 30/30 (2 execuções), suíte 1472 testes, `tsc` e `lint` ok; frontend 3464/3721 (93,09%); [evidências](evidencias/T015.md) | Revisor: APROVADO COM RESSALVAS. Risco fora da posse: duas cópias de `@radix-ui/react-focus-scope` (Dialog 1.1.7 × Select 1.1.16) causam estouro de pilha ao abrir o Select no modal (comprovado no jsdom; provável no navegador, não confirmado) — tarefa própria sugerida. Gatilho de status fora da lista fica em branco (decisão de produto). |
 | 2026-12-12 | T016 | concluída | `focus-scope` de 3 cópias para 1 (1.1.16); RED unitário com estouro de pilha e E2E por teclado falhando (clique já passava); GREEN E2E novo 2/2 (revisor 6/6), 1472 testes, lint/tsc/build ok, E2E `critical/` 16 e `ui` 238; cobertura 93,09%; [evidências](evidencias/T016.md) | Revisor: APROVADO COM RESSALVAS. Pendência ALTA preexistente (não é regressão): com a lista de status aberta, `Escape` ou clique no fundo fecha o modal, descarta a edição e deixa a página sem responder a cliques (`body` com `pointer-events: none`) até recarregar; causa provável `dismissable-layer` duplicado; aguarda decisão do usuário. |
 | 2026-12-12 | T012 | em andamento | Commits no ramo `chore/qualidade-e-releases-unidade-2` e [PR #564](https://github.com/ifpebj-ti/lab-solos/pull/564) para `develop`; wiki `Plano-de-Testes` publicada (`8749479`) com a pergunta aberta apontando para o PR | Falta: run do `container-ci.yml` com gate de 90% verde no PR e, após o merge, o run de referência em `develop` para substituir a medição local na wiki. |
+| 2026-12-12 | T012 | concluída | Container CI [#49011529728](https://github.com/ifpebj-ti/lab-solos/actions/runs/49011529728) (execução 358) em `develop` no merge do #564 (`ed8413d`): Coverage policy e Quality gate verdes com gate de 90%; backend 94,96% (3639/3832), frontend 93,09% (3464/3721); críticos 97,19%/92,59%; badges publicados; wiki `Plano-de-Testes` com o run de referência; [evidências](evidencias/T012.md) | Libera a T013, que espera os 10 primeiros runs de PR após o gate. |
