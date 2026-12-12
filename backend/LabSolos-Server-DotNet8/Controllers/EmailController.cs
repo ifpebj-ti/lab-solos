@@ -16,7 +16,7 @@ public class EmailController(
     ILogger<EmailController> logger) : ControllerBase
 {
     private const string NeutralRequestMessage =
-        "Se a conta estiver apta, enviaremos as instruÃ§Ãµes.";
+        "Se a conta estiver apta, enviaremos as instruções.";
 
     private readonly IEmailService _emailService = emailService;
     private readonly IPasswordResetService _passwordResetService = passwordResetService;
@@ -37,7 +37,7 @@ public class EmailController(
             _emailService.EnviarEmail(
                 para: para,
                 assunto: "Teste de E-mail",
-                corpo: "Este Ã© um e-mail de teste enviado pelo sistema.");
+                corpo: "Este é um e-mail de teste enviado pelo sistema.");
 
             return Ok("E-mail enviado com sucesso!");
         }
@@ -148,13 +148,13 @@ public class EmailController(
         };
         var message = code switch
         {
-            CredentialErrorCodes.ConfirmationMismatch => "A confirmaÃ§Ã£o da nova senha nÃ£o confere.",
-            CredentialErrorCodes.PasswordResetInvalid => "O cÃ³digo de redefiniÃ§Ã£o Ã© invÃ¡lido ou expirou.",
-            "password_required" => "A nova senha Ã© obrigatÃ³ria.",
+            CredentialErrorCodes.ConfirmationMismatch => "A confirmação da nova senha não confere.",
+            CredentialErrorCodes.PasswordResetInvalid => "O código de redefinição é inválido ou expirou.",
+            "password_required" => "A nova senha é obrigatória.",
             "password_too_short" => "A nova senha deve ter pelo menos 15 caracteres.",
-            "password_too_long" => "A nova senha deve ter no mÃ¡ximo 128 caracteres.",
-            "password_common" => "A nova senha Ã© muito comum.",
-            _ => "A nova senha Ã© invÃ¡lida."
+            "password_too_long" => "A nova senha deve ter no máximo 128 caracteres.",
+            "password_common" => "A nova senha é muito comum.",
+            _ => "A nova senha é inválida."
         };
         var details = new ValidationProblemDetails(new Dictionary<string, string[]>
         {
@@ -162,7 +162,7 @@ public class EmailController(
         })
         {
             Type = "https://httpstatuses.com/400",
-            Title = "NÃ£o foi possÃ­vel redefinir a senha.",
+            Title = "Não foi possível redefinir a senha.",
             Status = StatusCodes.Status400BadRequest
         };
 
@@ -178,7 +178,7 @@ public class EmailController(
         var details = new ProblemDetails
         {
             Type = "https://httpstatuses.com/409",
-            Title = "A credencial foi alterada por outra solicitaÃ§Ã£o.",
+            Title = "A credencial foi alterada por outra solicitação.",
             Status = StatusCodes.Status409Conflict
         };
         details.Extensions["code"] = CredentialErrorCodes.ConcurrencyConflict;

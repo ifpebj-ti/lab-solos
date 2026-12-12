@@ -45,7 +45,7 @@ describe('ItemButtonLink: contratos existentes', () => {
     expect(screen.getByRole('status')).toHaveTextContent(JSON.stringify({ id: 71 }));
   });
 
-  it('mantÃ©m destinos comuns sem query e preserva o state.id legado', () => {
+  it('mantém destinos comuns sem query e preserva o state.id legado', () => {
     render(
       <MemoryRouter>
         <ResponsiveTable label='SolicitaÃ§Ãµes' columns={[

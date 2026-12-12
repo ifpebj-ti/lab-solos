@@ -790,7 +790,7 @@ public sealed class CredentialService(
     }
 
     private static string FirstName(string fullName) =>
-        fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "UsuÃ¡rio";
+        fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Usuário";
 
     private CredentialChangeResult Failure(int userId, string code)
     {
