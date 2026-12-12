@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "quality": {
+    "status": "available",
+    "rating": "Good",
+    "capturedAt": "2026-12-11",
+    "commit": "b5712a2e930ebd35d3db489595a585527d168063",
+    "source": "https://github.com/ifpebj-ti/lab-solos/security/quality"
+  },
+  "vulnerabilities": {
+    "status": "unavailable"
+  },
+  "reason": "vulnerabilities: dependabot/alerts: query failed with exit code 1"
+}
