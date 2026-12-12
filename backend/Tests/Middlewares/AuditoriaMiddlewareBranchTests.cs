@@ -179,21 +179,34 @@ public sealed class AuditoriaMiddlewareBranchTests
         Assert.Null(Assert.Single(audit.Events).Event.ReferenciaRecurso);
     }
 
-    public static TheoryData<Exception> SecondaryAuditFailures() => new()
+    public static TheoryData<string> SecondaryAuditFailures() => new()
     {
-        new SyntheticDbException(),
-        new DbUpdateException("synthetic"),
-        new InvalidOperationException("synthetic"),
-        new TimeoutException("synthetic"),
-        new OperationCanceledException("synthetic"),
-        new ArgumentException("synthetic"),
-        new FormatException("synthetic")
+        nameof(SyntheticDbException),
+        nameof(DbUpdateException),
+        nameof(InvalidOperationException),
+        nameof(TimeoutException),
+        nameof(OperationCanceledException),
+        nameof(ArgumentException),
+        nameof(FormatException)
+    };
+
+    private static Exception CreateSecondaryAuditFailure(string failureType) => failureType switch
+    {
+        nameof(SyntheticDbException) => new SyntheticDbException(),
+        nameof(DbUpdateException) => new DbUpdateException("synthetic"),
+        nameof(InvalidOperationException) => new InvalidOperationException("synthetic"),
+        nameof(TimeoutException) => new TimeoutException("synthetic"),
+        nameof(OperationCanceledException) => new OperationCanceledException("synthetic"),
+        nameof(ArgumentException) => new ArgumentException("synthetic"),
+        nameof(FormatException) => new FormatException("synthetic"),
+        _ => throw new ArgumentOutOfRangeException(nameof(failureType), failureType, null)
     };
 
     [Theory]
     [MemberData(nameof(SecondaryAuditFailures))]
-    public async Task SecondaryAuditFailuresAreLoggedWithoutChangingThePipelineResult(Exception failure)
+    public async Task SecondaryAuditFailuresAreLoggedWithoutChangingThePipelineResult(string failureType)
     {
+        var failure = CreateSecondaryAuditFailure(failureType);
         var audit = new AuditRecorder { RecordFailure = failure, PurgeFailure = failure };
         var context = new DefaultHttpContext();
 

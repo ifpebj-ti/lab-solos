@@ -131,19 +131,26 @@ public sealed class DomainGuardBranchTests
         Assert.True(AuditoriaEventCatalog.ReferenciaSegura(new string('a', 64) + "\n"));
     }
 
-    public static TheoryData<AuditDetectionRule> InvalidDetectionRules => new()
+    public static TheoryData<string, int, AuditDetectionAxis, int, int, int> InvalidDetectionRules => new()
     {
-        new AuditDetectionRule(" ", 1, AuditDetectionAxis.Conta, TimeSpan.FromMinutes(1), 1, 1),
-        new AuditDetectionRule("regra", 0, AuditDetectionAxis.Conta, TimeSpan.FromMinutes(1), 1, 1),
-        new AuditDetectionRule("regra", 1, AuditDetectionAxis.Conta, TimeSpan.Zero, 1, 1),
-        new AuditDetectionRule("regra", 1, AuditDetectionAxis.Origem, TimeSpan.FromMinutes(1), 0, 1),
-        new AuditDetectionRule("regra", 1, AuditDetectionAxis.Origem, TimeSpan.FromMinutes(1), 1, 0)
+        { " ", 1, AuditDetectionAxis.Conta, 60, 1, 1 },
+        { "regra", 0, AuditDetectionAxis.Conta, 60, 1, 1 },
+        { "regra", 1, AuditDetectionAxis.Conta, 0, 1, 1 },
+        { "regra", 1, AuditDetectionAxis.Origem, 60, 0, 1 },
+        { "regra", 1, AuditDetectionAxis.Origem, 60, 1, 0 }
     };
 
     [Theory]
     [MemberData(nameof(InvalidDetectionRules))]
-    public void DetectionCatalogRejectsAnyInvalidRule(AuditDetectionRule rule)
+    public void DetectionCatalogRejectsAnyInvalidRule(
+        string name,
+        int second,
+        AuditDetectionAxis axis,
+        int windowSeconds,
+        int fifth,
+        int sixth)
     {
+        var rule = new AuditDetectionRule(name, second, axis, TimeSpan.FromSeconds(windowSeconds), fifth, sixth);
         var valid = new AuditDetectionRule("valida", 1, AuditDetectionAxis.Conta, TimeSpan.FromMinutes(1), 1, 2);
 
         Assert.Throws<ArgumentException>(() => new AuditDetectionService([valid, rule]));
