@@ -7,7 +7,11 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'check_critical_coverage.py'
+VERSIONED_POLICY = Path(__file__).resolve().parents[2] / 'quality' / 'coverage-policy.json'
 SHA = 'a' * 40
+
+def policy(critical=90, **overrides):
+    return {'schemaVersion': 1, 'branchesMinimumPercent': 80, 'criticalBranchesMinimumPercent': critical, **overrides}
 
 class CriticalCoverageTests(unittest.TestCase):
     def setUp(self):
@@ -23,14 +27,19 @@ class CriticalCoverageTests(unittest.TestCase):
             {'modulo':'backend','caminho':'backend/LabSolos-Server-DotNet8/Services/A.cs','fluxos':['F01'], 'testes':['t'], 'justificativa':'x'}]}
         self.front = {'frontend/src/a.ts': {'branches': {'covered': 90, 'total': 100}}}
         self.back = '<coverage><sources/><packages><package><classes><class filename="backend/LabSolos-Server-DotNet8/Services/A.cs"><lines><line number="1" branch="true" condition-coverage="90% (90/100)" /></lines></class></classes></package></packages></coverage>'
-    def run_check(self, *, front=None, back=None, change_identity=None):
+    def run_check(self, *, front=None, back=None, change_identity=None, coverage_policy=None):
         (self.root/'inventory.json').write_text(json.dumps(self.inv), encoding='utf8')
+        policy_arguments = []
+        if coverage_policy is not None:
+            policy_path = self.root / 'coverage-policy.json'
+            policy_path.write_text(coverage_policy if isinstance(coverage_policy, str) else json.dumps(coverage_policy), encoding='utf8')
+            policy_arguments = ['--policy', str(policy_path)]
         for name, content in [('front.json', json.dumps(self.front if front is None else front)), ('back.xml', self.back if back is None else back)]:
             data = content.encode('utf8'); (self.root/name).write_bytes(data)
             meta = {'sha':SHA, 'runId':123, 'runAttempt':1, 'sha256':hashlib.sha256(data).hexdigest()}
             if change_identity and name == 'back.xml': meta.update(change_identity)
             (self.root/(name+'.identity.json')).write_text(json.dumps(meta), encoding='utf8')
-        return subprocess.run([sys.executable, str(SCRIPT), '--root', str(self.root), '--inventory', str(self.root/'inventory.json'), '--frontend', str(self.root/'front.json'), '--backend', str(self.root/'back.xml'), '--sha', SHA, '--run-id','123','--run-attempt','1'], text=True, capture_output=True)
+        return subprocess.run([sys.executable, str(SCRIPT), '--root', str(self.root), '--inventory', str(self.root/'inventory.json'), '--frontend', str(self.root/'front.json'), '--backend', str(self.root/'back.xml'), '--sha', SHA, '--run-id','123','--run-attempt','1', *policy_arguments], text=True, capture_output=True)
     def test_exact_threshold_and_shared_flow_not_double_counted(self):
         r=self.run_check(); self.assertEqual(r.returncode,0,r.stderr); out=json.loads(r.stdout)
         self.assertEqual(out['modulos']['frontend']['branches'], {'covered':90,'total':100})
@@ -38,6 +47,23 @@ class CriticalCoverageTests(unittest.TestCase):
     def test_below_threshold_is_not_rounded_up(self):
         self.front['frontend/src/a.ts']['branches']={'covered':8999,'total':10000}
         self.assertEqual(self.run_check().returncode,1)
+    def test_versioned_policy_keeps_the_critical_gate_at_90(self):
+        versioned = json.loads(VERSIONED_POLICY.read_text(encoding='utf8'))
+        self.assertEqual(versioned['criticalBranchesMinimumPercent'], 90)
+        self.assertEqual(self.run_check(coverage_policy=versioned).returncode, 0)
+    def test_critical_threshold_comes_from_the_policy(self):
+        result = self.run_check(coverage_policy=policy(95))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.front['frontend/src/a.ts']['branches'] = {'covered': 85, 'total': 100}
+        self.back = self.back.replace('90% (90/100)', '85% (85/100)')
+        result = self.run_check(coverage_policy=policy(85))
+        self.assertEqual(result.returncode, 0, result.stderr)
+    def test_missing_or_invalid_policy_fails_closed(self):
+        for name, value in (('malformed', '{'), ('out-of-range', policy(69)), ('not-integer', policy(90.0)), ('missing-field', {'schemaVersion': 1, 'branchesMinimumPercent': 80})):
+            with self.subTest(case=name):
+                result = self.run_check(coverage_policy=value)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn('coverage policy invalid', result.stderr)
     def test_invalid_identity_and_digest_fail_closed(self):
         for change in ({'runAttempt':2},{'sha256':'0'*64},{'sha':'b'*40}):
             with self.subTest(change=change): self.assertEqual(self.run_check(change_identity=change).returncode,2)

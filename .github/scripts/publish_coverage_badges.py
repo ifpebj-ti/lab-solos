@@ -1,4 +1,9 @@
-"""Generate current coverage badges from matching frontend and backend reports."""
+"""Generate current coverage badges from matching frontend and backend reports.
+
+The branch badge turns red below branchesMinimumPercent from the versioned
+coverage policy (.github/quality/coverage-policy.json by default). An invalid
+policy exits with code 2 without writing badges.
+"""
 
 from __future__ import annotations
 
@@ -7,10 +12,18 @@ import html
 import json
 import os
 import re
+import sys
 import tempfile
 from fractions import Fraction
 from pathlib import Path
 from typing import NoReturn
+
+from coverage_policy import (
+    DEFAULT_POLICY_PATH,
+    CoveragePolicyError,
+    load_coverage_policy,
+    meets_minimum,
+)
 
 
 MODULES = ("frontend", "backend")
@@ -150,7 +163,9 @@ def _summarize_metric(
     }
 
 
-def _message(metric: str, result: dict[str, object]) -> tuple[str, str]:
+def _message(
+    metric: str, result: dict[str, object], minimum_percent: int
+) -> tuple[str, str]:
     if result["status"] != "available":
         return "indisponível", COLORS["unavailable"]
     percent = float(result["percent"])
@@ -161,7 +176,7 @@ def _message(metric: str, result: dict[str, object]) -> tuple[str, str]:
         total = int(result["total"])
         color = (
             COLORS["available-branches"]
-            if covered * 100 >= total * 70
+            if meets_minimum(covered, total, minimum_percent)
             else COLORS["below-threshold"]
         )
     return f"{percent:.2f}%", color
@@ -218,11 +233,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sha", required=True, help="full SHA of the trusted develop revision")
     parser.add_argument("--run-id", required=True, help="workflow run identifier")
     parser.add_argument("--run-attempt", type=int, required=True, help="workflow run attempt")
+    parser.add_argument(
+        "--policy",
+        type=Path,
+        default=DEFAULT_POLICY_PATH,
+        help="coverage policy JSON (default: .github/quality/coverage-policy.json)",
+    )
     args = parser.parse_args(argv)
     if not EXPECTED_SHA.fullmatch(args.sha):
         parser.error("--sha must be a full 40-character hexadecimal SHA")
     if not args.run_id.isdecimal() or args.run_attempt <= 0:
         parser.error("--run-id and --run-attempt must be positive decimal identifiers")
+    try:
+        minimum_percent = load_coverage_policy(args.policy).branches_minimum_percent
+    except CoveragePolicyError as error:
+        print(f"coverage policy invalid: {error}", file=sys.stderr)
+        return 2
 
     identity: dict[str, str | int] = {
         "sha": args.sha,
@@ -249,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args.output_directory.mkdir(parents=True, exist_ok=True)
         for metric in METRICS:
-            message, color = _message(metric, metric_results[metric])
+            message, color = _message(metric, metric_results[metric], minimum_percent)
             _write_atomically(
                 args.output_directory / f"coverage-{metric}.svg",
                 _svg_badge(f"coverage-{metric}", message, color),
@@ -260,8 +286,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"coverage badges {summary['status']}: "
-        f"lines={_message('lines', metric_results['lines'])[0]}, "
-        f"branches={_message('branches', metric_results['branches'])[0]}, "
+        f"lines={_message('lines', metric_results['lines'], minimum_percent)[0]}, "
+        f"branches={_message('branches', metric_results['branches'], minimum_percent)[0]}, "
         f"sha={args.sha} run_id={args.run_id} run_attempt={args.run_attempt}"
     )
     return 0

@@ -216,6 +216,18 @@ class ContainerCiWorkflowTests(unittest.TestCase):
         self.assertIn('"semgrep=$SEMgrep_RESULT"'.lower(), gate.lower())
         self.assertIn("coverage-gate", gate)
 
+    def test_workflow_quality_blocks_tracked_build_artifacts_before_the_gate(self) -> None:
+        workflow = self.job("workflow-quality")
+        command = "python -B .github/scripts/check_tracked_build_artifacts.py"
+
+        self.assertIn(f"        run: {command}", workflow.splitlines())
+        self.assertLess(
+            workflow.index(command),
+            workflow.index('python -m unittest discover -s .github/scripts/tests'),
+            "the cheap artifact check must fail fast, before the contract tests",
+        )
+        self.assertIn("- workflow-quality", self.job("quality-gate"))
+
     def test_quality_gate_requires_every_upstream_job_to_succeed(self) -> None:
         gate = self.job("quality-gate")
         self.assertIn("if: always()", gate)
@@ -381,6 +393,48 @@ class ContainerCiWorkflowTests(unittest.TestCase):
         )
         writable = [name for name, body in write_jobs if "contents: write" in body]
         self.assertEqual(writable, ["publish-coverage-badges"])
+
+    def test_quality_and_vulnerability_badges_are_published_with_minimum_permissions(
+        self,
+    ) -> None:
+        publisher = self.job("publish-coverage-badges")
+
+        self.assertRegex(
+            publisher,
+            r"(?m)^    permissions:\n      contents: write\n      security-events: read\n"
+            r"    concurrency:$",
+            "the publisher needs only contents: write and security-events: read",
+        )
+        jobs = re.findall(
+            r"(?ms)^  ([a-z][a-z0-9_-]+):\n(?P<body>.*?)(?=^  [a-z][a-z0-9_-]*:\n|\Z)",
+            self.workflow,
+        )
+        readers = [name for name, body in jobs if "security-events: read" in body]
+        self.assertEqual(readers, ["publish-coverage-badges"])
+        self.assertNotIn("security-events: read", self.workflow.split("jobs:", 1)[0])
+
+        generate = publisher.index("name: Generate quality and vulnerability badges")
+        update = publisher.index("name: Update the dedicated coverage branch")
+        self.assertLess(generate, update)
+        step = publisher[generate:update]
+        self.assertIn("if: always()", step)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", step)
+        self.assertIn("python -B .github/scripts/publish_quality_badges.py", step)
+        self.assertIn('--repository "$GITHUB_REPOSITORY"', step)
+        self.assertIn('--output-directory "$RUNNER_TEMP/coverage-badges"', step)
+        self.assertEqual(
+            publisher.count("GH_TOKEN"),
+            1,
+            "inside the publisher the token must be scoped to the badge generation step",
+        )
+        self.assertNotIn("github.token", publisher[update:])
+        self.assertNotRegex(self.workflow, r"(?i)echo[^\n]*(GH_TOKEN|github\.token)")
+
+        branch_update = publisher[update:]
+        for badge in ("quality.svg", "vulnerabilities.svg", "quality-summary.json"):
+            with self.subTest(badge=badge):
+                self.assertIn(f'cp "$badge_directory/{badge}" ./{badge}', branch_update)
+                self.assertRegex(branch_update, rf"(?m)^\s+git add -- .*\b{re.escape(badge)}")
 
 
 if __name__ == "__main__":
