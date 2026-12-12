@@ -14,7 +14,9 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using System.Net;
 using System.Security.Claims;
@@ -32,21 +34,7 @@ public partial class Program
 {
     private static void ConfigureServices(WebApplicationBuilder builder)
     {
-        if (builder.Configuration.GetValue<bool>("Observability:Enabled"))
-        {
-            var address = builder.Configuration["Observability:OtlpEndpoint"];
-            if (!Uri.TryCreate(address, UriKind.Absolute, out var endpoint) ||
-                endpoint.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(endpoint.UserInfo) ||
-                !string.IsNullOrEmpty(endpoint.Query) || !string.IsNullOrEmpty(endpoint.Fragment))
-                throw new InvalidOperationException("Observability:OtlpEndpoint must be an HTTP(S) endpoint without credentials or query.");
-            var tracesEndpoint = BuildOtlpSignalEndpoint(endpoint, "traces");
-            var metricsEndpoint = BuildOtlpSignalEndpoint(endpoint, "metrics");
-            builder.Services.AddOpenTelemetry()
-                .WithTracing(tracing => tracing.AddSource(ObservabilityMiddleware.SourceName)
-                    .AddOtlpExporter(options => { options.Endpoint = tracesEndpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }))
-                .WithMetrics(metrics => metrics.AddMeter(ObservabilityMiddleware.SourceName)
-                    .AddOtlpExporter(options => { options.Endpoint = metricsEndpoint; options.Protocol = OtlpExportProtocol.HttpProtobuf; }));
-        }
+        ConfigureObservability(builder.Services, builder.Logging, builder.Configuration);
 
         // Adicionar suporte para controladores
         builder.Services.AddControllers(options =>
@@ -145,11 +133,48 @@ public partial class Program
         }
     }
 
+    public static void ConfigureObservability(IServiceCollection services, ILoggingBuilder logging, IConfiguration configuration)
+    {
+        if (configuration.GetValue<bool>("Observability:Enabled"))
+        {
+            var address = configuration["Observability:OtlpEndpoint"];
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var endpoint) ||
+                endpoint.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(endpoint.UserInfo) ||
+                !string.IsNullOrEmpty(endpoint.Query) || !string.IsNullOrEmpty(endpoint.Fragment))
+                throw new InvalidOperationException("Observability:OtlpEndpoint must be an HTTP(S) endpoint without credentials or query.");
+            Uri SignalEndpoint(string signal) => BuildOtlpSignalEndpoint(endpoint, signal);
+            void ConfigureExporter(OtlpExporterOptions options, string signal)
+            {
+                options.Endpoint = SignalEndpoint(signal);
+                options.Protocol = OtlpExportProtocol.HttpProtobuf;
+            }
+            services.AddOpenTelemetry()
+                .ConfigureResource(resource => resource.AddService("labon-backend"))
+                .WithTracing(tracing => tracing.AddSource(ObservabilityMiddleware.SourceName)
+                    .AddOtlpExporter(options => ConfigureExporter(options, "traces")))
+                .WithMetrics(metrics => metrics.AddMeter(ObservabilityMiddleware.SourceName)
+                    .AddView("labon.http.duration", new ExplicitBucketHistogramConfiguration { Boundaries = HttpDurationBoundariesSeconds })
+                    .AddOtlpExporter(options => ConfigureExporter(options, "metrics")));
+
+            if (configuration.GetValue("Observability:Logs:Enabled", true))
+            {
+                logging.AddOpenTelemetry(options =>
+                {
+                    options.IncludeFormattedMessage = true;
+                    options.IncludeScopes = false;
+                    options.AddOtlpExporter(exporter => ConfigureExporter(exporter, "logs"));
+                });
+            }
+        }
+    }
+
+    private static readonly double[] HttpDurationBoundariesSeconds = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2.5, 5, 10];
+
     public static Uri BuildOtlpSignalEndpoint(Uri baseEndpoint, string signal)
     {
         ArgumentNullException.ThrowIfNull(baseEndpoint);
-        if (signal is not ("metrics" or "traces"))
-            throw new ArgumentOutOfRangeException(nameof(signal), "Only OTLP metrics and traces are configured.");
+        if (signal is not ("metrics" or "traces" or "logs"))
+            throw new ArgumentOutOfRangeException(nameof(signal), "Only OTLP metrics, traces and logs are configured.");
 
         var endpoint = new UriBuilder(baseEndpoint)
         {
