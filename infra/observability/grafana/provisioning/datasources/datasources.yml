@@ -14,3 +14,23 @@ datasources:
     access: proxy
     url: http://tempo:3200
     editable: false
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: labon-loki
+        filterByTraceID: true
+        tags:
+          - key: service.name
+            value: service_name
+  - name: LabOn Loki
+    uid: labon-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      derivedFields:
+        - name: trace_id
+          matcherType: label
+          matcherRegex: trace_id
+          url: "$${__value.raw}"
+          datasourceUid: labon-tempo
