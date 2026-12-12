@@ -1,8 +1,11 @@
 """Validate line and branch coverage reports for the same test run.
 
-The branch threshold is evaluated independently for the frontend and backend.
-Line coverage is printed for information and never changes the exit status.
-Exit codes: 0 passed, 1 below branch threshold, 2 invalid measurements/inputs.
+The branch threshold comes from branchesMinimumPercent in the versioned
+coverage policy (.github/quality/coverage-policy.json by default) and is
+evaluated independently for the frontend and backend. Line coverage is
+printed for information and never changes the exit status.
+Exit codes: 0 passed, 1 below branch threshold, 2 invalid policy,
+measurements or inputs.
 """
 
 from __future__ import annotations
@@ -12,8 +15,14 @@ import json
 from pathlib import Path
 from typing import NoReturn
 
+from coverage_policy import (
+    DEFAULT_POLICY_PATH,
+    CoveragePolicyError,
+    load_coverage_policy,
+    meets_minimum,
+)
 
-MINIMUM_PERCENT = 70
+
 MODULES = ("frontend", "backend")
 STATUS_LABELS = ("passed", "below threshold", "invalid measurement")
 
@@ -127,11 +136,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--run-attempt", type=int, required=True, help="expected positive run attempt"
     )
+    parser.add_argument(
+        "--policy",
+        type=Path,
+        default=DEFAULT_POLICY_PATH,
+        help="coverage policy JSON (default: .github/quality/coverage-policy.json)",
+    )
     args = parser.parse_args(argv)
     if not all(value.strip() for value in (args.sha, args.run_id)):
         parser.error("--sha and --run-id must be nonempty")
     if args.run_attempt <= 0:
         parser.error("--run-attempt must be positive")
+    try:
+        minimum_percent = load_coverage_policy(args.policy).branches_minimum_percent
+    except CoveragePolicyError as error:
+        print(f"coverage policy invalid: {error}")
+        return 2
 
     identity: dict[str, str | int] = {
         "sha": args.sha,
@@ -140,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     print(
         f"Coverage sha={args.sha} run_id={args.run_id} run_attempt={args.run_attempt} "
-        f"minimum branches={MINIMUM_PERCENT}%"
+        f"minimum branches={minimum_percent}%"
     )
 
     reports: dict[str, dict[str, object]] = {}
@@ -162,13 +182,13 @@ def main(argv: list[str] | None = None) -> int:
         lines = _format_coverage(*metrics["lines"])
         branches = _format_coverage(*metrics["branches"])
         branch_covered, branch_total = metrics["branches"]
-        if branch_covered * 100 < branch_total * MINIMUM_PERCENT:
+        if meets_minimum(branch_covered, branch_total, minimum_percent):
+            results[module] = (0, f"lines {lines}; branches {branches}")
+        else:
             results[module] = (
                 1,
-                f"lines {lines}; branches {branches}, minimum {MINIMUM_PERCENT}%",
+                f"lines {lines}; branches {branches}, minimum {minimum_percent}%",
             )
-        else:
-            results[module] = (0, f"lines {lines}; branches {branches}")
 
     for module in MODULES:
         status, details = results[module]

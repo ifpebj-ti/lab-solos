@@ -42,7 +42,7 @@ function renderItem(
 }
 
 describe('TableItemWithActions', () => {
-  it('transporta o ID no href e no clique para detalhes de usuÃ¡rio', () => {
+  it('transporta o ID no href e no clique para detalhes de usuário', () => {
     renderItem(['Ana Silva', 'Habilitado']);
 
     expect(screen.getByRole('link', { name: 'Abrir Ana Silva' })).toHaveAttribute(
@@ -54,7 +54,7 @@ describe('TableItemWithActions', () => {
     expect(screen.getByRole('status')).toHaveTextContent(JSON.stringify({ id: 17 }));
   });
 
-  it('mantÃ©m destinos comuns sem query e o state.id legado', () => {
+  it('mantém destinos comuns sem query e o state.id legado', () => {
     renderItem(['Ana Silva', 'Habilitado'], undefined, 'user-17', '/admin/users');
 
     expect(screen.getByRole('link', { name: 'Abrir Ana Silva' })).toHaveAttribute(

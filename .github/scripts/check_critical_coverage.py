@@ -3,7 +3,10 @@
 Each coverage input requires a sibling <name>.identity.json containing sha,
 runId, runAttempt and sha256 of the input bytes. The CI must create these
 sidecars in the producing jobs and supply the expected identity separately.
-Exit 0: both modules reach 90%; 1: below target; 2: invalid evidence.
+The target is criticalBranchesMinimumPercent from the versioned coverage
+policy (.github/quality/coverage-policy.json by default, currently 90%).
+Exit 0: both modules reach the target; 1: below target; 2: invalid policy
+or evidence.
 """
 from __future__ import annotations
 import argparse
@@ -13,6 +16,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
+
+from coverage_policy import DEFAULT_POLICY_PATH, load_coverage_policy, meets_minimum
 
 MODULES = ('frontend', 'backend')
 
@@ -180,8 +185,13 @@ def main():
     parser.add_argument('--sha', required=True)
     parser.add_argument('--run-id', type=int, required=True)
     parser.add_argument('--run-attempt', type=int, required=True)
+    parser.add_argument('--policy', type=Path, default=DEFAULT_POLICY_PATH)
     args = parser.parse_args()
     try:
+        try:
+            minimum_percent = load_coverage_policy(args.policy).critical_branches_minimum_percent
+        except ValueError as error:
+            raise ValueError(f'coverage policy invalid: {error}') from error
         if not re.fullmatch(r'[0-9a-f]{40}', args.sha) or args.run_id <= 0 or args.run_attempt <= 0:
             raise ValueError('invalid expected identity')
         root = args.root.resolve(strict=True)
@@ -208,7 +218,7 @@ def main():
             total = sum(results[x][1] for x in selected)
             if total <= 0:
                 raise ValueError(f'zero branch denominator: {module}')
-            passed &= covered * 100 >= total * 90
+            passed &= meets_minimum(covered, total, minimum_percent)
             modules[module] = {'branches': {'covered': covered, 'total': total}, 'percent': covered * 100 / total}
             for flow in flows:
                 flow_files = [x for x in selected if flow in files[x]['fluxos']]

@@ -426,6 +426,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      security-events: read
     concurrency:
       group: coverage-badges-develop
       cancel-in-progress: false
@@ -462,6 +463,16 @@ jobs:
           --run-id "$GITHUB_RUN_ID"
           --run-attempt "$GITHUB_RUN_ATTEMPT"
 
+      - name: Generate quality and vulnerability badges
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python -B .github/scripts/publish_quality_badges.py
+          --rating .github/quality/code-quality-rating.json
+          --repository "$GITHUB_REPOSITORY"
+          --output-directory "$RUNNER_TEMP/coverage-badges"
+
       - name: Update the dedicated coverage branch
         if: always()
         shell: bash
@@ -478,14 +489,17 @@ jobs:
           cp "$badge_directory/coverage-lines.svg" ./coverage-lines.svg
           cp "$badge_directory/coverage-branches.svg" ./coverage-branches.svg
           cp "$badge_directory/coverage-summary.json" ./coverage-summary.json
-          git add -- coverage-lines.svg coverage-branches.svg coverage-summary.json
+          cp "$badge_directory/quality.svg" ./quality.svg
+          cp "$badge_directory/vulnerabilities.svg" ./vulnerabilities.svg
+          cp "$badge_directory/quality-summary.json" ./quality-summary.json
+          git add -- coverage-lines.svg coverage-branches.svg coverage-summary.json quality.svg vulnerabilities.svg quality-summary.json
           if git diff --cached --quiet; then
-            echo "Coverage badges already match this develop run."
+            echo "Coverage, quality and vulnerability badges already match this develop run."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update coverage badges"
+          git commit -m "Update coverage, quality and vulnerability badges"
           git push origin HEAD:coverage
 
   semgrep:
@@ -779,6 +793,9 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12.14"
+
+      - name: Reject tracked build artifacts
+        run: python -B .github/scripts/check_tracked_build_artifacts.py
 
       - name: Install test dependency
         run: python -m pip install PyYAML==6.0.3

@@ -136,8 +136,8 @@ function RegisteredUsers() {
         ]);
       const blob = await pdf(
         <MyDocument
-          name={user?.nomeCompleto ? user.nomeCompleto : 'NÃ£o encontrado'}
-          nivel={user?.nivelUsuario ? user.nivelUsuario : 'NÃ£o encontrado'}
+          name={user?.nomeCompleto ? user.nomeCompleto : 'Não encontrado'}
+          nivel={user?.nivelUsuario ? user.nivelUsuario : 'Não encontrado'}
           data={currentData.map((currentUser) => [
             String(currentUser.nomeCompleto),
             String(currentUser.nivelUsuario),
@@ -145,10 +145,10 @@ function RegisteredUsers() {
             String(currentUser.status),
             String(currentUser.id),
           ])}
-          title='UsuÃ¡rios Cadastrados'
+          title='Usuários Cadastrados'
           columnWidths={columnWidthsExport}
           columns={columnsExport}
-          signer={user?.nomeCompleto ? user.nomeCompleto : 'NÃ£o encontrado'}
+          signer={user?.nomeCompleto ? user.nomeCompleto : 'Não encontrado'}
         />
       ).toBlob();
       FileSaver.saveAs(blob, 'usuarios_cadastrados.pdf');

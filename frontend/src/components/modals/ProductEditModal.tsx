@@ -62,6 +62,8 @@ const statusOptions = [
   },
 ];
 
+const STATUS_OPTION_VALUES = new Set(statusOptions.map((option) => option.value));
+
 interface Product {
   id: number;
   catmat?: string;
@@ -269,6 +271,10 @@ export default function ProductEditModal({
   };
 
   const handleStatusChange = (value: string) => {
+    // Dentro do <form>, o Radix Select espelha o valor num <select> nativo e
+    // emite '' quando o status carregado (ex.: Solicitado, Indefinido ou numérico)
+    // não tem opção. Só uma opção da lista altera o status; o original é mantido.
+    if (!STATUS_OPTION_VALUES.has(value)) return;
     setFieldValue('status', value);
   };
 
