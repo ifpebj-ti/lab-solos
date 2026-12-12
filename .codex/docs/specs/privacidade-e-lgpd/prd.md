@@ -3,7 +3,7 @@
 - Status: aprovado
 - Issue: #555
 - Responsável: Nathan
-- Atualizado em: 2026-12-10
+- Atualizado em: 2026-12-12
 - Validação de descoberta: confirmada
 
 ## Contexto e problema
@@ -12,7 +12,7 @@ O LabOn trata dados pessoais de Administradores, Mentores e Mentorados: nome, e-
 
 Hoje:
 
-- nenhuma das 22 páginas da wiki menciona LGPD;
+- nenhuma página de conteúdo da wiki menciona LGPD;
 - o cadastro (`CreateAccount.tsx`) diz "conforme nossa [Política de Privacidade]" em texto puro, sem link;
 - não existe rota pública de privacidade;
 - não existe procedimento documentado para solicitações de titulares;
@@ -111,7 +111,7 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 
 - Dado o cadastro ou o login
 - Quando a pessoa navega com Tab até o link de privacidade e pressiona Enter
-- Então a página `/privacidade` abre com foco no título, sem perder o cadastro em andamento (nova aba ou retorno preservado)
+- Então a página `/privacidade` abre com foco no título; no login, na mesma aba; no cadastro, em nova aba anunciada no nome do link, sem perder o formulário em andamento
 - Falha observável: o link não recebe foco, não abre o aviso ou o texto "[Política de Privacidade]" continua sem link
 
 ### CA-004 — Acessibilidade da página (RNF-001)
@@ -132,7 +132,7 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 
 - Dado o procedimento documentado
 - Quando a equipe ensaia uma solicitação fictícia de acesso e outra de correção
-- Então o registro mostra recebimento, identificação proporcional, encaminhamento, resposta dentro do prazo definido e encerramento, sem dados reais
+- Então o registro mostra recebimento, identificação proporcional, encaminhamento, resposta dentro do prazo definido no procedimento para aquele tipo de pedido e encerramento, sem dados reais
 - Falha observável: etapa sem responsável ou ensaio com dado pessoal real
 
 ### CA-007 — Bloqueio sem aprovação (RNF-002)
@@ -145,7 +145,7 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 ## Estratégia de validação
 
 - Testes de componente (Vitest + Testing Library) para os links e a página.
-- Teste de rotas públicas (`routes.test.tsx`, `intendedRoute.test.ts`).
+- Teste de rotas públicas (`routes.test.tsx`) e validador de cobertura de design (`check_design_coverage.py`).
 - Teste de contrato do nginx (`test_browser_security_policy.py`).
 - E2E Playwright do acesso anônimo e da navegação por teclado, com Axe.
 - Revisão documental do aviso contra o inventário.
@@ -160,11 +160,12 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 ## Suposições
 
 - O IFPE é o controlador e o canal da Controladoria aceita solicitações sobre o LabOn. Isso precisa ser confirmado pela aprovação (RF-001).
+- Prazos de resposta: a LGPD (Art. 19) prevê confirmação e acesso em formato simplificado imediatamente, ou declaração completa em até 15 dias do requerimento; para os demais direitos, o Art. 18, §5º, remete os prazos a regulamento, ainda sem prazo geral fixado. Como o IFPE é órgão público, o Art. 23, §3º, determina que prazos e procedimentos observem a legislação específica (Habeas Data, Lei 9.784/1999 e Lei de Acesso à Informação, usada pelo Fala.BR), que pode prevalecer sobre os 15 dias do Art. 19. O procedimento propõe um prazo por tipo de pedido, e a Controladoria confirma os prazos aplicáveis na aprovação.
 - Os prazos de retenção atuais no código (auditoria 365 dias, diagnóstico 30 dias, logs 10 MB × 3) serão aceitos como critérios iniciais e revistos pelo controlador.
 
 ## Perguntas abertas
 
-- Quem, nominalmente, aprova o aviso pelo IFPE (bloqueia T004 do plano, não o PRD).
+- Quem, nominalmente, aprova o aviso pelo IFPE (bloqueia a T002 do plano e, por consequência, a T004 e a T006; não bloqueia o PRD).
 
 ## Decisões da validação de descoberta
 

@@ -3,20 +3,21 @@
 - Status: planejado
 - PRD: [prd.md](./prd.md)
 - Especificação técnica: [techspec.md](./techspec.md)
-- Atualizado em: 2026-12-10
+- Atualizado em: 2026-12-12
 
-Leia o PRD e a especificação técnica antes de cada tarefa. Use somente dados sintéticos. Nenhuma chave, senha ou IP de operador entra no repositório.
+Leia o PRD e a especificação técnica antes de cada tarefa. Use somente dados sintéticos. Nenhuma chave, senha, OCID real ou IP de operador entra no repositório.
 
 ## Ondas de execução
 
 | Onda | Tarefas | Motivo de segurança do paralelismo |
 |---|---|---|
 | 1 | T001, T002, T004 | Backend, overlay de observabilidade e overlay de gestão têm arquivos distintos. |
-| 2 | T003, T005, T006 | Alertas, laboratório da CI e validação de CI/deploy têm posses distintas; dependem da onda 1. |
-| 3 | T007 | Ativação operacional no host publicado, sequencial e em janela combinada. |
-| 4 | T008 | Carga no ambiente publicado depois da observabilidade completa. |
+| 2 | T003, T006 | Alertas e validação de CI/deploy têm posses distintas; dependem da onda 1. |
+| 3 | T005 | O laboratório da CI verifica logs, `httpcheck` e alertas, então depende de T001, T002 e T003. |
+| 4 | T007 | Ativação operacional no host publicado, sequencial e em janela combinada. |
+| 5 | T008 | Carga no ambiente publicado depois da observabilidade completa. |
 
-Coordenação entre planos: `.github/workflows/container-ci.yml` e `.github/scripts/tests/test_container_ci_workflow.py` também são alvo de [qualidade-e-releases-unidade-2](../qualidade-e-releases-unidade-2/tasks.md) (issue #561 T009 e issue #556 T010). Não executar T006 em paralelo com essas tarefas.
+Coordenação entre planos: `.github/workflows/container-ci.yml` e `.github/scripts/tests/test_container_ci_workflow.py` foram alterados por [qualidade-e-releases-unidade-2](../qualidade-e-releases-unidade-2/tasks.md) (já integrada em `develop`). Partir sempre de `origin/develop` atualizado antes da T006.
 
 ## Validação comum
 
@@ -24,7 +25,7 @@ Na raiz:
 
 - `python -m unittest discover -s .github/scripts/tests -p "test_*.py" -v`
 - `dotnet test backend/Tests/Tests.csproj --filter FullyQualifiedName~Observability`
-- `docker compose -f docker-compose-prod.yml -f infra/observability/compose.yml -f infra/management/compose.yml config --quiet`, com variáveis de exemplo
+- `docker compose --env-file .env.prod.example --env-file infra/observability/.env.example --env-file infra/management/.env.example -f docker-compose-prod.yml -f infra/observability/compose.yml -f infra/management/compose.yml config --quiet`
 
 Laboratório: `observability-load-lab.yml` no PR.
 
@@ -39,20 +40,26 @@ Laboratório: `observability-load-lab.yml` no PR.
 
 ### Escopo
 
+- `ConfigureResource(r => r.AddService("labon-backend"))` no `AddOpenTelemetry()`.
 - `builder.Logging.AddOpenTelemetry` com exportador OTLP em `<endpoint>/v1/logs`, ativo quando `Observability:Enabled` e `Observability:Logs:Enabled` (padrão `true`).
-- `IncludeFormattedMessage` ativado e escopos desativados.
-- O console continua ativo.
+- `BuildOtlpSignalEndpoint` passa a aceitar `logs`.
+- `AddView` de `labon.http.duration` com buckets em segundos (techspec, "Backend"), incluindo 1,5.
+- `IncludeFormattedMessage` ativado e escopos desativados. O console continua ativo.
 
 ### Critérios de conclusão
 
 - O endpoint de logs termina em `/v1/logs`.
-- Com a flag em `false`, o provider não é registrado.
+- Com a flag de logs em `false`, o provider não é registrado.
+- O recurso tem `service.name = labon-backend`.
+- O histograma `labon.http.duration` usa os buckets em segundos; uma requisição de 0,2 s não cai no bucket `le="5"`.
 - Com o Collector indisponível, as requisições continuam funcionando.
 
 ### Plano TDD
 
-- RED: novos testes em `ObservabilityTests.cs` para o endpoint `/v1/logs`, o provider registrado e a flag desligada. Falham hoje.
-- GREEN: registro do logging OpenTelemetry e a flag.
+- RED:
+  - em `ObservabilityTests.cs`, `OtlpSignalEndpointRejectsUnknownSignals` (linha 31) usa `"logs"` como sinal desconhecido. **Mudança declarada:** trocar esse dado por um sinal realmente desconhecido (`"profiles"`) e acrescentar `logs` → `/v1/logs` aos casos válidos. O caso novo falha hoje;
+  - testes novos para o provider registrado, a flag desligada, o `service.name` e os buckets do histograma (com um `MeterListener` ou exportador em memória). Falham hoje.
+- GREEN: recurso, view do histograma, registro do logging OpenTelemetry e a flag.
 - REFACTOR: unificar a montagem dos três endpoints.
 
 ### Validação
@@ -60,48 +67,57 @@ Laboratório: `observability-load-lab.yml` no PR.
 - `dotnet test backend/Tests/Tests.csproj --filter FullyQualifiedName~ObservabilityTests`
 - `dotnet build backend/backend.sln --no-restore -c Release`
 
-## T002 — Adicionar o Loki, o pipeline de logs e a rotação no overlay
+## T002 — Adicionar Loki, pipeline de logs, `httpcheck` e rotação no overlay
 
 - Status: pendente
 - Issue: #559
 - Dependências: nenhuma
 - Paralela: sim
-- Requisitos: RF-003, RNF-002, RNF-003, RNF-004, CA-003, CA-005
-- Caminhos sob responsabilidade: `infra/observability/compose.yml`, `infra/observability/otel-collector.yml`, `infra/observability/loki.yml`, `infra/observability/tempo.yml`, `infra/observability/grafana/provisioning/datasources/**`, `infra/observability/README.md`, `.github/scripts/tests/test_observability_stack.py`
+- Requisitos: RF-003, RF-004, RNF-001, RNF-002, RNF-003, RNF-004, CA-003, CA-005
+- Caminhos sob responsabilidade: `infra/observability/compose.yml`, `infra/observability/.env.example`, `infra/observability/otel-collector.yml`, `infra/observability/loki.yml`, `infra/observability/grafana/provisioning/datasources/**`, `infra/observability/README.md`, `.github/scripts/tests/test_observability_stack.py`
 
 ### Escopo
 
 - Serviço `loki`:
-  - imagem fixada por versão e digest;
-  - limites de 256 MiB e 0,5 CPU;
-  - volume próprio;
-  - retenção de 168 h com compactor;
-  - sem `ports`.
+  - imagem `grafana/loki` 3.x fixada por versão e digest;
+  - limites de 256 MiB e 0,5 CPU, volume próprio, sem `ports`;
+  - **somente na rede `observability`**;
+  - `loki.yml` com `store: tsdb`, `schema: v13`, `allow_structured_metadata: true`, retenção de 168 h, `compactor.retention_enabled: true` e `delete_request_store: filesystem`.
 - Collector:
-  - pipeline `logs` com `transform/redact-logs` (e-mail, Bearer, JWT e IPs no `body`);
-  - exportador `otlphttp/loki`.
+  - pipeline `logs` com `transform/redact-logs` (e-mail, Bearer, JWT e IPs no `body`) e exportador `otlphttp/loki` em `http://loki:3100/otlp`;
+  - receptor `httpcheck` com alvo `http://backend:8080/health`, `collection_interval: 30s` e `headers: {Host: labon.nmvr.me}`, num pipeline `metrics/httpcheck` com `attributes/httpcheck` removendo `http.status_code`.
 - Grafana:
-  - datasource `labon-loki` com `derivedFields` para o Tempo;
-  - `tracesToLogsV2` no Tempo.
-- Âncora `x-logging` em todos os serviços do overlay.
-- README: ativação e reversão.
+  - datasource `labon-loki` com `derivedFields` (`matcherType: label`, `matcherRegex: trace_id`) para o Tempo;
+  - `tracesToLogsV2` no datasource do Tempo apontando para `labon-loki`, com `tags` mapeando `service.name` para `service_name`.
+- Serviço `backend` do overlay com `Observability__Logs__Enabled: ${OBSERVABILITY_LOGS_ENABLED:-false}` e `OBSERVABILITY_LOGS_ENABLED=false` em `infra/observability/.env.example` (ver "Fluxos e componentes" da techspec).
+- Âncora `x-logging` em todos os serviços do overlay, exceto o override `backend`.
+- README: ativação, ordem de chegada e reversão.
 
 ### Critérios de conclusão
 
-Os testes de contrato cobrem o pipeline, a sanitização, a retenção, a ausência de portas, os limites e a rotação.
+Os testes de contrato cobrem o pipeline, o `httpcheck`, a sanitização, a configuração do Loki, a rede, a ausência de portas, os limites e a rotação.
 
 ### Plano TDD
 
-- RED: em `test_observability_stack.py`, novos casos para o pipeline `logs`, o Loki fixado por digest sem `ports`, retenção ≤ 168 h, datasource com `derivedFields`, `logging` limitado em todos os serviços e o processador `transform/redact-logs` com os padrões. Falham hoje.
+- RED: em `test_observability_stack.py`, casos novos para:
+  - o pipeline `logs` e o processador `transform/redact-logs` com os padrões;
+  - o receptor `httpcheck` com o cabeçalho `Host`, no pipeline `metrics/httpcheck`, e o processador que remove `http.status_code`;
+  - a interpolação de `OBSERVABILITY_LOGS_ENABLED` com padrão `false` no override `backend`;
+  - Loki fixado por digest, sem `ports`, só na rede `observability`, com `tsdb`/`v13`, `allow_structured_metadata`, retenção ≤ 168 h e `delete_request_store`;
+  - datasource com `derivedFields` por `label`;
+  - `logging` limitado em todos os serviços, exceto `backend`;
+  - a porta 3100 na lista de portas que não podem ser publicadas.
+
+  Falham hoje.
 - GREEN: configuração.
-- REFACTOR: âncora única de recursos e logging.
+- REFACTOR: âncora única de recursos e logging no arquivo.
 
 ### Validação
 
 - `python -m unittest discover -s .github/scripts/tests -p "test_observability_stack.py" -v`
 - `docker run --rm -v "$PWD/infra/observability:/cfg" otel/opentelemetry-collector-contrib:0.166.0 validate --config /cfg/otel-collector.yml`
 
-## T003 — Provisionar as regras de alerta do Grafana
+## T003 — Provisionar as regras de alerta e a política de notificação
 
 - Status: pendente
 - Issue: #559
@@ -112,21 +128,25 @@ Os testes de contrato cobrem o pipeline, a sanitização, a retenção, a ausên
 
 ### Escopo
 
-`labon-alerts.yml` com as quatro regras da techspec (API indisponível, 5xx > 5%, p95 > 1,5 s, memória do host > 85%), pasta "LabOn", sem contact point externo. O `README.md` do diretório descreve as regras. A asserção "sem regras" de `test_observability_stack.py` é substituída.
+- `labon-alerts.yml` com as quatro regras da tabela da techspec (UID, consulta, limiar, `for`, `noDataState` e `execErrState`), pasta "LabOn", avaliação a cada 1 min.
+- `notification-policies.yml` e contact point `labon-sem-envio` sem destino real, para não cair no `grafana-default-email`.
+- `README.md` do diretório descrevendo as regras e o tempo esperado de disparo.
+- Remover de `test_observability_stack.py` a asserção "sem regras" (linha 90), substituída pelo teste novo.
 
 ### Critérios de conclusão
 
-As regras carregam no laboratório da CI sem erro. Os UIDs e as consultas estão fixados por teste.
+As regras e a política estão fixadas por teste de contrato. A carga real no Grafana é verificada pelo laboratório na T005.
 
 ### Plano TDD
 
-- RED: `test_observability_alerts.py` exige as quatro regras com UID, consulta, limiar e `for` esperados. Falha com o diretório vazio.
-- GREEN: arquivo de provisionamento.
-- REFACTOR: grupos por avaliação de intervalo.
+- RED: `test_observability_alerts.py` exige as quatro regras com os campos da tabela (inclusive o rótulo `http_response_status_code` e a consulta `httpcheck_status`) e a política sem destino real. Falha com o diretório vazio.
+- GREEN: arquivos de provisionamento.
+- REFACTOR: não se aplica.
 
 ### Validação
 
-- `python -m unittest discover -s .github/scripts/tests -p "test_observability_alerts.py" -v && python -m unittest discover -s .github/scripts/tests -p "test_observability_stack.py" -v`
+- `python -m unittest discover -s .github/scripts/tests -p "test_observability_alerts.py" -v`
+- `python -m unittest discover -s .github/scripts/tests -p "test_observability_stack.py" -v`
 
 ## T004 — Criar o overlay de gestão com o Portainer CE
 
@@ -142,54 +162,56 @@ As regras carregam no laboratório da CI sem erro. Os UIDs e as consultas estão
 - `infra/management/compose.yml`:
   - Portainer CE LTS fixado por digest;
   - rede `management` interna, `expose 9443` e sem `ports`;
-  - `mem_limit 192m`, `cpus 0.25`;
-  - `--admin-password-file` e `--no-analytics`;
-  - volume `portainer_data` e rotação de logs.
+  - `mem_limit 192m`, `cpus 0.25`, `no-new-privileges`;
+  - `--admin-password-file` e `--no-analytics`, depois de confirmar as flags no `--help` da imagem fixada (registrar a saída nas Notas; se não existirem, registrar a alternativa antes do GREEN);
+  - volume `portainer_data`;
+  - âncora `x-logging` própria (âncoras YAML não atravessam arquivos do Compose).
 - `infra/management/.env.example` com caminhos de segredo.
-- `infra/management/README.md` com o roteiro de túnel pelo OCI CLI (Bastion port-forwarding ou SSH direto), ativação e reversão.
+- `infra/management/README.md` com o roteiro de túnel da techspec: sessão SSH (Bastion gerenciado com `oci bastion session create-managed-ssh` ou SSH direto), `docker inspect` para o IP interno e `ssh -L`. Também ativação e reversão.
 - `SECURITY.md`: risco aceito do `docker.sock`.
 
 ### Critérios de conclusão
 
-O contrato garante a ausência de portas, a imagem fixada, os limites, a senha em arquivo e a rotação. O roteiro não contém chave, IP de operador nem OCID real.
+O contrato garante a ausência de portas, a imagem fixada, os limites, a senha em arquivo e a rotação. O roteiro não contém chave, IP de operador nem OCID real, e não usa *port forwarding* do Bastion.
 
 ### Plano TDD
 
-- RED: `test_management_stack.py` com os casos acima. Falha porque o diretório não existe.
+- RED: `test_management_stack.py` com os casos acima, incluindo a verificação de que o README não cita `create-port-forwarding`. Falha porque o diretório não existe.
 - GREEN: compose, exemplo de ambiente e README.
-- REFACTOR: reaproveitar a mesma âncora de logging do overlay de observabilidade.
+- REFACTOR: não se aplica.
 
 ### Validação
 
 - `python -m unittest discover -s .github/scripts/tests -p "test_management_stack.py" -v`
-- `docker compose -f docker-compose-prod.yml -f infra/management/compose.yml config --quiet`
+- `docker compose --env-file .env.prod.example --env-file infra/management/.env.example -f docker-compose-prod.yml -f infra/management/compose.yml config --quiet`
 
-## T005 — Estender o laboratório da CI com consulta ao Loki
+## T005 — Estender o laboratório da CI com Loki, `httpcheck` e alertas
 
 - Status: pendente
 - Issue: #559
-- Dependências: T001, T002
-- Paralela: sim
-- Requisitos: RF-003, RNF-003, CA-003
+- Dependências: T001, T002, T003
+- Paralela: não
+- Requisitos: RF-003, RF-004, RNF-003, CA-003, CA-004
 - Caminhos sob responsabilidade: `.github/scripts/run_observability_load_lab.py`, `.github/scripts/tests/test_observability_load_lab.py`, `docker-compose-observability-lab.yml`, `.github/workflows/observability-load-lab.yml`
 
 ### Escopo
 
-- O laboratório sobe o Loki.
-- Após a requisição sintética, consulta `query_range` pelo `trace_id` e exige ao menos uma linha.
-- Verifica que nenhuma linha contém o e-mail ou o token sintéticos.
-- O resumo sanitizado inclui a contagem de logs.
-- Limites de recursos do Loki no overlay do laboratório.
+- O laboratório sobe o Loki com os limites do overlay, liga os logs do backend (`OBSERVABILITY_LOGS_ENABLED=true`) e usa `AllowedHosts: labon.nmvr.me` no backend, como em produção, para provar que o `httpcheck` passa pelo filtro de host.
+- Após a requisição sintética, consulta `query_range` com `{service_name="labon-backend"} | trace_id="<id>"` e exige ao menos uma linha, sem o e-mail nem o token sintéticos.
+- Confere que `httpcheck_status{http_status_class="2xx"}` chega ao Prometheus com valor 1 e numa única série. Depois para o backend e confere que o valor vai a 0 em até 90 s; em seguida religa o backend.
+- Confere, pela API do Grafana, que as quatro regras de alerta foram carregadas sem erro.
+- Para o Loki e confirma que `/health` continua 200.
+- O resumo sanitizado inclui a contagem de logs e o estado das regras.
 
 ### Critérios de conclusão
 
-O workflow do laboratório passa no PR com a consulta ao Loki. Ele falha se o log não chegar ou se trouxer dado sensível.
+O workflow do laboratório passa no PR. Ele falha se o log não chegar, se trouxer dado sensível, se o `httpcheck` não aparecer, se não for a 0 com o backend parado, se alguma regra não carregar ou se o backend cair com o Loki parado.
 
 ### Plano TDD
 
-- RED: em `test_observability_load_lab.py`, casos para a consulta ao Loki (resposta vazia falha; resposta com e-mail sintético falha).
-- GREEN: implementação no runner.
-- REFACTOR: cliente HTTP comum entre Prometheus, Tempo e Loki no runner.
+- RED: em `test_observability_load_lab.py`, casos para resposta vazia do Loki, resposta com e-mail sintético, `httpcheck` ausente, `httpcheck` que continua em 1 com o backend parado, regra com erro de carga e `/health` diferente de 200 com o Loki parado. Todos devem falhar no runner atual.
+- GREEN: implementação no runner e no compose do laboratório.
+- REFACTOR: cliente HTTP comum entre Prometheus, Tempo, Loki e Grafana no runner.
 
 ### Validação
 
@@ -207,9 +229,9 @@ O workflow do laboratório passa no PR com a consulta ao Loki. Ele falha se o lo
 
 ### Escopo
 
-- Passos no `workflow-quality`:
-  - `docker compose ... config --quiet` com os três arquivos;
-  - `otelcol validate`.
+- Passos no job `workflow-quality` (não um job novo, para não mudar o `quality-gate`):
+  - `docker compose --env-file .env.prod.example --env-file infra/observability/.env.example --env-file infra/management/.env.example -f docker-compose-prod.yml -f infra/observability/compose.yml -f infra/management/compose.yml config --quiet`;
+  - `otelcol validate` com a imagem fixada.
 - `test_automatic_deployment.py`: o deploy nunca cita `loki` ou `portainer` e continua sem `--remove-orphans`.
 
 ### Critérios de conclusão
@@ -238,13 +260,13 @@ A CI falha com compose ou configuração do Collector inválidos. O deploy fica 
 
 ### Escopo
 
-Em janela combinada com o usuário e com autorização explícita, depois da release que contém T001 a T006:
+Em janela combinada com o usuário e com autorização explícita para cada passo no host, depois da release que contém T001 a T006:
 
 1. Medir a memória livre.
-2. Abrir o túnel pelo OCI CLI.
-3. Ativar o Loki, o Collector atualizado, o Grafana e o Portainer.
+2. Abrir a sessão SSH e o encaminhamento conforme o roteiro.
+3. Ativar Loki, o Collector atualizado e o Grafana; ligar os logs do backend (`OBSERVABILITY_LOGS_ENABLED=true` em `/opt/labon/infra/observability/.env`); ativar o Portainer. Todo `docker compose` no host usa os três `--env-file` da techspec ("Fluxos e componentes").
 4. Registrar o login no Portainer, a lista de contêineres e a consulta ao Loki por `trace_id`.
-5. Testar o alerta de indisponibilidade com o backend parado por até 2 minutos.
+5. Testar o alerta de indisponibilidade com o backend parado por até 5 minutos: registrar `Firing` e a volta a `Normal`.
 6. Fazer a varredura externa de portas.
 7. Observar um deploy automático preservando os serviços.
 8. Medir a memória depois.
@@ -253,7 +275,7 @@ O `infra/oci/README.md` registra a divergência entre o Terraform e o host publi
 
 ### Critérios de conclusão
 
-- Todos os CAs operacionais estão registrados com data, versão e capturas sanitizadas.
+- Todos os CAs operacionais registrados com data, versão e capturas sanitizadas.
 - Memória livre ≥ 15%; caso contrário, rollback registrado.
 
 ### Plano TDD
@@ -283,15 +305,19 @@ Ação operacional externa. O agente prepara os comandos e o usuário autoriza c
 
 ### Escopo
 
-- `P95_MS` opcional em `scenarios.js`.
+- `config.js`:
+  - `P95_MS` opcional;
+  - `summaryTrendStats` com `p(99)` e campo `p99_ms` no resumo;
+  - `MAX_REMOTE_VUS = 5` quando o destino não é local (`!local`);
+- `scenarios.js`: `summaryTrendStats` e `thresholds` em `options`, com os valores exportados por `config.js`.
 - Seção "Ambiente publicado" no README de carga.
 - Na janela autorizada:
   - criar uma conta sintética de Mentorado;
-  - rodar a rampa de 1, 3 e 5 VUs em `health` e `products` (≤ 120 s por execução);
+  - por cenário (`health` e `products`), três execuções independentes de 60 s com 1, 3 e 5 VUs;
   - registrar p95, p99 e erro;
   - analisar no Grafana (métricas, traces e logs);
   - remover a conta.
-- Revisar os limiares dos alertas com os dados obtidos.
+- Registrar em `evidencias/T008.md` a recomendação de limiares com os dados obtidos. O arquivo de alertas é da T003 e não muda nesta tarefa.
 
 ### Critérios de conclusão
 
@@ -299,14 +325,19 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 
 ### Plano TDD
 
-- RED: em `test_load_scenarios.py`, `P95_MS=500` deve gerar o threshold `http_req_duration` e a ausência da variável não deve gerá-lo. Falha hoje.
-- GREEN: limiar opcional e roteiro.
+- RED: em `test_load_scenarios.py`:
+  - `P95_MS=500` gera o threshold `http_req_duration` e a ausência da variável não gera;
+  - o resumo tem `p99_ms`;
+  - `ALLOW_REMOTE=yes` com `VUS=6` é rejeitado.
+
+  Falham hoje.
+- GREEN: limiar opcional, p99, teto remoto e roteiro.
 - REFACTOR: não se aplica.
 
 ### Validação
 
 - `python -m unittest discover -s .github/scripts/tests -p "test_load_scenarios.py" -v`
-- `k6 run -e BASE_URL=https://labon.nmvr.me -e ALLOW_REMOTE=yes -e SCENARIO=health -e VUS=1 -e DURATION=60s infra/testing/load/scenarios.js`
+- `k6 run -e BASE_URL=https://labon.nmvr.me -e ALLOW_REMOTE=yes -e SCENARIO=health -e VUS=1 -e DURATION_SECONDS=60 infra/testing/load/scenarios.js`
 
 ## Log de execução
 
