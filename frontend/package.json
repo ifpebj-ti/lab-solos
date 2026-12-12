@@ -87,6 +87,7 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
+    "@radix-ui/react-focus-scope": "1.1.16",
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.1"
     },
