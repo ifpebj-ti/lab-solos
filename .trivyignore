@@ -1,0 +1,8 @@
+# Exceções temporárias da política Trivy. Cada entrada precisa de data de
+# expiração (exp:AAAA-MM-DD) e de registro em docs/security/. Depois da data, o
+# Trivy volta a bloquear a vulnerabilidade automaticamente.
+
+# glibc da imagem mcr.microsoft.com/dotnet/aspnet:8.0.34-noble-chiseled-extra.
+# Corrigida no Ubuntu (2.39-0ubuntu8.13), sem imagem .NET republicada até
+# 12/12/2026. Ver docs/security/2026-12-12.md.
+CVE-2026-136270 exp:2027-01-11
