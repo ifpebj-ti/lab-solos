@@ -85,8 +85,8 @@ public static class DoubleEncodingDetector
                  directory is not null;
                  directory = directory.Parent)
             {
-                var candidate = Path.Combine(directory.FullName, projectDirectoryName);
-                if (File.Exists(Path.Combine(candidate, $"{projectDirectoryName}.csproj")))
+                var candidate = Path.Join(directory.FullName, projectDirectoryName);
+                if (File.Exists(Path.Join(candidate, $"{projectDirectoryName}.csproj")))
                 {
                     return candidate;
                 }

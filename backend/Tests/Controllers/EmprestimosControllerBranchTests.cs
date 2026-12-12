@@ -136,7 +136,7 @@ public sealed class EmprestimosControllerBranchTests
         if (nullPrincipal)
         {
             var request = new Mock<HttpContext>();
-            request.SetupGet(item => item.User).Returns((ClaimsPrincipal)null!);
+            request.SetupGet(item => item.User).Returns(default(ClaimsPrincipal)!);
             request.SetupGet(item => item.RequestServices)
                 .Returns(ControllerTestSupport.HttpContextFor().RequestServices);
             httpContext = request.Object;

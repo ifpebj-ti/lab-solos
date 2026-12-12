@@ -134,7 +134,7 @@ public sealed class RecoveryEncryptionKeyRingTests
     [Fact]
     public void DisposedKeyRingRejectsCopiesAndCanBeDisposedAgain()
     {
-        var keyRing = RecoveryEncryptionKeyRing.Load(
+        using var keyRing = RecoveryEncryptionKeyRing.Load(
             SecretFilePath,
             Reader(KeyFile(ActiveKeyId, (ActiveKeyId, ValidKey))));
 

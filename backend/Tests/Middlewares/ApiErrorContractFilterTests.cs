@@ -91,7 +91,7 @@ public sealed class ApiErrorContractFilterTests
     [Fact]
     public async Task PublicFieldsWithUnsupportedShapesAreIgnoredOrCopiedAsText()
     {
-        var payload = new { code = true, errors = "Texto de erro", retryAfter = (int?)null, field = new[] { "a" } };
+        var payload = new { code = true, errors = "Texto de erro", retryAfter = default(int?), field = new[] { "a" } };
         var (context, _) = await ExecuteAsync(
             "/api/emprestimos",
             new ObjectResult(payload) { StatusCode = 400 });

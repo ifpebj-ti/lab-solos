@@ -272,7 +272,7 @@ public sealed class ProdutosControllerImportacaoBranchTests
     }
 
     private static ImportacaoProdutosDTO Lote(params (int Linha, ProdutoImportadoDTO Produto)[] linhas) =>
-        new(linhas.Select(item => (LinhaImportacaoProdutoDTO?)new LinhaImportacaoProdutoDTO(item.Linha, item.Produto))
+        new(linhas.Select<(int Linha, ProdutoImportadoDTO Produto), LinhaImportacaoProdutoDTO?>(item => new LinhaImportacaoProdutoDTO(item.Linha, item.Produto))
             .ToList());
 
     private static ProdutoImportadoDTO Outro(

@@ -22,8 +22,8 @@ public sealed class ProductionSourceEncodingTests
     {
         var projectDirectory = DoubleEncodingDetector.LocateBackendProject(ProductionProject);
 
-        Assert.True(File.Exists(Path.Combine(projectDirectory, "Controllers", "EmailController.cs")));
-        Assert.True(File.Exists(Path.Combine(projectDirectory, "Services", "Security", "CredentialService.cs")));
+        Assert.True(File.Exists(Path.Join(projectDirectory, "Controllers", "EmailController.cs")));
+        Assert.True(File.Exists(Path.Join(projectDirectory, "Services", "Security", "CredentialService.cs")));
     }
 
     [Theory]
@@ -55,13 +55,13 @@ public sealed class ProductionSourceEncodingTests
         var root = Directory.CreateTempSubdirectory("encoding-scan-");
         try
         {
-            Directory.CreateDirectory(Path.Combine(root.FullName, "Controllers"));
-            Directory.CreateDirectory(Path.Combine(root.FullName, "obj"));
+            Directory.CreateDirectory(Path.Join(root.FullName, "Controllers"));
+            Directory.CreateDirectory(Path.Join(root.FullName, "obj"));
             File.WriteAllText(
-                Path.Combine(root.FullName, "Controllers", "Sample.cs"),
+                Path.Join(root.FullName, "Controllers", "Sample.cs"),
                 "// ok\r\nvar name = \"Usu\u00C3\u00A1rio\";\r\n");
             File.WriteAllText(
-                Path.Combine(root.FullName, "obj", "Generated.cs"),
+                Path.Join(root.FullName, "obj", "Generated.cs"),
                 "var ignored = \"Usu\u00C3\u00A1rio\";\n");
 
             var findings = DoubleEncodingDetector.FindInSources(root.FullName, "*.cs");

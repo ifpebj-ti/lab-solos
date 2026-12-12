@@ -71,7 +71,7 @@ public sealed class AuditoriaControllerBranchTests
     {
         var service = new Mock<IAuditoriaService>(MockBehavior.Strict);
         service.Setup(item => item.ReclassificarClassificacaoAsync(3, 7, 1, false, "Revisão sintética"))
-            .ReturnsAsync((AuditClassificationRevision?)null);
+            .ReturnsAsync(default(AuditClassificationRevision?));
         var controller = Controller("7", Policy(), service);
 
         var result = await controller.MarcarComoNaoSuspeito(3, Reclassification());
