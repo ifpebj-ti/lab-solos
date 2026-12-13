@@ -199,7 +199,7 @@ O contrato garante a ausência de portas, a imagem fixada, os limites, a senha e
 
 ## T005 — Estender o laboratório da CI com Loki, `httpcheck` e alertas
 
-- Status: pendente
+- Status: concluída
 - Issue: #559
 - Dependências: T001, T002, T003
 - Paralela: não
@@ -360,3 +360,4 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 | 2026-12-12 | T004 | concluída | [evidencias/T004.md](./evidencias/T004.md) | Onda 1. |
 | 2026-12-12 | T003 | concluída | [evidencias/T003.md](./evidencias/T003.md) | Onda 2. Regras carregadas num Grafana 13.3.2 descartável. |
 | 2026-12-12 | T006 | concluída | [evidencias/T006.md](./evidencias/T006.md) | Onda 2. |
+| 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Onda 3 (PR #569). Laboratório verde na CI; `AllowedHosts` do laboratório inclui `127.0.0.1` para o healthcheck e o k6. |
