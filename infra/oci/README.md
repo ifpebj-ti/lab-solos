@@ -201,6 +201,35 @@ O bootstrap atual usa `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD` somente quando 
 
 Uma instalação criada por `EnsureCreated` precisa seguir o procedimento de migração antes da primeira release com migrações EF. Faça backup, teste a restauração e compare o esquema completo com a baseline. Nunca trate o rollback de imagem como rollback de banco.
 
+## Divergência entre o Terraform e o host publicado
+
+Conferido em 2026-12-13, na T007 de `operacao-e-observabilidade-da-vm`. Reconciliar o Terraform fica para uma issue futura.
+
+| Item | Terraform (`main.tf`) | Host publicado |
+|---|---|---|
+| Instância | `labon-prod`, criada pelo `apply` | `labon-recovery-20261014`, criada fora do Terraform na recuperação de 2026-10-14 |
+| SSH na `labon-public-security-list` | Uma regra para `admin_cidr` | Regra para o IP do operador e regra extra para `10.42.1.156/32` (*SSH to production via recovery bastion*) |
+| 80/443 TCP e 443 UDP | Abertas para `0.0.0.0/0` | Iguais |
+| Bastion gerenciado | Não existe | Não existe |
+| `/opt/labon/infra/*` | Não gerenciado | Copiado manualmente; o atualizador só troca imagens |
+
+O `deploy-release.sh` não copia `infra/observability` nem `infra/management` para o host. Para mudar esses arquivos, siga estes passos:
+
+1. Faça backup de `/opt/labon/infra`.
+2. Copie as pastas da tag da release (por exemplo, `git archive <tag> infra/observability infra/management`).
+3. Preserve os `.env` existentes.
+4. Rode o `docker compose` com os três `--env-file` e os três `-f`.
+
+O atualizador recria só `db frontend backend proxy` e não usa `--remove-orphans`, então o Portainer, que fica num overlay próprio, é preservado.
+
+Quando o IP do operador mudar, a liberação de SSH é feita assim:
+
+1. Guarde uma cópia da security list.
+2. Inclua uma regra `/32` temporária.
+3. Restaure a lista ao final.
+
+Não amplie a origem para `0.0.0.0/0`.
+
 ## Limpeza
 
 Não execute `docker system prune`, `docker volume prune` nem remoção global de volumes na VM. Encerramento normal deve preservar os volumes. Qualquer descarte com `down --volumes` é exclusivo de um projeto de teste identificado e revisado; não é procedimento de operação OCI nem de recuperação.

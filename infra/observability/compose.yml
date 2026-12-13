@@ -29,7 +29,7 @@ services:
       - ALL
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m
-    mem_limit: 128m
+    mem_limit: 192m
     cpus: 0.25
     volumes:
       - ./infra/observability/otel-collector.yml:/etc/otelcol-contrib/config.yaml:ro
@@ -169,7 +169,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    mem_limit: 192m
+    mem_limit: 384m
     cpus: 0.50
     volumes:
       - grafana_data:/var/lib/grafana
