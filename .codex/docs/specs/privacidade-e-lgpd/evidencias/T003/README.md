@@ -1,6 +1,6 @@
 # T003 — Página pública /privacidade
 
-Dados fictícios apenas. O aviso (versão 1.0.0) ainda está com status "aguardando aprovação" (T002); a página reflete esse status e não substitui a aprovação institucional.
+Dados fictícios apenas. Validação técnica da página, não aprovação do texto. As capturas foram refeitas em 2026-12-13 com o aviso 1.1.0 (aprovado pelo responsável do projeto LabOn, sem manifestação da Controladoria do IFPE; ver T002). A primeira rodada, com a versão 1.0.0, mostrava "aguardando aprovação".
 
 ## RED (antes da implementação)
 

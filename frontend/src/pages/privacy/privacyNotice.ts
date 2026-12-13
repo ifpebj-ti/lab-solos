@@ -16,8 +16,11 @@ export interface PrivacySection {
  */
 export const PRIVACY_NOTICE = {
   title: 'Aviso de Privacidade do LabOn',
-  version: '1.0.0',
-  status: 'aguardando aprovação',
+  version: '1.1.0',
+  status:
+    'aprovado pelo responsável do projeto LabOn, sem manifestação da Controladoria do IFPE',
+  disclaimer:
+    'Este aviso é mantido pela equipe do projeto LabOn e foi aprovado pelo responsável do projeto (seção 8). Ele ainda não teve manifestação da Controladoria do IFPE.',
   versionDate: '2026-12-13',
   controller: 'Instituto Federal de Pernambuco (IFPE)',
   contactEmail: 'controladoria@reitoria.ifpe.edu.br',
@@ -46,6 +49,10 @@ export const PRIVACY_NOTICE = {
         {
           type: 'paragraph',
           text: 'Em ambos, escreva o assunto "Dados Pessoais – LGPD".',
+        },
+        {
+          type: 'paragraph',
+          text: 'Este aviso é mantido pela equipe do projeto LabOn. Ele ainda não teve manifestação da Controladoria do IFPE, que continua sendo o canal oficial do instituto para titulares de dados.',
         },
       ],
     },
@@ -194,7 +201,7 @@ export const PRIVACY_NOTICE = {
         },
         {
           type: 'paragraph',
-          text: 'Os prazos de resposta seguem a lei aplicável ao IFPE. Suposição: a Controladoria confirma esses prazos na aprovação.',
+          text: 'Os prazos de resposta seguem a lei aplicável ao IFPE. Para o que a lei não fixa, a equipe do projeto LabOn adota estes prazos, contados do recebimento do pedido: confirmação e acesso, de imediato em formato simplificado ou em até 15 dias com declaração completa; correção, em até 15 dias; eliminação ou anonimização, em até 30 dias. A Controladoria do IFPE ainda não se manifestou sobre eles. Se ela definir outros prazos ou procedimentos, valem os dela.',
         },
       ],
     },
@@ -205,16 +212,16 @@ export const PRIVACY_NOTICE = {
         {
           type: 'list',
           items: [
-            'Versão: 1.0.0',
-            'Status: aguardando aprovação',
+            'Versão: 1.1.0',
+            'Status: aprovado pelo responsável do projeto LabOn, sem manifestação da Controladoria do IFPE',
             'Data da versão: 2026-12-13',
-            'Aprovador: **[PENDENTE]** nome e cargo da pessoa autorizada pelo IFPE',
-            'Data da aprovação: a registrar na aprovação (T002)',
+            'Aprovador: Nathan, responsável pelo projeto LabOn (mantenedor do repositório)',
+            'Data da aprovação: 2026-12-13',
           ],
         },
         {
           type: 'paragraph',
-          text: 'O aviso só vale depois de preencher o aprovador e a data da aprovação e de trocar o status para "aprovado".',
+          text: 'O registro da aprovação, com o histórico de versões, está em `docs/privacidade/aprovacao.md`. Esta aprovação não substitui a manifestação da Controladoria do IFPE.',
         },
       ],
     },

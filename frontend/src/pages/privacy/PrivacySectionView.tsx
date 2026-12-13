@@ -33,7 +33,10 @@ function PrivacySectionView({ section }: { section: PrivacySection }) {
         return (
           <div
             key={index}
-            className='w-full overflow-x-auto rounded-md border border-borderMy'
+            role='region'
+            aria-label={`Tabela: ${block.headers.join(', ')}`}
+            tabIndex={0}
+            className='w-full overflow-x-auto rounded-md border border-borderMy focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas'
           >
             <table className='w-full min-w-[32rem] border-collapse text-left text-sm text-clt-1'>
               <thead className='bg-surface-selected text-clt-2'>

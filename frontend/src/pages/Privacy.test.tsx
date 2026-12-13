@@ -26,13 +26,23 @@ describe('Privacy', () => {
         name: 'Aviso de Privacidade do LabOn',
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(/Versão 1\.0\.0/)).toBeInTheDocument();
+    expect(screen.getByText(/Versão 1\.1\.0/)).toBeInTheDocument();
     expect(
       screen.getAllByText(/Instituto Federal de Pernambuco \(IFPE\)/).length
     ).toBeGreaterThan(0);
     expect(
       screen.getAllByText('controladoria@reitoria.ifpe.edu.br').length
     ).toBeGreaterThan(0);
+  });
+
+  it('informa que o aviso é mantido pela equipe e sem manifestação da Controladoria', () => {
+    renderPage();
+
+    const note = screen.getByRole('note');
+    expect(note).toHaveTextContent(/mantido pela equipe do projeto LabOn/);
+    expect(note).toHaveTextContent(
+      /ainda não teve manifestação da Controladoria do IFPE/
+    );
   });
 
   it('move o foco para o h1 ao montar', () => {

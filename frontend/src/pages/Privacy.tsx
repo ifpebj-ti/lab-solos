@@ -44,6 +44,12 @@ function Privacy() {
             Versão {PRIVACY_NOTICE.version} · {PRIVACY_NOTICE.versionDate} ·
             Status: {PRIVACY_NOTICE.status}
           </p>
+          <p
+            role='note'
+            className='rounded-md border border-borderMy bg-surface-selected p-3 text-sm text-clt-2'
+          >
+            {PRIVACY_NOTICE.disclaimer}
+          </p>
           <p className='text-sm text-clt-1'>
             Fonte institucional dos canais:{' '}
             <a

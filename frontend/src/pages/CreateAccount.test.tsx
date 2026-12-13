@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -459,5 +459,34 @@ describe('CreateAccount', () => {
         'Não foi possível concluir o cadastro com os dados informados.'
       )
     ).toBeVisible();
+  });
+
+  it('liga o aviso de privacidade em nova aba, junto ao aceite e nos termos', async () => {
+    renderCreateAccount();
+
+    const expectSafeNewTabLink = (link: HTMLElement) => {
+      expect(link).toHaveAttribute('href', '/privacidade');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    };
+
+    expectSafeNewTabLink(
+      screen.getByRole('link', {
+        name: 'Aviso de privacidade (abre em nova aba)',
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /termos e condições/i }));
+    const dialog = await screen.findByRole('dialog');
+
+    expectSafeNewTabLink(
+      within(dialog).getByRole('link', {
+        name: 'Aviso de privacidade (abre em nova aba)',
+      })
+    );
+    expect(dialog).not.toHaveTextContent('[Política de Privacidade]');
+    expect(dialog).not.toHaveTextContent('@discente');
+    expect(dialog).toHaveTextContent('controladoria@reitoria.ifpe.edu.br');
+    expect(dialog).toHaveTextContent('Dados Pessoais – LGPD');
   });
 });
