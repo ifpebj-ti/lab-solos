@@ -128,6 +128,12 @@ compose up -d db frontend backend proxy
                 self.assertNotIn("--remove-orphans", command)
                 self.assertTrue(command.endswith("db frontend backend proxy"))
 
+    def test_deploy_never_names_management_or_loki_services(self):
+        text = DEPLOY.read_text(encoding="utf-8").lower()
+        for name in ("loki", "portainer"):
+            with self.subTest(service=name):
+                self.assertNotIn(name, text)
+
     def test_observability_overlay_is_optional_and_fails_closed(self):
         text = DEPLOY.read_text(encoding="utf-8")
         self.assertIn(

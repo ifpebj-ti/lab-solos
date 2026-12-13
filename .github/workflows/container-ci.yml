@@ -825,6 +825,24 @@ jobs:
       - name: Validate manual source
         run: python .github/scripts/check_manual.py --source docs/manual
 
+      - name: Validate production compose with observability and management overlays
+        run: >-
+          docker compose
+          --env-file .env.prod.example
+          --env-file infra/observability/.env.example
+          --env-file infra/management/.env.example
+          -f docker-compose-prod.yml
+          -f infra/observability/compose.yml
+          -f infra/management/compose.yml
+          config --quiet
+
+      - name: Validate OpenTelemetry Collector configuration
+        run: >-
+          docker run --rm
+          -v "$PWD/infra/observability:/cfg"
+          otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+          validate --config /cfg/otel-collector.yml
+
       - name: Install actionlint 1.7.12
         env:
           GH_TOKEN: ${{ github.token }}
