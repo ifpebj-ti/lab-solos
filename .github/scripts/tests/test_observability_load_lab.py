@@ -276,6 +276,12 @@ class ObservabilityLoadLabTests(unittest.TestCase):
                 {"name": "application.request", "kind": "internal", "duration_ms": 0.2},
             ],
             "log_correlation_found": True,
+            "loki_log_count": 2,
+            "alert_rules": {uid: "loaded" for uid in (
+                "labon-api-indisponivel", "labon-taxa-5xx",
+                "labon-latencia-p95", "labon-memoria-host")},
+            "httpcheck_dropped_to_zero": True,
+            "backend_healthy_with_loki_stopped": True,
             "oci_vm_measurement": False,
         }
         runner.validate_report(report)
@@ -314,6 +320,13 @@ class ObservabilityLoadLabTests(unittest.TestCase):
                          runner._parse_k6_summary('aggregate only\n{"requests":12,"p95_ms":31.5,"error_rate":0}\n'))
         with self.assertRaises(runner.LabError):
             runner._parse_k6_summary('{"requests":12,"p95_ms":31.5,"error_rate":0,"token":"secret"}')
+        for field, bad in (("loki_log_count", 0), ("httpcheck_dropped_to_zero", False),
+                           ("backend_healthy_with_loki_stopped", False),
+                           ("alert_rules", {"labon-taxa-5xx": "loaded"})):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                invalid = copy.deepcopy(report)
+                invalid[field] = bad
+                runner.validate_report(invalid)
         with self.assertRaises(ValueError):
             unsafe = copy.deepcopy(report)
             unsafe["token"] = "synthetic-token"
@@ -546,6 +559,181 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertNotIn("trace-not-found-private-body", message)
         self.assertNotIn("private-id", message)
         self.assertNotIn("private-log-sentinel", message)
+
+    # ---- T005: Loki, httpcheck e regras de alerta ----
+
+    @staticmethod
+    def json_response(payload):
+        return (200, json.dumps(payload).encode("utf-8"), {})
+
+    @staticmethod
+    def loki_payload(*lines):
+        return {"status": "success", "data": {"resultType": "streams", "result": [
+            {"stream": {"service_name": "labon-backend"},
+             "values": [[str(1_000_000_000 + index), line] for index, line in enumerate(lines)]}
+        ] if lines else []}}
+
+    def test_lab_enables_backend_logs_and_restricts_allowed_hosts_like_production(self):
+        runner = self.load_runner()
+        environment = runner._compose_environment(Path("/tmp/password"))
+        self.assertEqual("true", environment["OBSERVABILITY_LOGS_ENABLED"])
+        backend = self.required_yaml(COMPOSE)["services"]["backend"]
+        allowed_hosts = backend["environment"]["AllowedHosts"].split(";")
+        self.assertIn("labon.nmvr.me", allowed_hosts)
+        self.assertNotIn("*", allowed_hosts)
+        self.assertIn("loki", runner.REQUIRED_COMPOSE_SERVICES)
+
+    def test_runner_sends_the_production_host_header_to_the_backend_only(self):
+        runner = self.load_runner()
+        response = mock.MagicMock()
+        response.status = 200
+        response.read.return_value = b"{}"
+        response.headers = {}
+        opener = mock.MagicMock()
+        opener.open.return_value.__enter__.return_value = response
+        with mock.patch.object(runner.urllib.request, "build_opener", return_value=opener):
+            runner._loopback_request("http://127.0.0.1:18080/health")
+            backend_request = opener.open.call_args.args[0]
+            runner._loopback_request("http://127.0.0.1:3000/api/health")
+            grafana_request = opener.open.call_args.args[0]
+        self.assertEqual("labon.nmvr.me", backend_request.get_header("Host"))
+        self.assertIsNone(grafana_request.get_header("Host"))
+
+    def test_loki_trace_logs_return_the_line_count_for_the_trace_query(self):
+        runner = self.load_runner()
+        trace_id = "c" * 32
+        with mock.patch.object(runner, "_loopback_request", return_value=self.json_response(
+                self.loki_payload("API request correlation [redigido]", "second line"))) as request:
+            count = runner._loki_trace_logs(trace_id, ["synthetic-token"], timeout_seconds=5)
+        self.assertEqual(2, count)
+        url = request.call_args.args[0]
+        self.assertTrue(url.startswith("http://127.0.0.1:3100/loki/api/v1/query_range?"))
+        query = runner.urllib.parse.parse_qs(runner.urllib.parse.urlparse(url).query)["query"][0]
+        self.assertEqual('{service_name="labon-backend"} | trace_id="' + trace_id + '"', query)
+
+    def test_loki_trace_logs_fail_when_loki_returns_no_line(self):
+        runner = self.load_runner()
+        clock = iter((0.0, 0.0, 3.0, 6.0))
+        with mock.patch.object(runner, "_loopback_request",
+                               return_value=self.json_response(self.loki_payload())), \
+             mock.patch.object(runner.time, "monotonic", side_effect=lambda: next(clock)), \
+             mock.patch.object(runner.time, "sleep"):
+            with self.assertRaisesRegex(runner.LabError, "no backend log line"):
+                runner._loki_trace_logs("c" * 32, [], timeout_seconds=5)
+
+    def test_loki_trace_logs_fail_on_synthetic_email_token_or_credential_shapes(self):
+        runner = self.load_runner()
+        leaks = (
+            runner.SEED_ADMIN_EMAIL,
+            "synthetic-token-value",
+            "contact synthetic.person@example.invalid",
+            "Authorization: Bearer abc.def.ghi",
+            "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl",
+        )
+        for leak in leaks:
+            with self.subTest(leak=leak[:12]):
+                with mock.patch.object(runner, "_loopback_request", return_value=self.json_response(
+                        self.loki_payload(f"API request correlation {leak}"))):
+                    with self.assertRaises(runner.LabError) as raised:
+                        runner._loki_trace_logs("c" * 32, ["synthetic-token-value"], timeout_seconds=5)
+                self.assertNotIn("synthetic-token-value", str(raised.exception))
+                self.assertNotIn("example.invalid", str(raised.exception))
+
+    @staticmethod
+    def httpcheck_series(value):
+        return [{"metric": {"http_status_class": "2xx"}, "value": [1.0, str(value)]}]
+
+    def run_failover(self, runner, series, *, restart_error=None):
+        clock = iter(float(i * 20) for i in range(1000))
+        with mock.patch.object(runner, "_prometheus_query", side_effect=series), \
+             mock.patch.object(runner, "_run") as run, \
+             mock.patch.object(runner, "_wait_for_http") as wait_for_http, \
+             mock.patch.object(runner.time, "monotonic", side_effect=lambda: next(clock)), \
+             mock.patch.object(runner.time, "sleep"):
+            try:
+                runner._verify_httpcheck_failover({})
+                error = None
+            except runner.LabError as raised:
+                error = raised
+        commands = [call.args[0][-2:] for call in run.call_args_list]
+        return error, commands, wait_for_http
+
+    def test_httpcheck_goes_to_zero_after_the_backend_stops_and_backend_is_restarted(self):
+        runner = self.load_runner()
+        series = [self.httpcheck_series(1), self.httpcheck_series(1), self.httpcheck_series(0)]
+        error, commands, wait_for_http = self.run_failover(runner, series)
+        self.assertIsNone(error)
+        self.assertEqual([["stop", "backend"], ["start", "backend"]], commands)
+        wait_for_http.assert_called_once()
+
+    def test_httpcheck_missing_series_fails_the_lab(self):
+        runner = self.load_runner()
+        error, commands, _ = self.run_failover(runner, [[]] * 40)
+        self.assertIsNotNone(error)
+        self.assertRegex(str(error), "httpcheck_status")
+        self.assertNotIn(["stop", "backend"], commands)
+
+    def test_httpcheck_with_more_than_one_series_fails_the_lab(self):
+        runner = self.load_runner()
+        duplicated = self.httpcheck_series(1) * 2
+        error, _, _ = self.run_failover(runner, [duplicated] * 5)
+        self.assertRegex(str(error), "more than one series")
+
+    def test_httpcheck_that_stays_up_with_the_backend_stopped_fails_and_restarts_backend(self):
+        runner = self.load_runner()
+        error, commands, wait_for_http = self.run_failover(
+            runner, [self.httpcheck_series(1)] * 60)
+        self.assertIsNotNone(error)
+        self.assertRegex(str(error), "did not reach 0")
+        self.assertEqual([["stop", "backend"], ["start", "backend"]], commands)
+        wait_for_http.assert_called_once()
+
+    def alert_rules_payload(self, *, missing=None, provenance="file"):
+        uids = ("labon-api-indisponivel", "labon-taxa-5xx", "labon-latencia-p95", "labon-memoria-host")
+        return [{"uid": uid, "title": uid, "provenance": provenance} for uid in uids if uid != missing]
+
+    def test_alert_rules_are_loaded_from_files_without_error(self):
+        runner = self.load_runner()
+        with mock.patch.object(runner, "_loopback_request",
+                               return_value=self.json_response(self.alert_rules_payload())) as request:
+            states = runner._verify_alert_rules("synthetic-password")
+        self.assertEqual({"labon-api-indisponivel": "loaded", "labon-taxa-5xx": "loaded",
+                          "labon-latencia-p95": "loaded", "labon-memoria-host": "loaded"}, states)
+        self.assertEqual("http://127.0.0.1:3000/api/v1/provisioning/alert-rules",
+                         request.call_args.args[0])
+        self.assertEqual(("admin", "synthetic-password"), request.call_args.kwargs["auth"])
+
+    def test_alert_rule_that_failed_to_load_or_is_not_file_provisioned_fails_the_lab(self):
+        runner = self.load_runner()
+        for name, payload in (
+            ("missing", self.alert_rules_payload(missing="labon-latencia-p95")),
+            ("api-provenance", self.alert_rules_payload(provenance="api")),
+            ("empty", []),
+        ):
+            with self.subTest(case=name):
+                with mock.patch.object(runner, "_loopback_request",
+                                       return_value=self.json_response(payload)):
+                    with self.assertRaisesRegex(runner.LabError, "alert rule"):
+                        runner._verify_alert_rules("synthetic-password")
+
+    def test_backend_health_stays_200_with_loki_stopped(self):
+        runner = self.load_runner()
+        with mock.patch.object(runner, "_run") as run, \
+             mock.patch.object(runner.time, "sleep"), \
+             mock.patch.object(runner, "_loopback_request",
+                               return_value=(200, b"Healthy", {})) as request:
+            runner._verify_backend_survives_loki_outage({})
+        self.assertEqual(["stop", "loki"], run.call_args.args[0][-2:])
+        self.assertTrue(all(call.args[0].startswith("http://127.0.0.1:18080/")
+                            for call in request.call_args_list))
+        self.assertTrue(any(call.args[0].endswith("/health") for call in request.call_args_list))
+
+    def test_backend_health_other_than_200_with_loki_stopped_fails_the_lab(self):
+        runner = self.load_runner()
+        with mock.patch.object(runner, "_run"), mock.patch.object(runner.time, "sleep"), \
+             mock.patch.object(runner, "_loopback_request", return_value=(503, b"", {})):
+            with self.assertRaisesRegex(runner.LabError, "status 503"):
+                runner._verify_backend_survives_loki_outage({})
 
     @staticmethod
     def load_runner():

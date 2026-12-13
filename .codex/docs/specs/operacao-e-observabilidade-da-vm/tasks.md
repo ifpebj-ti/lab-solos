@@ -199,7 +199,7 @@ O contrato garante a ausência de portas, a imagem fixada, os limites, a senha e
 
 ## T005 — Estender o laboratório da CI com Loki, `httpcheck` e alertas
 
-- Status: pendente
+- Status: concluída
 - Issue: #559
 - Dependências: T001, T002, T003
 - Paralela: não
@@ -263,7 +263,7 @@ A CI falha com compose ou configuração do Collector inválidos. O deploy fica 
 
 ## T007 — Ativar no host publicado e registrar a operação
 
-- Status: pendente
+- Status: em andamento
 - Issue: #558
 - Dependências: T003, T004, T005, T006
 - Paralela: não
@@ -305,6 +305,8 @@ O `infra/oci/README.md` registra a divergência entre o Terraform e o host publi
 ### Notas
 
 Ação operacional externa. O agente prepara os comandos e o usuário autoriza cada passo no host.
+
+Ativação feita em 2026-12-13 na 2.12.0 ([evidências](./evidencias/T007.md)): Loki, logs do backend, `httpcheck`, alertas (`Firing` → `Normal`) e Portainer ativos; portas e memória (71% livre) conferidas. Login no Portainer feito pelo usuário e registrado. Faltam as capturas sanitizadas pela interface (senhas com o usuário) e a observação do primeiro deploy automático real, na próxima release.
 
 ## T008 — Executar a carga controlada no ambiente publicado
 
@@ -360,3 +362,5 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 | 2026-12-12 | T004 | concluída | [evidencias/T004.md](./evidencias/T004.md) | Onda 1. |
 | 2026-12-12 | T003 | concluída | [evidencias/T003.md](./evidencias/T003.md) | Onda 2. Regras carregadas num Grafana 13.3.2 descartável. |
 | 2026-12-12 | T006 | concluída | [evidencias/T006.md](./evidencias/T006.md) | Onda 2. |
+| 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Onda 3 (PR #569). Laboratório verde na CI; `AllowedHosts` do laboratório inclui `127.0.0.1` para o healthcheck e o k6. |
+| 2026-12-13 | T007 | em andamento | [evidencias/T007.md](./evidencias/T007.md) | Ativação no host na 2.12.0. Login no Portainer registrado. Pendentes: capturas pela interface; deploy automático real. |

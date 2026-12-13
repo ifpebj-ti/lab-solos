@@ -224,3 +224,64 @@ test.describe('status no modal de edição de produto — T016', () => {
     expect(modal.pageErrors).toEqual([]);
   });
 });
+
+test.describe('fechar a lista de status sem fechar o modal — #563', () => {
+  test.setTimeout(180_000);
+
+  const editLocation = async (modal: Awaited<ReturnType<typeof openEditModal>>) => {
+    const location = modal.dialog.locator('#localizacaoProduto');
+    await location.fill('Prateleira editada #563');
+    return location;
+  };
+
+  const expectOnlyListClosed = async (
+    modal: Awaited<ReturnType<typeof openEditModal>>,
+    page: Page
+  ) => {
+    await expect(modal.listbox).toHaveCount(0);
+    await expect(modal.dialog).toBeVisible();
+    await expect(modal.dialog.locator('#localizacaoProduto')).toHaveValue(
+      'Prateleira editada #563'
+    );
+    // Um clique real em outro controle do modal só funciona se ele responde.
+    await modal.dialog.locator('#nomeProduto').click();
+    await expect(modal.dialog.locator('#nomeProduto')).toBeFocused();
+
+    // Ao fechar o modal, a página não pode ficar travada (pointer-events: none).
+    await modal.dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(modal.dialog).toBeHidden();
+    expect(
+      await page.evaluate(() => document.body.style.pointerEvents)
+    ).not.toBe('none');
+    await page.getByRole('button', { name: 'Editar Produto' }).click();
+    await expect(modal.dialog).toBeVisible();
+  };
+
+  test('Escape pelo teclado fecha só a lista', async ({ page, request }) => {
+    const modal = await openEditModal(page, request, 'esc-teclado');
+    await editLocation(modal);
+
+    await modal.statusTrigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(modal.listbox).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expectOnlyListClosed(modal, page);
+    expect(modal.pageErrors).toEqual([]);
+  });
+
+  test('clique no fundo escurecido fecha só a lista', async ({
+    page,
+    request,
+  }) => {
+    const modal = await openEditModal(page, request, 'fora-clique');
+    await editLocation(modal);
+
+    await modal.statusTrigger.click();
+    await expect(modal.listbox).toBeVisible();
+    await page.mouse.click(5, 5);
+
+    await expectOnlyListClosed(modal, page);
+    expect(modal.pageErrors).toEqual([]);
+  });
+});

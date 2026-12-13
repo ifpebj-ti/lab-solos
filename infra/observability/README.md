@@ -10,7 +10,7 @@ Antes de ativar, confirme o domínio público em uso, compare seus registros DNS
 
 O Compose restringe Grafana a 127.0.0.1:3000; Prometheus, Tempo, node-exporter e as portas OTLP/Prometheus do collector não são publicadas no host. Na VM OCI validada em 2026-12-03, a publicação em loopback estava definida na configuração, mas não havia listener de host em runtime; Grafana ficou somente na rede Docker interna e foi acessado por túnel SSH ao IP interno atual do container. Nunca exponha esses serviços em interface pública.
 
-O node-exporter roda sem privilégios, com capabilities removidas, filesystem de contêiner somente leitura e mounts de `/proc`, `/sys` e `/` do host em leitura. Não monta o socket do Docker. O perfil define limites de memória total de aproximadamente 800 MiB e CPU total de 1,85 núcleo. Isso é um teto de configuração, não uma medição de consumo ou prova de que a VM tem capacidade disponível. Confirme memória e disco antes de ativar o overlay.
+O node-exporter roda sem privilégios, com capabilities removidas, filesystem de contêiner somente leitura e mounts de `/proc`, `/sys` e `/` do host em leitura. Não monta o socket do Docker. O perfil define limites de memória total de aproximadamente 1,3 GiB (1312 MiB, com 192 MiB para o Collector e 384 MiB para o Grafana) e CPU total de 1,85 núcleo. Isso é um teto de configuração, não uma medição de consumo ou prova de que a VM tem capacidade disponível. Confirme memória e disco antes de ativar o overlay.
 
 ## Preparar segredo e configuração
 
