@@ -105,7 +105,7 @@ Ação externa e humana; o agente só prepara o pedido e registra a resposta. A 
 
 ## T003 — Criar a página pública /privacidade
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: T001
 - Paralela: sim
@@ -266,3 +266,4 @@ A partir da Home, um clique chega à página. O conteúdo coincide com o aviso a
 |---|---|---|---|---|
 | 2026-12-13 | T001 | concluída | [evidencias/T001.md](./evidencias/T001.md) | Aviso 1.0.0, aguardando aprovação; único `[PENDENTE]` no bloco de aprovação. |
 | 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Prazos de correção (15 dias) e exclusão/anonimização (30 dias) são proposta para a T002. |
+| 2026-12-13 | T003 | concluída | [evidencias/T003/README.md](./evidencias/T003/README.md) | Só em branch (`feat/privacidade-pagina`), sem PR: integra junto com a T004 depois da T002. |
