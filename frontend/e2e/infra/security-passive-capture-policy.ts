@@ -1503,6 +1503,8 @@ export type PausedBinaryResponseSnapshot = {
   requestHeaders: Record<string, string>;
   responseHeaders: CaptureHeader[];
   postData?: string;
+  /** True when CDP expects a binary body that `Fetch.getResponseBody` reads at pause time. */
+  binary?: boolean;
   /** Epoch milliseconds of the request start (CDP `wallTime` of the same network request). */
   startTimeMs?: number;
 };
@@ -1621,31 +1623,38 @@ function pausedResponseRequestUrl(
   }
 }
 
-function hasValidPausedStatus(status: number): boolean {
+function hasValidPausedStatus(status: number, allowEmptyBody: boolean) {
   return (
     Number.isSafeInteger(status) &&
     status >= 200 &&
     status <= 599 &&
-    status !== 204 &&
-    status !== 304
+    (allowEmptyBody || (status !== 204 && status !== 304))
   );
 }
 
 function isPausedBodyComplete(
-  headers: CaptureHeader[],
-  body: Buffer | undefined
-): body is Buffer {
-  if (!Buffer.isBuffer(body) || body.length === 0) return false;
-  const contentLength = headerValue(headers, 'content-length');
+  snapshot: PausedBinaryResponseSnapshot,
+  body: Buffer
+): boolean {
+  const headers = snapshot.responseHeaders;
+  const contentLength = headerValue(headers, 'content-length')?.trim();
+  if (body.length === 0) {
+    const bodylessByDefinition =
+      snapshot.method.toUpperCase() === 'HEAD' ||
+      snapshot.status === 204 ||
+      snapshot.status === 304;
+    return (
+      bodylessByDefinition ||
+      contentLength === undefined ||
+      /^0+$/.test(contentLength)
+    );
+  }
   const contentEncoding = headerValue(headers, 'content-encoding');
   const encoded =
     contentEncoding !== undefined &&
     contentEncoding.trim().toLowerCase() !== 'identity';
   if (contentLength === undefined || encoded) return true;
-  return (
-    /^\d+$/.test(contentLength.trim()) &&
-    Number(contentLength.trim()) === body.length
-  );
+  return /^\d+$/.test(contentLength) && Number(contentLength) === body.length;
 }
 
 function pausedResponseStartedAt(
@@ -1659,14 +1668,19 @@ function pausedResponseStartedAt(
 function checkPausedResponse(
   snapshot: PausedBinaryResponseSnapshot,
   body: Buffer | undefined,
-  allowedOrigin: string
+  allowedOrigin: string,
+  allowEmptyBody: boolean
 ): PausedResponseFailureReason | undefined {
   if (!pausedResponseRequestUrl(snapshot, allowedOrigin)) {
     return 'invalid_request';
   }
-  if (!hasValidPausedStatus(snapshot.status)) return 'invalid_status';
-  if (!Buffer.isBuffer(body) || body.length === 0) return 'body_unavailable';
-  if (!isPausedBodyComplete(snapshot.responseHeaders, body)) {
+  if (!hasValidPausedStatus(snapshot.status, allowEmptyBody)) {
+    return 'invalid_status';
+  }
+  if (!Buffer.isBuffer(body) || (body.length === 0 && !allowEmptyBody)) {
+    return 'body_unavailable';
+  }
+  if (!isPausedBodyComplete(snapshot, body)) {
     return 'body_incomplete';
   }
   if (!pausedResponseStartedAt(snapshot.startTimeMs)) {
@@ -1713,9 +1727,18 @@ function pausedResponsePostData(
 export function reconstructHarEntryFromPausedResponse(
   snapshot: PausedBinaryResponseSnapshot,
   body: Buffer | undefined,
-  allowedOrigin: string
+  allowedOrigin: string,
+  options: {
+    /** Only for responses HTTP defines as bodyless (HEAD, 204, 304, zero length). */
+    allowEmptyBody?: boolean;
+  } = {}
 ): PausedResponseReconstruction {
-  const reason = checkPausedResponse(snapshot, body, allowedOrigin);
+  const reason = checkPausedResponse(
+    snapshot,
+    body,
+    allowedOrigin,
+    options.allowEmptyBody === true
+  );
   const requestUrl = pausedResponseRequestUrl(snapshot, allowedOrigin);
   const startedAt = pausedResponseStartedAt(snapshot.startTimeMs);
   if (reason || !body || !requestUrl || !startedAt) {

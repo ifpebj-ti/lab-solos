@@ -1644,3 +1644,60 @@ test('does not compare content-length with a transfer-encoded body', () => {
   assert.equal(result.entry.response.content.text, '<svg></svg>');
   assert.equal(result.entry.response.content.encoding, undefined);
 });
+
+test('rebuilds a bodyless paused response only when the caller allows an empty body', () => {
+  const snapshot = pausedFont({
+    status: 204,
+    statusText: 'No Content',
+    binary: false,
+    responseHeaders: [{ name: 'content-type', value: 'application/json' }],
+  });
+
+  const refused = reconstructHarEntryFromPausedResponse(
+    snapshot,
+    Buffer.alloc(0),
+    allowedOrigin
+  );
+  assert.equal(refused.ok, false);
+
+  const accepted = reconstructHarEntryFromPausedResponse(
+    snapshot,
+    Buffer.alloc(0),
+    allowedOrigin,
+    { allowEmptyBody: true }
+  );
+  assert.ok(accepted.ok);
+  assert.equal(accepted.entry.response.status, 204);
+  assert.equal(accepted.entry.response.content.size, 0);
+  assert.equal(accepted.entry.response.content.text, '');
+
+  const missing = reconstructHarEntryFromPausedResponse(
+    snapshot,
+    undefined,
+    allowedOrigin,
+    { allowEmptyBody: true }
+  );
+  assert.equal(missing.ok, false);
+});
+
+test('never accepts an empty body that contradicts the declared content-length', () => {
+  const declared = reconstructHarEntryFromPausedResponse(
+    pausedFont({ binary: false }),
+    Buffer.alloc(0),
+    allowedOrigin,
+    { allowEmptyBody: true }
+  );
+  assert.equal(declared.ok, false);
+  assert.ok(!declared.ok);
+  assert.equal(declared.reason, 'body_incomplete');
+
+  const strict = reconstructHarEntryFromPausedResponse(
+    pausedFont({
+      binary: false,
+      responseHeaders: [{ name: 'content-type', value: 'text/html' }],
+    }),
+    Buffer.alloc(0),
+    allowedOrigin
+  );
+  assert.equal(strict.ok, false);
+});

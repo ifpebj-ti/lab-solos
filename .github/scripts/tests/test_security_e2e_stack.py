@@ -268,7 +268,7 @@ class SecurityE2EStackTests(unittest.TestCase):
             "request: async", 1
         )[0]
         reconstruction = context_fixture.split(
-            "await reconstructUnreportedPausedResponses()", 1
+            "await reconstructUnreportedPausedResponses(", 1
         )[1].split("const cacheSources", 1)[0]
 
         self.assertIn("reconstructHarEntryFromPausedResponse(", capture_fixture)
@@ -278,7 +278,7 @@ class SecurityE2EStackTests(unittest.TestCase):
         self.assertIn("captureError = true;", reconstruction)
         self.assertIn("failedMessages += reconstructed.failures;", reconstruction)
         self.assertLess(
-            context_fixture.index("await reconstructUnreportedPausedResponses()"),
+            context_fixture.index("await reconstructUnreportedPausedResponses("),
             context_fixture.index("await writeCapture("),
         )
         self.assertIn("paused_responses_reconstructed=", capture_fixture)

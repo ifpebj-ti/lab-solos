@@ -38,6 +38,7 @@ import {
   reconcileFinishedBrowserRequest,
   reconstructHarEntryFromPausedResponse,
   type BodyUnavailableReason,
+  type PausedBinaryResponseSnapshot,
   type CdpInFlightRequest,
   type CdpCacheResponseObservation,
   type CdpCacheSource,
@@ -477,6 +478,27 @@ async function readPausedResponseBody(
   }
 }
 
+function pausedResponseSnapshot(
+  event: CdpFetchRequestPaused,
+  responseHeaders: HarHeader[],
+  binary: boolean,
+  startTimeMs: number | undefined
+): PausedBinaryResponseSnapshot {
+  return {
+    url: event.request.url,
+    method: event.request.method,
+    status: event.responseStatusCode ?? 0,
+    statusText: event.responseStatusText ?? '',
+    requestHeaders: event.request.headers,
+    responseHeaders,
+    ...(event.request.postData !== undefined
+      ? { postData: event.request.postData }
+      : {}),
+    binary,
+    startTimeMs,
+  };
+}
+
 async function attachCdpCapture(
   context: BrowserContext,
   page: Page
@@ -760,6 +782,16 @@ async function attachCdpCapture(
         responseHeaders,
         event.resourceType?.toLowerCase() ?? ''
       ) === 'binary_media';
+    const startTimeMs = requests.get(event.networkId ?? '')?.timingObservation
+      .wallTimeMs;
+    if (isAllowedOrigin(event.request.url) && !isBinaryResponse) {
+      // Non-binary responses are not read here; the snapshot only lets the end
+      // of the test notice a response that Playwright never finished reporting.
+      pausedResponses.enqueue(
+        pausedResponseSnapshot(event, responseHeaders, false, startTimeMs),
+        Promise.resolve({})
+      );
+    }
     if (!isAllowedOrigin(event.request.url) || !isBinaryResponse) {
       trackCaptureOperation(
         session
@@ -796,19 +828,7 @@ async function attachCdpCapture(
       })()
     );
     pausedResponses.enqueue(
-      {
-        url: event.request.url,
-        method: event.request.method,
-        status: event.responseStatusCode ?? 0,
-        statusText: event.responseStatusText ?? '',
-        requestHeaders: event.request.headers,
-        responseHeaders,
-        ...(event.request.postData !== undefined
-          ? { postData: event.request.postData }
-          : {}),
-        startTimeMs: requests.get(event.networkId ?? '')?.timingObservation
-          .wallTimeMs,
-      },
+      pausedResponseSnapshot(event, responseHeaders, true, startTimeMs),
       capture
     );
   });
@@ -1523,35 +1543,76 @@ async function writeCapture(
   );
 }
 
+type PendingBrowserRequest = { url: string; method: string };
+
+function claimPendingRequest(
+  pending: PendingBrowserRequest[],
+  url: string,
+  method: string
+): boolean {
+  const index = pending.findIndex(
+    (request) =>
+      request.url === url &&
+      request.method.toUpperCase() === method.toUpperCase()
+  );
+  if (index < 0) return false;
+  pending.splice(index, 1);
+  return true;
+}
+
+async function readUnreportedResponseBody(
+  record: ReturnType<typeof pausedResponses.unconsumed>[number]
+): Promise<{ body: Buffer | undefined; allowEmptyBody: boolean }> {
+  const { url, method, status, responseHeaders, binary } = record.snapshot;
+  try {
+    if (binary !== false)
+      return { body: (await record.capture).body, allowEmptyBody: false };
+    const reason = classifyUnavailableBody(method, status, responseHeaders);
+    const cdpBody = await takeCdpBody(url, method, status);
+    const bodyless = reason === 'no_body_status' || reason === 'zero_length';
+    return {
+      body: cdpBody?.body ?? (bodyless ? Buffer.alloc(0) : undefined),
+      allowEmptyBody: bodyless,
+    };
+  } catch {
+    return { body: undefined, allowEmptyBody: false };
+  }
+}
+
 /**
- * Rebuilds the HAR entry of every paused binary response that Playwright never
- * reported as a `response` event. An entry is only returned when it is complete
- * and valid; otherwise the response is counted as a failure so the capture is
+ * Rebuilds the HAR entry of every paused response that Playwright never
+ * reported. Binary responses are rebuilt whenever no `response` event claimed
+ * them. Other responses are only rebuilt while Playwright still shows the same
+ * request as neither finished nor failed, so ordinary uncaptured traffic is
+ * never turned into an entry. An entry is only returned when it is complete and
+ * valid; otherwise the response is counted as a failure so the capture is
  * marked incomplete and the reconciliation policy stays untouched.
  */
-async function reconstructUnreportedPausedResponses(): Promise<{
+async function reconstructUnreportedPausedResponses(
+  pendingRequests: PendingBrowserRequest[]
+): Promise<{
   results: HarCaptureResult[];
   failures: number;
 }> {
   const results: HarCaptureResult[] = [];
+  const pending = [...pendingRequests];
   let failures = 0;
   for (const record of pausedResponses.unconsumed()) {
-    let body: Buffer | undefined;
-    try {
-      body = (await record.capture).body;
-    } catch {
-      body = undefined;
+    const { url, method, status, binary } = record.snapshot;
+    if (binary === false && !claimPendingRequest(pending, url, method)) {
+      continue;
     }
+    const { body, allowEmptyBody } = await readUnreportedResponseBody(record);
     const reconstruction = reconstructHarEntryFromPausedResponse(
       record.snapshot,
       body,
-      allowedOrigin
+      allowedOrigin,
+      { allowEmptyBody }
     );
     if (!reconstruction.ok) {
       failures += 1;
       continue;
     }
-    const { url, method, status } = record.snapshot;
     results.push({
       entry: reconstruction.entry,
       cacheCorrelationKey: cdpBodyKey(url, method, status),
@@ -1560,7 +1621,9 @@ async function reconstructUnreportedPausedResponses(): Promise<{
       browserRequestRedirected: false,
       bodyUnavailable: false,
       bodyFailure: false,
-      fetchBodyRecovered: true,
+      ...(binary === false
+        ? { cdpBodyRecovered: true }
+        : { fetchBodyRecovered: true }),
     });
   }
   return { results, failures };
@@ -1743,7 +1806,7 @@ export const test = base.extend({
     // Redacted per-route diagnostics for the passive-capture investigation (#577).
     const requestOutcomes = new Map<
       Request,
-      { route: string; outcome: string }
+      { route: string; outcome: string; type: string; status?: number }
     >();
     const routeOf = (request: Request) => {
       const pathname = new URL(request.url()).pathname;
@@ -1757,7 +1820,12 @@ export const test = base.extend({
       requestOutcomes.set(request, {
         route: routeOf(request),
         outcome: 'pending',
+        type: request.resourceType(),
       });
+    };
+    const trackResponseReceived = (response: BrowserResponse) => {
+      const known = requestOutcomes.get(response.request());
+      if (known) known.status = response.status();
     };
     const trackRequestFailed = (request: Request) => {
       const known = requestOutcomes.get(request);
@@ -1772,6 +1840,7 @@ export const test = base.extend({
       if (known) known.outcome = 'finished';
     };
     context.on('request', trackRequestStarted);
+    context.on('response', trackResponseReceived);
     context.on('requestfailed', trackRequestFailed);
     context.on('requestfinished', trackRequestFinished);
     context.on('requestfinished', captureFinishedRequest);
@@ -1802,6 +1871,7 @@ export const test = base.extend({
         context.off('requestfinished', captureFinishedRequest);
         context.off('response', captureResponseBeforeFinished);
         context.off('request', trackRequestStarted);
+        context.off('response', trackResponseReceived);
         context.off('requestfailed', trackRequestFailed);
         context.off('requestfinished', trackRequestFinished);
         observedMessages += browserResponseEventMessages;
@@ -1836,7 +1906,14 @@ export const test = base.extend({
         // emitted their `response` event. Rebuild them from the paused event
         // when the drain finished; otherwise the capture is already incomplete.
         if (cdpDrainComplete) {
-          const reconstructed = await reconstructUnreportedPausedResponses();
+          const reconstructed = await reconstructUnreportedPausedResponses(
+            [...requestOutcomes.entries()]
+              .filter(([, { outcome }]) => outcome === 'pending')
+              .map(([request]) => ({
+                url: request.url(),
+                method: request.method(),
+              }))
+          );
           for (const captured of reconstructed.results) {
             observedMessages += 1;
             pausedResponsesReconstructed += 1;
