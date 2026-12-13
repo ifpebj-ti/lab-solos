@@ -98,8 +98,8 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertEqual("0.0.0.0:4318", collector["receivers"]["otlp"]["protocols"]["http"]["endpoint"])
         pipelines = collector["service"]["pipelines"]
         self.assertIn("prometheus", pipelines["metrics"]["exporters"])
-        self.assertIn("otlphttp/tempo", pipelines["traces"]["exporters"])
-        self.assertEqual("http://tempo:4318", collector["exporters"]["otlphttp/tempo"]["endpoint"])
+        self.assertIn("otlp_http/tempo", pipelines["traces"]["exporters"])
+        self.assertEqual("http://tempo:4318", collector["exporters"]["otlp_http/tempo"]["endpoint"])
         self.assertIn("attributes/sanitize", pipelines["metrics"]["processors"])
         self.assertIn("attributes/sanitize", pipelines["traces"]["processors"])
 
@@ -137,8 +137,8 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertEqual(["otlp"], logs["receivers"])
         self.assertEqual(
             ["memory_limiter", "attributes/sanitize", "transform/redact-logs", "batch"], logs["processors"])
-        self.assertEqual(["otlphttp/loki"], logs["exporters"])
-        self.assertEqual("http://loki:3100/otlp", collector["exporters"]["otlphttp/loki"]["endpoint"])
+        self.assertEqual(["otlp_http/loki"], logs["exporters"])
+        self.assertEqual("http://loki:3100/otlp", collector["exporters"]["otlp_http/loki"]["endpoint"])
         transform = collector["processors"]["transform/redact-logs"]
         statements = [
             statement
@@ -158,19 +158,42 @@ class ObservabilityStackContractTests(unittest.TestCase):
 
     def test_httpcheck_probes_backend_health_with_allowed_host_and_single_series(self):
         collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))
-        httpcheck = collector["receivers"]["httpcheck"]
+        httpcheck = collector["receivers"]["http_check"]
         self.assertEqual("30s", httpcheck["collection_interval"])
         target = httpcheck["targets"][0]
         self.assertEqual("http://backend:8080/health", target["endpoint"])
         self.assertEqual("GET", target["method"])
         self.assertEqual("labon.nmvr.me", target["headers"]["Host"])
         pipeline = collector["service"]["pipelines"]["metrics/httpcheck"]
-        self.assertEqual(["httpcheck"], pipeline["receivers"])
+        self.assertEqual(["http_check"], pipeline["receivers"])
         self.assertEqual(["attributes/httpcheck"], pipeline["processors"])
         self.assertEqual(["prometheus"], pipeline["exporters"])
         actions = collector["processors"]["attributes/httpcheck"]["actions"]
         self.assertIn({"key": "http.status_code", "action": "delete"}, actions)
         self.assertEqual("5m", collector["exporters"]["prometheus"]["metric_expiration"])
+
+    def test_collector_and_grafana_memory_limits_leave_headroom(self):
+        # Issue #576: Grafana encostava no limite ao carregar plugins; o Collector chegou a 108/128 MiB.
+        self.assertEqual("192m", self.services["otel-collector"]["mem_limit"])
+        self.assertEqual("384m", self.services["grafana"]["mem_limit"])
+        limiter = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))["processors"]["memory_limiter"]
+        self.assertEqual("5s", limiter["check_interval"])
+        self.assertEqual(144, limiter["limit_mib"])
+        self.assertEqual(36, limiter["spike_limit_mib"])
+        # Margem para o runtime Go: o limite do processador fica abaixo do mem_limit do contêiner.
+        self.assertLess(limiter["limit_mib"] + limiter["spike_limit_mib"], 192)
+
+    def test_collector_uses_current_component_type_names_not_deprecated_aliases(self):
+        collector = yaml.safe_load((STACK / "otel-collector.yml").read_text(encoding="utf-8"))
+        pipelines = collector["service"]["pipelines"]
+        types = set()
+        for section in ("receivers", "processors", "exporters"):
+            types.update(name.split("/")[0] for name in collector[section])
+        for pipeline in pipelines.values():
+            for section in ("receivers", "processors", "exporters"):
+                types.update(name.split("/")[0] for name in pipeline[section])
+        self.assertFalse(types & {"otlphttp", "httpcheck"}, types)
+        self.assertLessEqual({"otlp_http", "http_check"}, types)
 
     def test_backend_log_export_flag_defaults_to_false_in_override(self):
         env = self.services["backend"]["environment"]

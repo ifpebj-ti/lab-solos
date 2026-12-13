@@ -5,7 +5,7 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
-  httpcheck:
+  http_check:
     collection_interval: 30s
     targets:
       - endpoint: http://backend:8080/health
@@ -17,8 +17,8 @@ receivers:
 processors:
   memory_limiter:
     check_interval: 5s
-    limit_mib: 96
-    spike_limit_mib: 24
+    limit_mib: 144
+    spike_limit_mib: 36
   attributes/sanitize:
     actions:
       - key: url.full
@@ -76,11 +76,11 @@ exporters:
     metric_expiration: 5m
     resource_to_telemetry_conversion:
       enabled: false
-  otlphttp/tempo:
+  otlp_http/tempo:
     endpoint: http://tempo:4318
     timeout: 5s
   # O exportador acrescenta /v1/logs. Com Loki fora do ar o collector descarta após as tentativas.
-  otlphttp/loki:
+  otlp_http/loki:
     endpoint: http://loki:3100/otlp
     timeout: 5s
 
@@ -98,12 +98,12 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, attributes/sanitize, batch]
-      exporters: [otlphttp/tempo]
+      exporters: [otlp_http/tempo]
     metrics/httpcheck:
-      receivers: [httpcheck]
+      receivers: [http_check]
       processors: [attributes/httpcheck]
       exporters: [prometheus]
     logs:
       receivers: [otlp]
       processors: [memory_limiter, attributes/sanitize, transform/redact-logs, batch]
-      exporters: [otlphttp/loki]
+      exporters: [otlp_http/loki]
