@@ -20,6 +20,10 @@ services:
     mem_limit: 768m
     cpus: 0.50
     ports: !reset []
+    environment:
+      # Same host filter as production: the httpcheck sends Host: labon.nmvr.me. The loopback
+      # host stays allowed only because the shell-free container probe and k6 cannot set Host.
+      AllowedHosts: "labon.nmvr.me;127.0.0.1"
 
   frontend:
     mem_limit: 128m
