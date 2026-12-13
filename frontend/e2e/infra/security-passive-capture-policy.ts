@@ -1517,11 +1517,17 @@ export type PausedResponseRecord<T> = {
 
 export type PausedResponseTracker<T> = {
   enqueue(snapshot: PausedBinaryResponseSnapshot, capture: Promise<T>): void;
-  /** Hands the oldest record for the identity to a Playwright `response` consumer. */
+  /**
+   * Hands a record for the identity to a Playwright consumer. With a valid
+   * request start time it picks the record closest in time, so the response
+   * that never got reported is the one left behind. Otherwise it takes the
+   * oldest record.
+   */
   take(
     url: string,
     method: string,
-    status: number
+    status: number,
+    requestStartTimeMs?: number
   ): PausedResponseRecord<T> | undefined;
   /** Paused responses that no Playwright `response` consumer ever claimed. */
   unconsumed(): PausedResponseRecord<T>[];
@@ -1534,6 +1540,26 @@ function pausedResponseKey(
   status: number
 ): string {
   return `${method.toUpperCase()}\u0000${url}\u0000${status}`;
+}
+
+function closestPausedRecordIndex<T>(
+  queue: PausedResponseRecord<T>[],
+  requestStartTimeMs: number | undefined
+): number {
+  if (queue.length === 0) return -1;
+  if (!isValidEpochTimestamp(requestStartTimeMs)) return 0;
+  let best = 0;
+  let bestDelta = Number.POSITIVE_INFINITY;
+  queue.forEach(({ snapshot }, index) => {
+    const delta = isValidEpochTimestamp(snapshot.startTimeMs)
+      ? Math.abs(snapshot.startTimeMs - requestStartTimeMs)
+      : Number.POSITIVE_INFINITY;
+    if (delta < bestDelta) {
+      best = index;
+      bestDelta = delta;
+    }
+  });
+  return best;
 }
 
 export function createPausedResponseTracker<T>(): PausedResponseTracker<T> {
@@ -1556,10 +1582,11 @@ export function createPausedResponseTracker<T>(): PausedResponseTracker<T> {
       queues.set(key, queue);
       all.push(record);
     },
-    take(url, method, status) {
+    take(url, method, status, requestStartTimeMs) {
       const key = pausedResponseKey(url, method, status);
       const queue = queues.get(key);
-      const record = queue?.shift();
+      const index = closestPausedRecordIndex(queue ?? [], requestStartTimeMs);
+      const record = index < 0 ? undefined : queue?.splice(index, 1)[0];
       if (queue && queue.length === 0) queues.delete(key);
       if (record) record.consumed = true;
       return record;

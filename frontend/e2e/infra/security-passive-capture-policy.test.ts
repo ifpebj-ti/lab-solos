@@ -1701,3 +1701,41 @@ test('never accepts an empty body that contradicts the declared content-length',
   );
   assert.equal(strict.ok, false);
 });
+
+test('pairs repeated paused responses with the Playwright request closest in time', () => {
+  const base = Date.UTC(2026, 11, 13, 12, 0, 0, 0);
+  const tracker = createPausedResponseTracker<string>();
+  tracker.enqueue(pausedFont({ startTimeMs: base }), Promise.resolve('first'));
+  tracker.enqueue(
+    pausedFont({ startTimeMs: base + 4_000 }),
+    Promise.resolve('second')
+  );
+
+  // Playwright reports only the later request; the earlier one is the orphan.
+  const claimed = tracker.take(pausedFont().url, 'GET', 200, base + 4_003);
+
+  assert.ok(claimed);
+  assert.equal(claimed.snapshot.startTimeMs, base + 4_000);
+  const orphaned = tracker.unconsumed();
+  assert.equal(orphaned.length, 1);
+  assert.equal(orphaned[0].snapshot.startTimeMs, base);
+});
+
+test('falls back to arrival order when the request start time is unknown', () => {
+  const base = Date.UTC(2026, 11, 13, 12, 0, 0, 0);
+  const tracker = createPausedResponseTracker<string>();
+  tracker.enqueue(pausedFont({ startTimeMs: base }), Promise.resolve('first'));
+  tracker.enqueue(
+    pausedFont({ startTimeMs: base + 4_000 }),
+    Promise.resolve('second')
+  );
+
+  assert.equal(
+    tracker.take(pausedFont().url, 'GET', 200, undefined)?.snapshot.startTimeMs,
+    base
+  );
+  assert.equal(
+    tracker.take(pausedFont().url, 'GET', 200, -1)?.snapshot.startTimeMs,
+    base + 4_000
+  );
+});

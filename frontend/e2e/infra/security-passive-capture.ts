@@ -330,13 +330,19 @@ function cdpRequestKey(url: string, method: string): string {
 async function takeFetchBody(
   url: string,
   method: string,
-  status: number
+  status: number,
+  requestStartTimeMs?: number
 ): Promise<CdpFetchBodyCapture | undefined> {
-  return pausedResponses.take(url, method, status)?.capture;
+  return pausedResponses.take(url, method, status, requestStartTimeMs)?.capture;
 }
 
-function discardFetchBody(url: string, method: string, status: number): void {
-  pausedResponses.take(url, method, status);
+function discardFetchBody(
+  url: string,
+  method: string,
+  status: number,
+  requestStartTimeMs?: number
+): void {
+  pausedResponses.take(url, method, status, requestStartTimeMs);
 }
 
 function captureCdpBody(
@@ -1013,7 +1019,8 @@ function captureBinaryResponse(response: BrowserResponse): void {
       const fetchBody = await takeFetchBody(
         response.url(),
         request.method(),
-        response.status()
+        response.status(),
+        request.timing().startTime
       );
       const bodyCapture = fetchBody?.body
         ? { attempted: true, body: fetchBody.body, fromFetch: true }
@@ -1086,7 +1093,8 @@ async function recoverResponseBody(
   const fetchBody = await takeFetchBody(
     response.url(),
     request.method(),
-    response.status()
+    response.status(),
+    request.timing().startTime
   );
   if (fetchBody?.body !== undefined) {
     return {
@@ -1150,7 +1158,12 @@ async function readResponseBody(
     const body = responseBodyCapture?.body ?? (await response.body());
     const fetchBodyRecovered = responseBodyCapture?.fromFetch === true;
     if (!fetchBodyRecovered) {
-      discardFetchBody(response.url(), request.method(), response.status());
+      discardFetchBody(
+        response.url(),
+        request.method(),
+        response.status(),
+        request.timing().startTime
+      );
     }
     discardCdpBody(response.url(), request.method(), response.status());
     return {
