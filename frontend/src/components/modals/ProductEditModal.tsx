@@ -220,6 +220,10 @@ export default function ProductEditModal({
   onSuccess,
 }: ProductEditModalProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [isStatusOpen, setIsStatusOpen] = useState(false);
+  // Fica verdadeiro até o fim do ciclo do evento: a lista pode fechar antes de
+  // o Dialog tratar o mesmo Escape ou clique, e o modal não deve fechar junto.
+  const statusListGuardRef = useRef(false);
   const [formData, setFormData] = useState(EMPTY_FORM_DATA);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const baselineProduct = useRef<Product | null>(null);
@@ -368,9 +372,33 @@ export default function ProductEditModal({
     }
   };
 
+  const handleStatusOpenChange = (open: boolean) => {
+    setIsStatusOpen(open);
+    if (open) {
+      statusListGuardRef.current = true;
+    } else {
+      setTimeout(() => {
+        statusListGuardRef.current = false;
+      }, 0);
+    }
+  };
+
+  // Enquanto a lista de status está aberta, Escape e cliques fora só a fecham.
+  const keepModalWhileStatusOpen = (event: Event) => {
+    if (!statusListGuardRef.current) return;
+    // preventDefault também impede o Select de tratar o mesmo evento, então a
+    // lista é fechada aqui.
+    event.preventDefault();
+    setIsStatusOpen(false);
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className='max-h-[min(90vh,52rem)] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto p-4 sm:w-[calc(100%-2rem)] sm:p-6'>
+      <DialogContent
+        onEscapeKeyDown={keepModalWhileStatusOpen}
+        onPointerDownOutside={keepModalWhileStatusOpen}
+        onInteractOutside={keepModalWhileStatusOpen}
+        className='max-h-[min(90vh,52rem)] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto p-4 sm:w-[calc(100%-2rem)] sm:p-6'>
         <DialogHeader>
           <DialogTitle className='pr-8 text-xl font-rajdhani-medium leading-tight'>
             Editar Produto
@@ -496,7 +524,12 @@ export default function ProductEditModal({
           <div className='min-w-0 space-y-2'>
             <FieldError id='status-error' message={fieldErrors.status} />
             <Label htmlFor='status'>Status</Label>
-            <Select value={formData.status} onValueChange={handleStatusChange}>
+            <Select
+              value={formData.status}
+              onValueChange={handleStatusChange}
+              open={isStatusOpen}
+              onOpenChange={handleStatusOpenChange}
+            >
               <SelectTrigger
                 id='status'
                 {...fieldFeedbackProps('status', fieldErrors)}
