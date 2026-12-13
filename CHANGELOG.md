@@ -4,6 +4,8 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.12.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.12.1) — 2026-12-13
+
 - Corrigir o modal de edição de produto, que fechava inteiro e travava a página ao fechar a lista de status com Escape ou clique fora ([#563](https://github.com/ifpebj-ti/lab-solos/issues/563)).
 - Ajustar os limites de memória do Grafana (384 MiB) e do OpenTelemetry Collector (192 MiB, com `memory_limiter` proporcional) e trocar os aliases obsoletos `otlphttp` e `httpcheck` por `otlp_http` e `http_check` ([#576](https://github.com/ifpebj-ti/lab-solos/issues/576)).
 
