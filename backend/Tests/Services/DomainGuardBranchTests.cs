@@ -187,8 +187,10 @@ public sealed class DomainGuardBranchTests
         Assert.Null(utilities.ConverterParaDateTime(" "));
         var parsed = utilities.ConverterParaDateTime(
             new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Unspecified).ToString("O", CultureInfo.InvariantCulture));
-        Assert.Equal(DateTimeKind.Utc, parsed!.Value.Kind);
-        Assert.Equal(new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc), parsed.Value);
+        Assert.True(parsed.HasValue);
+        var parsedValue = parsed.GetValueOrDefault();
+        Assert.Equal(DateTimeKind.Utc, parsedValue.Kind);
+        Assert.Equal(new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc), parsedValue);
         Assert.Throws<ArgumentException>(() => utilities.ConverterParaDateTime("data-invalida"));
     }
 
