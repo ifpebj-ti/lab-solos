@@ -4,6 +4,8 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+- Corrigir o modal de edição de produto, que fechava inteiro e travava a página ao fechar a lista de status com Escape ou clique fora ([#563](https://github.com/ifpebj-ti/lab-solos/issues/563)).
+
 ## [2.12.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.12.0) — 2026-12-13
 
 - Exportar os logs do backend por OTLP com `service.name` próprio e buckets de latência em segundos, preparar o Loki com sanitização de dados sensíveis, medir a disponibilidade da API pelo `httpcheck` do Collector e criar o overlay de gestão com o Portainer CE, sem portas publicadas ([#558](https://github.com/ifpebj-ti/lab-solos/issues/558), [#559](https://github.com/ifpebj-ti/lab-solos/issues/559)).

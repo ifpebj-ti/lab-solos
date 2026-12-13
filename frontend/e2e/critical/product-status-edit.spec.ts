@@ -243,12 +243,18 @@ test.describe('fechar a lista de status sem fechar o modal — #563', () => {
     await expect(modal.dialog.locator('#localizacaoProduto')).toHaveValue(
       'Prateleira editada #563'
     );
+    // Um clique real em outro controle do modal só funciona se ele responde.
+    await modal.dialog.locator('#nomeProduto').click();
+    await expect(modal.dialog.locator('#nomeProduto')).toBeFocused();
+
+    // Ao fechar o modal, a página não pode ficar travada (pointer-events: none).
+    await modal.dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(modal.dialog).toBeHidden();
     expect(
       await page.evaluate(() => document.body.style.pointerEvents)
     ).not.toBe('none');
-    // Um clique real em outro controle só funciona se a página responde.
-    await modal.dialog.locator('#nomeProduto').click();
-    await expect(modal.dialog.locator('#nomeProduto')).toBeFocused();
+    await page.getByRole('button', { name: 'Editar Produto' }).click();
+    await expect(modal.dialog).toBeVisible();
   };
 
   test('Escape pelo teclado fecha só a lista', async ({ page, request }) => {

@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,20 +9,31 @@ vi.mock('@/components/hooks/use-toast', () => ({ toast: vi.fn() }));
 
 const onClose = vi.fn();
 
-const renderizar = () =>
-  render(
-    <ProductEditModal
-      isOpen
-      onClose={onClose}
-      product={{
-        id: 7,
-        nomeProduto: 'Béquer',
-        quantidade: 1,
-        quantidadeMinima: 1,
-        status: 'Disponivel',
-      }}
-    />
-  );
+const produto = {
+  id: 7,
+  nomeProduto: 'Béquer',
+  quantidade: 1,
+  quantidadeMinima: 1,
+  status: 'Disponivel',
+};
+
+const elemento = (isOpen: boolean) => (
+  <ProductEditModal isOpen={isOpen} onClose={onClose} product={produto} />
+);
+
+let rerenderizar: (ui: React.ReactElement) => void;
+
+const renderizar = () => {
+  const resultado = render(elemento(true));
+  rerenderizar = resultado.rerender;
+};
+
+// O Dialog modal usa pointer-events: none no body enquanto está aberto; o
+// defeito era a trava continuar depois de o modal fechar.
+const expectBodyReleasedAfterClosing = () => {
+  rerenderizar(elemento(false));
+  expect(document.body.style.pointerEvents).not.toBe('none');
+};
 
 const abrirLista = async () => {
   fireEvent.click(screen.getByRole('combobox', { name: 'Status' }));
@@ -49,7 +61,7 @@ describe('ProductEditModal: fechar a lista de status sem fechar o modal', () => 
     });
     await abrirLista();
 
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
@@ -58,7 +70,7 @@ describe('ProductEditModal: fechar a lista de status sem fechar o modal', () => 
       'value',
       'Prateleira editada'
     );
-    expect(document.body.style.pointerEvents).not.toBe('none');
+    expectBodyReleasedAfterClosing();
   });
 
   it('pointerdown fora fecha só a lista e não trava o body', async () => {
@@ -70,6 +82,6 @@ describe('ProductEditModal: fechar a lista de status sem fechar o modal', () => 
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(document.body.style.pointerEvents).not.toBe('none');
+    expectBodyReleasedAfterClosing();
   });
 });
