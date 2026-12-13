@@ -34,7 +34,7 @@ Em `frontend/`: `npm ci`, `npm run test -- --run`, `npm run lint`, `npm run buil
 
 ## T001 — Consolidar o aviso de privacidade revisado
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: nenhuma
 - Paralela: não
@@ -190,7 +190,7 @@ Tab até o link e Enter abre o aviso com foco no `h1`, no login e no cadastro. A
 
 ## T005 — Documentar e ensaiar o procedimento de titulares
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: T001
 - Paralela: sim
@@ -264,3 +264,5 @@ A partir da Home, um clique chega à página. O conteúdo coincide com o aviso a
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
 |---|---|---|---|---|
+| 2026-12-13 | T001 | concluída | [evidencias/T001.md](./evidencias/T001.md) | Aviso 1.0.0, aguardando aprovação; único `[PENDENTE]` no bloco de aprovação. |
+| 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Prazos de correção (15 dias) e exclusão/anonimização (30 dias) são proposta para a T002. |

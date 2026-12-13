@@ -1,5 +1,7 @@
 # Aviso de Privacidade do LabOn — minuta interna
 
+> **Esta minuta foi substituída pelo texto consolidado em [`aviso.md`](aviso.md) (versão 1.0.0, aguardando aprovação). Use o arquivo novo.**
+>
 > **MINUTA INTERNA PARA REVISÃO. NÃO PUBLICAR, NÃO VINCULAR AO CADASTRO E NÃO APRESENTAR COMO APROVADA.**
 >
 > Revisada em 02/12/2026. Elaborada a partir de leitura estática do código e da fonte institucional citada abaixo. O controlador aplicável ao LabOn, a efetiva operação do sistema e a aprovação do conteúdo ainda não foram confirmados. Os itens entre colchetes são pendências, não fatos.
