@@ -1493,3 +1493,234 @@ export function classifyUnavailableBody(
   }
   return 'textual_unknown';
 }
+
+/** What CDP `Fetch.requestPaused` (response stage) tells us about a paused response. */
+export type PausedBinaryResponseSnapshot = {
+  url: string;
+  method: string;
+  status: number;
+  statusText: string;
+  requestHeaders: Record<string, string>;
+  responseHeaders: CaptureHeader[];
+  postData?: string;
+  /** Epoch milliseconds of the request start (CDP `wallTime` of the same network request). */
+  startTimeMs?: number;
+};
+
+export type PausedResponseRecord<T> = {
+  snapshot: PausedBinaryResponseSnapshot;
+  capture: Promise<T>;
+  consumed: boolean;
+};
+
+export type PausedResponseTracker<T> = {
+  enqueue(snapshot: PausedBinaryResponseSnapshot, capture: Promise<T>): void;
+  /** Hands the oldest record for the identity to a Playwright `response` consumer. */
+  take(
+    url: string,
+    method: string,
+    status: number
+  ): PausedResponseRecord<T> | undefined;
+  /** Paused responses that no Playwright `response` consumer ever claimed. */
+  unconsumed(): PausedResponseRecord<T>[];
+  clear(): void;
+};
+
+function pausedResponseKey(
+  url: string,
+  method: string,
+  status: number
+): string {
+  return `${method.toUpperCase()}\u0000${url}\u0000${status}`;
+}
+
+export function createPausedResponseTracker<T>(): PausedResponseTracker<T> {
+  const queues = new Map<string, PausedResponseRecord<T>[]>();
+  const all: PausedResponseRecord<T>[] = [];
+  return {
+    enqueue(snapshot, capture) {
+      const record: PausedResponseRecord<T> = {
+        snapshot,
+        capture,
+        consumed: false,
+      };
+      const key = pausedResponseKey(
+        snapshot.url,
+        snapshot.method,
+        snapshot.status
+      );
+      const queue = queues.get(key) ?? [];
+      queue.push(record);
+      queues.set(key, queue);
+      all.push(record);
+    },
+    take(url, method, status) {
+      const key = pausedResponseKey(url, method, status);
+      const queue = queues.get(key);
+      const record = queue?.shift();
+      if (queue && queue.length === 0) queues.delete(key);
+      if (record) record.consumed = true;
+      return record;
+    },
+    unconsumed() {
+      return all.filter(({ consumed }) => !consumed);
+    },
+    clear() {
+      queues.clear();
+      all.length = 0;
+    },
+  };
+}
+
+export type PausedResponseHarEntry = {
+  startedDateTime: string;
+  time: number;
+  request: Record<string, unknown> & { method: string; url: string };
+  response: Record<string, unknown> & {
+    status: number;
+    headers: CaptureHeader[];
+    content: {
+      size: number;
+      mimeType: string;
+      text: string;
+      encoding?: string;
+    };
+  };
+  cache: Record<string, never>;
+  timings: { send: number; wait: number; receive: number };
+};
+
+export type PausedResponseReconstruction =
+  | { ok: true; entry: PausedResponseHarEntry; startTimeMs: number }
+  | {
+      ok: false;
+      reason:
+        | 'invalid_request'
+        | 'invalid_status'
+        | 'body_unavailable'
+        | 'body_incomplete'
+        | 'start_time_missing';
+    };
+
+/**
+ * Rebuilds a HAR entry for a binary response that CDP paused but Playwright
+ * never reported as a `response` event. The entry is only produced when every
+ * field the passive-capture contract needs is present and consistent; anything
+ * less is reported as a failure so the capture stays incomplete.
+ */
+export function reconstructHarEntryFromPausedResponse(
+  snapshot: PausedBinaryResponseSnapshot,
+  body: Buffer | undefined,
+  allowedOrigin: string
+): PausedResponseReconstruction {
+  let requestUrl: URL;
+  try {
+    requestUrl = new URL(snapshot.url);
+  } catch {
+    return { ok: false, reason: 'invalid_request' };
+  }
+  if (
+    requestUrl.origin !== allowedOrigin ||
+    typeof snapshot.method !== 'string' ||
+    snapshot.method.trim() === ''
+  ) {
+    return { ok: false, reason: 'invalid_request' };
+  }
+  if (
+    !Number.isSafeInteger(snapshot.status) ||
+    snapshot.status < 200 ||
+    snapshot.status > 599 ||
+    snapshot.status === 204 ||
+    snapshot.status === 304
+  ) {
+    return { ok: false, reason: 'invalid_status' };
+  }
+  if (!Buffer.isBuffer(body) || body.length === 0) {
+    return { ok: false, reason: 'body_unavailable' };
+  }
+  const contentLength = headerValue(snapshot.responseHeaders, 'content-length');
+  const contentEncoding = headerValue(
+    snapshot.responseHeaders,
+    'content-encoding'
+  );
+  if (
+    contentLength !== undefined &&
+    (contentEncoding === undefined ||
+      contentEncoding.trim().toLowerCase() === 'identity') &&
+    (!/^\d+$/.test(contentLength.trim()) ||
+      Number(contentLength.trim()) !== body.length)
+  ) {
+    return { ok: false, reason: 'body_incomplete' };
+  }
+  if (!isValidEpochTimestamp(snapshot.startTimeMs)) {
+    return { ok: false, reason: 'start_time_missing' };
+  }
+  const startedAt = new Date(snapshot.startTimeMs);
+  if (!Number.isFinite(startedAt.getTime())) {
+    return { ok: false, reason: 'start_time_missing' };
+  }
+
+  const contentType =
+    headerValue(snapshot.responseHeaders, 'content-type') ??
+    'application/octet-stream';
+  const isText =
+    /^text\//i.test(contentType) ||
+    /(?:json|javascript|xml|x-www-form-urlencoded|graphql)/i.test(contentType);
+  const requestHeaders = Object.entries(snapshot.requestHeaders).map(
+    ([name, value]) => ({ name, value })
+  );
+  const postData =
+    snapshot.postData !== undefined
+      ? {
+          mimeType:
+            requestHeaders.find(
+              ({ name }) => name.toLowerCase() === 'content-type'
+            )?.value ?? 'application/octet-stream',
+          text: snapshot.postData,
+        }
+      : undefined;
+
+  return {
+    ok: true,
+    startTimeMs: snapshot.startTimeMs,
+    entry: {
+      startedDateTime: startedAt.toISOString(),
+      time: 0,
+      request: {
+        method: snapshot.method,
+        url: snapshot.url,
+        httpVersion: 'HTTP/1.1',
+        cookies: [],
+        headers: requestHeaders,
+        queryString: Array.from(requestUrl.searchParams, ([name, value]) => ({
+          name,
+          value,
+        })),
+        headersSize: -1,
+        bodySize: postData ? Buffer.byteLength(postData.text) : 0,
+        ...(postData ? { postData } : {}),
+      },
+      response: {
+        status: snapshot.status,
+        statusText: snapshot.statusText,
+        httpVersion: 'HTTP/1.1',
+        cookies: [],
+        headers: snapshot.responseHeaders.map(({ name, value }) => ({
+          name,
+          value,
+        })),
+        content: {
+          size: body.length,
+          mimeType: contentType,
+          text: isText ? body.toString('utf8') : body.toString('base64'),
+          ...(!isText ? { encoding: 'base64' } : {}),
+        },
+        redirectURL: headerValue(snapshot.responseHeaders, 'location') ?? '',
+        headersSize: -1,
+        bodySize: body.length,
+      },
+      cache: {},
+      timings: { send: 0, wait: 0, receive: 0 },
+    },
+  };
+}

@@ -25,6 +25,7 @@ import {
   countPendingCdpExtraInfo,
   createCdpActivitySignal,
   createCdpExtraInfoTracker,
+  createPausedResponseTracker,
   correlateCdpCacheSources,
   correlateCdpCacheSourcesByTime,
   decodeBoundedResponseBody,
@@ -35,6 +36,7 @@ import {
   readPageResourceBody,
   readDownloadBytes,
   reconcileFinishedBrowserRequest,
+  reconstructHarEntryFromPausedResponse,
   type BodyUnavailableReason,
   type CdpInFlightRequest,
   type CdpCacheResponseObservation,
@@ -205,6 +207,8 @@ let capturedBinaryRequests = new WeakSet<Request>();
 let browserResponseRecordFailures = 0;
 let pausedResponseMessages = 0;
 let pausedResponseRecordFailures = 0;
+let pausedResponsesReconstructed = 0;
+let pausedResponseReconstructionFailures = 0;
 let cdpCacheObservations: CdpCacheResponseObservation[] = [];
 let cdpTimingObservations: CdpRequestTimingObservation[] = [];
 let cdpWire304Responses = 0;
@@ -245,6 +249,7 @@ type CdpFetchRequestPaused = {
   responseStatusText?: string;
   responseHeaders?: HarHeader[];
   resourceType?: string;
+  networkId?: string;
 };
 
 type CdpFetchBodyCapture = {
@@ -259,7 +264,10 @@ type BrowserResponseBodyCapture = {
 };
 
 const cdpBodies = new Map<string, Promise<CdpBodyCapture>[]>();
-const fetchBodies = new Map<string, Promise<CdpFetchBodyCapture>[]>();
+// Every binary response CDP pauses is recorded here. Playwright's `response`
+// event claims its record; a record nobody claims is rebuilt from the paused
+// event itself at the end of the test instead of silently vanishing.
+const pausedResponses = createPausedResponseTracker<CdpFetchBodyCapture>();
 
 function trackCaptureOperation<T>(
   operation: Promise<T>,
@@ -318,35 +326,16 @@ function cdpRequestKey(url: string, method: string): string {
   return `${method.toUpperCase()}\u0000${url}`;
 }
 
-function enqueueFetchBody(
-  url: string,
-  method: string,
-  status: number,
-  body: Promise<CdpFetchBodyCapture>
-): void {
-  const key = cdpBodyKey(url, method, status);
-  const queue = fetchBodies.get(key) ?? [];
-  queue.push(body);
-  fetchBodies.set(key, queue);
-}
-
 async function takeFetchBody(
   url: string,
   method: string,
   status: number
 ): Promise<CdpFetchBodyCapture | undefined> {
-  const key = cdpBodyKey(url, method, status);
-  const queue = fetchBodies.get(key);
-  const body = queue?.shift();
-  if (queue && queue.length === 0) fetchBodies.delete(key);
-  return body;
+  return pausedResponses.take(url, method, status)?.capture;
 }
 
 function discardFetchBody(url: string, method: string, status: number): void {
-  const key = cdpBodyKey(url, method, status);
-  const queue = fetchBodies.get(key);
-  queue?.shift();
-  if (queue && queue.length === 0) fetchBodies.delete(key);
+  pausedResponses.take(url, method, status);
 }
 
 function captureCdpBody(
@@ -806,10 +795,20 @@ async function attachCdpCapture(
         }
       })()
     );
-    enqueueFetchBody(
-      event.request.url,
-      event.request.method,
-      event.responseStatusCode ?? 0,
+    pausedResponses.enqueue(
+      {
+        url: event.request.url,
+        method: event.request.method,
+        status: event.responseStatusCode ?? 0,
+        statusText: event.responseStatusText ?? '',
+        requestHeaders: event.request.headers,
+        responseHeaders,
+        ...(event.request.postData !== undefined
+          ? { postData: event.request.postData }
+          : {}),
+        startTimeMs: requests.get(event.networkId ?? '')?.timingObservation
+          .wallTimeMs,
+      },
       capture
     );
   });
@@ -1524,12 +1523,57 @@ async function writeCapture(
   );
 }
 
+/**
+ * Rebuilds the HAR entry of every paused binary response that Playwright never
+ * reported as a `response` event. An entry is only returned when it is complete
+ * and valid; otherwise the response is counted as a failure so the capture is
+ * marked incomplete and the reconciliation policy stays untouched.
+ */
+async function reconstructUnreportedPausedResponses(): Promise<{
+  results: HarCaptureResult[];
+  failures: number;
+}> {
+  const results: HarCaptureResult[] = [];
+  let failures = 0;
+  for (const record of pausedResponses.unconsumed()) {
+    let body: Buffer | undefined;
+    try {
+      body = (await record.capture).body;
+    } catch {
+      body = undefined;
+    }
+    const reconstruction = reconstructHarEntryFromPausedResponse(
+      record.snapshot,
+      body,
+      allowedOrigin
+    );
+    if (!reconstruction.ok) {
+      failures += 1;
+      continue;
+    }
+    const { url, method, status } = record.snapshot;
+    results.push({
+      entry: reconstruction.entry,
+      cacheCorrelationKey: cdpBodyKey(url, method, status),
+      timingCorrelationKey: cdpRequestKey(url, method),
+      browserRequestStartTimeMs: reconstruction.startTimeMs,
+      browserRequestRedirected: false,
+      bodyUnavailable: false,
+      bodyFailure: false,
+      fetchBodyRecovered: true,
+    });
+  }
+  return { results, failures };
+}
+
 export const test = base.extend({
   page: async ({ page, context }, provide) => {
     downloadBodies.clear();
     downloadBodyWaiters.clear();
     cdpBodies.clear();
-    fetchBodies.clear();
+    pausedResponses.clear();
+    pausedResponsesReconstructed = 0;
+    pausedResponseReconstructionFailures = 0;
     cdpActivitySignal = createCdpActivitySignal();
     cdpInFlightSameOriginRequests = new Map();
     pendingCaptureOperations = new Set();
@@ -1750,6 +1794,22 @@ export const test = base.extend({
         }
         for (const captured of settledBrowserCaptures) {
           recordCapturedResult(captured);
+        }
+        // CDP paused and released these binary responses, but Playwright never
+        // emitted their `response` event. Rebuild them from the paused event
+        // when the drain finished; otherwise the capture is already incomplete.
+        if (cdpDrainComplete) {
+          const reconstructed = await reconstructUnreportedPausedResponses();
+          for (const captured of reconstructed.results) {
+            observedMessages += 1;
+            pausedResponsesReconstructed += 1;
+            recordCapturedResult(captured);
+          }
+          if (reconstructed.failures > 0) {
+            pausedResponseReconstructionFailures += reconstructed.failures;
+            captureError = true;
+            failedMessages += reconstructed.failures;
+          }
         }
         const cacheSources = correlateCdpCacheSources(
           capturedResults.map((captured) => captured.cacheCorrelationKey ?? ''),
@@ -2079,6 +2139,8 @@ export const test = base.extend({
           `response_record_failures=${browserResponseRecordFailures}`,
           `paused_binary_responses=${pausedResponseMessages}`,
           `paused_response_record_failures=${pausedResponseRecordFailures}`,
+          `paused_responses_reconstructed=${pausedResponsesReconstructed}`,
+          `paused_response_reconstruction_failures=${pausedResponseReconstructionFailures}`,
           `fetch_continuations=${fetchContinuationCount}`,
           `pending_capture_operations=${pendingCaptureOperations.size}`,
           `inflight_same_origin_requests=${cdpInFlightSameOriginRequests.size}`,
@@ -2111,7 +2173,7 @@ export const test = base.extend({
         cdpCacheObservations = [];
         cdpTimingObservations = [];
         cdpBodies.clear();
-        fetchBodies.clear();
+        pausedResponses.clear();
         downloadBodies.clear();
         downloadBodyWaiters.clear();
         pendingCaptureOperations.clear();

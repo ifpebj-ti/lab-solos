@@ -32,6 +32,9 @@ import {
   summarizeBodylessCacheCandidateExtraInfo,
   projectBodylessCacheCandidateSidecar,
   normalizeHarStartedDateTimesByRequestTiming,
+  createPausedResponseTracker,
+  reconstructHarEntryFromPausedResponse,
+  type PausedBinaryResponseSnapshot,
 } from './security-passive-capture-policy.ts';
 
 const allowedOrigin = 'https://localhost:18444';
@@ -1500,4 +1503,144 @@ test('bounds CDP body reads per response and across the in-memory capture', () =
     isCaptureWithinLimits(1, totalLimit, perResponseLimit, totalLimit),
     false
   );
+});
+
+function pausedFont(
+  overrides: Partial<PausedBinaryResponseSnapshot> = {}
+): PausedBinaryResponseSnapshot {
+  return {
+    url: `${allowedOrigin}/assets/inter-latin-4a1b2c3d.woff2`,
+    method: 'GET',
+    status: 200,
+    statusText: 'OK',
+    requestHeaders: { Accept: '*/*', Origin: allowedOrigin },
+    responseHeaders: [
+      { name: 'content-type', value: 'font/woff2' },
+      { name: 'content-length', value: '4' },
+    ],
+    startTimeMs: Date.UTC(2026, 11, 13, 12, 0, 0, 250),
+    ...overrides,
+  };
+}
+
+test('keeps a paused binary response unconsumed when Playwright never reports it', () => {
+  const tracker = createPausedResponseTracker<string>();
+  tracker.enqueue(pausedFont(), Promise.resolve('a'));
+  tracker.enqueue(
+    pausedFont({ url: `${allowedOrigin}/assets/other.woff2` }),
+    Promise.resolve('b')
+  );
+
+  const claimed = tracker.take(
+    `${allowedOrigin}/assets/other.woff2`,
+    'get',
+    200
+  );
+
+  assert.ok(claimed);
+  assert.equal(claimed.consumed, true);
+  const orphaned = tracker.unconsumed();
+  assert.equal(orphaned.length, 1);
+  assert.equal(
+    orphaned[0].snapshot.url,
+    `${allowedOrigin}/assets/inter-latin-4a1b2c3d.woff2`
+  );
+  assert.equal(
+    tracker.take(`${allowedOrigin}/assets/missing.woff2`, 'GET', 200),
+    undefined
+  );
+});
+
+test('pairs repeated paused responses for one route one-to-one', () => {
+  const tracker = createPausedResponseTracker<number>();
+  tracker.enqueue(pausedFont(), Promise.resolve(1));
+  tracker.enqueue(pausedFont(), Promise.resolve(2));
+
+  assert.ok(tracker.take(pausedFont().url, 'GET', 200));
+  assert.equal(tracker.unconsumed().length, 1);
+  assert.ok(tracker.take(pausedFont().url, 'GET', 200));
+  assert.equal(tracker.unconsumed().length, 0);
+});
+
+test('rebuilds a complete HAR entry from a paused response without a response event', () => {
+  const result = reconstructHarEntryFromPausedResponse(
+    pausedFont(),
+    Buffer.from([0, 1, 2, 255]),
+    allowedOrigin
+  );
+
+  assert.equal(result.ok, true);
+  assert.ok(result.ok);
+  assert.equal(result.entry.startedDateTime, '2026-12-13T12:00:00.250Z');
+  assert.equal(result.entry.request.method, 'GET');
+  assert.equal(
+    result.entry.request.url,
+    `${allowedOrigin}/assets/inter-latin-4a1b2c3d.woff2`
+  );
+  assert.deepEqual(result.entry.request.headers, [
+    { name: 'Accept', value: '*/*' },
+    { name: 'Origin', value: allowedOrigin },
+  ]);
+  assert.equal(result.entry.response.status, 200);
+  assert.deepEqual(result.entry.response.headers, [
+    { name: 'content-type', value: 'font/woff2' },
+    { name: 'content-length', value: '4' },
+  ]);
+  assert.equal(result.entry.response.content.size, 4);
+  assert.equal(result.entry.response.content.mimeType, 'font/woff2');
+  assert.equal(result.entry.response.content.encoding, 'base64');
+  assert.equal(result.entry.response.content.text, 'AAEC/w==');
+});
+
+test('refuses to rebuild a paused response that is not complete and valid', () => {
+  const body = Buffer.from([0, 1, 2, 255]);
+  const reasonFor = (
+    snapshot: PausedBinaryResponseSnapshot,
+    bytes: Buffer | null = body
+  ) => {
+    const result = reconstructHarEntryFromPausedResponse(
+      snapshot,
+      bytes ?? undefined,
+      allowedOrigin
+    );
+    return result.ok ? 'ok' : result.reason;
+  };
+
+  assert.equal(reasonFor(pausedFont(), null), 'body_unavailable');
+  assert.equal(reasonFor(pausedFont(), Buffer.alloc(0)), 'body_unavailable');
+  assert.equal(
+    reasonFor(pausedFont(), Buffer.from([1, 2, 3])),
+    'body_incomplete'
+  );
+  assert.equal(
+    reasonFor(pausedFont({ startTimeMs: undefined })),
+    'start_time_missing'
+  );
+  assert.equal(reasonFor(pausedFont({ startTimeMs: 0 })), 'start_time_missing');
+  assert.equal(reasonFor(pausedFont({ status: 304 })), 'invalid_status');
+  assert.equal(reasonFor(pausedFont({ status: 0 })), 'invalid_status');
+  assert.equal(
+    reasonFor(pausedFont({ url: 'https://evil.example/a.woff2' })),
+    'invalid_request'
+  );
+  assert.equal(reasonFor(pausedFont({ url: 'not a url' })), 'invalid_request');
+  assert.equal(reasonFor(pausedFont({ method: ' ' })), 'invalid_request');
+});
+
+test('does not compare content-length with a transfer-encoded body', () => {
+  const result = reconstructHarEntryFromPausedResponse(
+    pausedFont({
+      responseHeaders: [
+        { name: 'content-type', value: 'image/svg+xml' },
+        { name: 'content-length', value: '20' },
+        { name: 'content-encoding', value: 'gzip' },
+      ],
+    }),
+    Buffer.from('<svg></svg>'),
+    allowedOrigin
+  );
+
+  assert.ok(result.ok);
+  assert.equal(result.entry.response.content.text, '<svg></svg>');
+  assert.equal(result.entry.response.content.encoding, undefined);
 });

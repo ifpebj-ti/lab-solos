@@ -207,7 +207,7 @@ class SecurityE2EStackTests(unittest.TestCase):
         self.assertNotIn("page.off('response', captureBinaryResponse)", page_teardown)
         self.assertNotIn("page.off('download', trackDownload)", page_teardown)
         self.assertNotIn("downloadBodies.clear()", page_teardown)
-        self.assertNotIn("fetchBodies.clear()", page_teardown)
+        self.assertNotIn("pausedResponses.clear()", page_teardown)
         self.assertNotIn("Promise.all(", page_teardown)
         self.assertIn("deadlineAtMs: cdpCaptureDrainDeadlineAtMs", page_teardown)
         self.assertIn("context.off('requestfinished', captureFinishedRequest)", context_fixture)
@@ -240,7 +240,7 @@ class SecurityE2EStackTests(unittest.TestCase):
         )
         self.assertLess(
             context_fixture.index("await session.detach()"),
-            context_fixture.index("fetchBodies.clear()"),
+            context_fixture.index("pausedResponses.clear()"),
         )
         context_drain_index = context_fixture.index("drainCdpCaptureEvents(")
         release_index = context_fixture.index(
@@ -258,6 +258,31 @@ class SecurityE2EStackTests(unittest.TestCase):
             context_fixture.index("await writeCapture("),
             context_fixture.rindex("releaseActiveCapturePageListeners();"),
         )
+
+    def test_paused_binary_response_without_response_event_is_rebuilt_or_fails(self) -> None:
+        capture_fixture = self.require_text(
+            "frontend/e2e/infra/security-passive-capture.ts",
+            "The passive capture fixture is missing.",
+        )
+        context_fixture = capture_fixture.split("context: async", 1)[1].split(
+            "request: async", 1
+        )[0]
+        reconstruction = context_fixture.split(
+            "await reconstructUnreportedPausedResponses()", 1
+        )[1].split("const cacheSources", 1)[0]
+
+        self.assertIn("reconstructHarEntryFromPausedResponse(", capture_fixture)
+        self.assertIn("pausedResponses.unconsumed()", capture_fixture)
+        self.assertIn("if (cdpDrainComplete) {", context_fixture)
+        self.assertIn("recordCapturedResult(captured)", reconstruction)
+        self.assertIn("captureError = true;", reconstruction)
+        self.assertIn("failedMessages += reconstructed.failures;", reconstruction)
+        self.assertLess(
+            context_fixture.index("await reconstructUnreportedPausedResponses()"),
+            context_fixture.index("await writeCapture("),
+        )
+        self.assertIn("paused_responses_reconstructed=", capture_fixture)
+        self.assertIn("paused_response_reconstruction_failures=", capture_fixture)
 
     def test_cdp_cache_diagnostic_uses_redacted_aggregate_counters(self) -> None:
         capture_fixture = self.require_text(
