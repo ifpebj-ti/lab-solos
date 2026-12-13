@@ -1,0 +1,19 @@
+apiVersion: 1
+
+# Sem destino real: o webhook aponta para uma porta descartada em loopback.
+# Evita o contact point padrão do Grafana (e-mail).
+contactPoints:
+  - orgId: 1
+    name: labon-sem-envio
+    receivers:
+      - uid: labon-sem-envio-webhook
+        type: webhook
+        settings:
+          url: http://127.0.0.1:9/descartado
+          httpMethod: POST
+
+policies:
+  - orgId: 1
+    receiver: labon-sem-envio
+    group_by: ['alertname']
+    repeat_interval: 24h

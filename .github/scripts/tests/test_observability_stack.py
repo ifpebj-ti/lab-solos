@@ -87,11 +87,6 @@ class ObservabilityStackContractTests(unittest.TestCase):
         self.assertIn("otel-collector:9464", prometheus)
         self.assertIn("node-exporter:9100", prometheus)
 
-    def test_grafana_alerting_provisioning_path_exists_without_rules(self):
-        alerting = STACK / "grafana" / "provisioning" / "alerting"
-        self.assertTrue(alerting.is_dir())
-        self.assertTrue((alerting / "README.md").is_file())
-
     def test_grafana_plugins_provisioning_path_exists_without_plugins(self):
         plugins = STACK / "grafana" / "provisioning" / "plugins"
         self.assertTrue(plugins.is_dir())

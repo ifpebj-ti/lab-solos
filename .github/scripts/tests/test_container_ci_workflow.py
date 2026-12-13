@@ -228,6 +228,31 @@ class ContainerCiWorkflowTests(unittest.TestCase):
         )
         self.assertIn("- workflow-quality", self.job("quality-gate"))
 
+    def test_workflow_quality_validates_overlay_composes_and_collector_config(self) -> None:
+        workflow = self.job("workflow-quality")
+        compose = (
+            "docker compose --env-file .env.prod.example "
+            "--env-file infra/observability/.env.example "
+            "--env-file infra/management/.env.example "
+            "-f docker-compose-prod.yml -f infra/observability/compose.yml "
+            "-f infra/management/compose.yml config --quiet"
+        )
+        self.assertIn(compose, " ".join(workflow.split()))
+
+        overlay = (REPOSITORY_ROOT / "infra" / "observability" / "compose.yml").read_text(
+            encoding="utf-8"
+        )
+        image = re.search(
+            r"image: (otel/opentelemetry-collector-contrib:\S+@sha256:[0-9a-f]{64})", overlay
+        )
+        self.assertIsNotNone(image, "collector image must be digest-pinned in the overlay")
+        self.assertIn(image.group(1), workflow)
+        self.assertIn("validate --config /cfg/otel-collector.yml", workflow)
+        self.assertIn(
+            '-v "$PWD/infra/observability:/cfg"', workflow
+        )
+        self.assertIn("- workflow-quality", self.job("quality-gate"))
+
     def test_quality_gate_requires_every_upstream_job_to_succeed(self) -> None:
         gate = self.job("quality-gate")
         self.assertIn("if: always()", gate)

@@ -5,6 +5,7 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 ## Não publicado
 
 - Exportar os logs do backend por OTLP com `service.name` próprio e buckets de latência em segundos, preparar o Loki com sanitização de dados sensíveis, medir a disponibilidade da API pelo `httpcheck` do Collector e criar o overlay de gestão com o Portainer CE, sem portas publicadas ([#558](https://github.com/ifpebj-ti/lab-solos/issues/558), [#559](https://github.com/ifpebj-ti/lab-solos/issues/559)).
+- Provisionar no Grafana os alertas de indisponibilidade da API, taxa de 5xx, latência p95 e memória do host, sem destino de notificação externo, e validar na CI o compose com os overlays e a configuração do Collector ([#559](https://github.com/ifpebj-ti/lab-solos/issues/559)).
 
 ## [2.11.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.11.0) — 2026-12-04
 
