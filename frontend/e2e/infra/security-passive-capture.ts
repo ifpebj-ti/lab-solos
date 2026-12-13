@@ -1740,6 +1740,40 @@ export const test = base.extend({
       void record.catch(() => undefined);
     };
 
+    // Redacted per-route diagnostics for the passive-capture investigation (#577).
+    const requestOutcomes = new Map<
+      Request,
+      { route: string; outcome: string }
+    >();
+    const routeOf = (request: Request) => {
+      const pathname = new URL(request.url()).pathname;
+      return createHash('sha256')
+        .update(`${request.method().toUpperCase()}\u0000${pathname}`)
+        .digest('hex')
+        .slice(0, 10);
+    };
+    const trackRequestStarted = (request: Request) => {
+      if (!isAllowedOrigin(request.url())) return;
+      requestOutcomes.set(request, {
+        route: routeOf(request),
+        outcome: 'pending',
+      });
+    };
+    const trackRequestFailed = (request: Request) => {
+      const known = requestOutcomes.get(request);
+      if (!known) return;
+      const errorText = request.failure()?.errorText ?? '';
+      known.outcome = /^net::ERR_[A-Z_]+$/.test(errorText)
+        ? errorText
+        : 'failed_other';
+    };
+    const trackRequestFinished = (request: Request) => {
+      const known = requestOutcomes.get(request);
+      if (known) known.outcome = 'finished';
+    };
+    context.on('request', trackRequestStarted);
+    context.on('requestfailed', trackRequestFailed);
+    context.on('requestfinished', trackRequestFinished);
     context.on('requestfinished', captureFinishedRequest);
     context.on('response', captureResponseBeforeFinished);
     try {
@@ -1767,6 +1801,9 @@ export const test = base.extend({
         }
         context.off('requestfinished', captureFinishedRequest);
         context.off('response', captureResponseBeforeFinished);
+        context.off('request', trackRequestStarted);
+        context.off('requestfailed', trackRequestFailed);
+        context.off('requestfinished', trackRequestFinished);
         observedMessages += browserResponseEventMessages;
         const settledBrowserCaptureStates =
           browserResponseEventCaptureStates.filter((state) => state.settled);
@@ -2107,6 +2144,23 @@ export const test = base.extend({
           `body_unavailable_total=${bodyUnavailable}`,
           `body_classes=${JSON.stringify(bodyUnavailableClasses)}`,
           `request_timing_missing=${browserStartTimeNormalization.requestTimingMissing}`,
+          `unfinished_same_origin_requests=${JSON.stringify(
+            [...requestOutcomes.values()].filter(
+              ({ outcome }) => outcome !== 'finished'
+            )
+          )}`,
+          `retained_routes=${JSON.stringify(
+            retainedEntries.reduce<Record<string, number>>((counts, entry) => {
+              const route = createHash('sha256')
+                .update(
+                  `${entry.request.method.toUpperCase()}\u0000${new URL(entry.request.url).pathname}`
+                )
+                .digest('hex')
+                .slice(0, 10);
+              counts[route] = (counts[route] ?? 0) + 1;
+              return counts;
+            }, {})
+          )}`,
           `cdp_response_sources=${JSON.stringify(cdpResponseSourceCounts)}`,
           `cdp_cache_sources=${JSON.stringify(cacheSourceCounts)}`,
           `body_unavailable_by_cache_source=${JSON.stringify(bodyUnavailableByCacheSource)}`,

@@ -1602,6 +1602,108 @@ export type PausedResponseReconstruction =
         | 'start_time_missing';
     };
 
+type PausedResponseFailureReason = Extract<
+  PausedResponseReconstruction,
+  { ok: false }
+>['reason'];
+
+function pausedResponseRequestUrl(
+  snapshot: PausedBinaryResponseSnapshot,
+  allowedOrigin: string
+): URL | undefined {
+  try {
+    const url = new URL(snapshot.url);
+    return url.origin === allowedOrigin && snapshot.method.trim() !== ''
+      ? url
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hasValidPausedStatus(status: number): boolean {
+  return (
+    Number.isSafeInteger(status) &&
+    status >= 200 &&
+    status <= 599 &&
+    status !== 204 &&
+    status !== 304
+  );
+}
+
+function isPausedBodyComplete(
+  headers: CaptureHeader[],
+  body: Buffer | undefined
+): body is Buffer {
+  if (!Buffer.isBuffer(body) || body.length === 0) return false;
+  const contentLength = headerValue(headers, 'content-length');
+  const contentEncoding = headerValue(headers, 'content-encoding');
+  const encoded =
+    contentEncoding !== undefined &&
+    contentEncoding.trim().toLowerCase() !== 'identity';
+  if (contentLength === undefined || encoded) return true;
+  return (
+    /^\d+$/.test(contentLength.trim()) &&
+    Number(contentLength.trim()) === body.length
+  );
+}
+
+function pausedResponseStartedAt(
+  startTimeMs: number | undefined
+): Date | undefined {
+  if (!isValidEpochTimestamp(startTimeMs)) return undefined;
+  const date = new Date(startTimeMs);
+  return Number.isFinite(date.getTime()) ? date : undefined;
+}
+
+function checkPausedResponse(
+  snapshot: PausedBinaryResponseSnapshot,
+  body: Buffer | undefined,
+  allowedOrigin: string
+): PausedResponseFailureReason | undefined {
+  if (!pausedResponseRequestUrl(snapshot, allowedOrigin)) {
+    return 'invalid_request';
+  }
+  if (!hasValidPausedStatus(snapshot.status)) return 'invalid_status';
+  if (!Buffer.isBuffer(body) || body.length === 0) return 'body_unavailable';
+  if (!isPausedBodyComplete(snapshot.responseHeaders, body)) {
+    return 'body_incomplete';
+  }
+  if (!pausedResponseStartedAt(snapshot.startTimeMs)) {
+    return 'start_time_missing';
+  }
+  return undefined;
+}
+
+function pausedResponseContent(
+  headers: CaptureHeader[],
+  body: Buffer
+): PausedResponseHarEntry['response']['content'] {
+  const mimeType =
+    headerValue(headers, 'content-type') ?? 'application/octet-stream';
+  const isText =
+    /^text\//i.test(mimeType) ||
+    /(?:json|javascript|xml|x-www-form-urlencoded|graphql)/i.test(mimeType);
+  return {
+    size: body.length,
+    mimeType,
+    text: isText ? body.toString('utf8') : body.toString('base64'),
+    ...(!isText ? { encoding: 'base64' } : {}),
+  };
+}
+
+function pausedResponsePostData(
+  snapshot: PausedBinaryResponseSnapshot,
+  requestHeaders: CaptureHeader[]
+): { mimeType: string; text: string } | undefined {
+  if (snapshot.postData === undefined) return undefined;
+  return {
+    mimeType:
+      headerValue(requestHeaders, 'content-type') ?? 'application/octet-stream',
+    text: snapshot.postData,
+  };
+}
+
 /**
  * Rebuilds a HAR entry for a binary response that CDP paused but Playwright
  * never reported as a `response` event. The entry is only produced when every
@@ -1613,76 +1715,21 @@ export function reconstructHarEntryFromPausedResponse(
   body: Buffer | undefined,
   allowedOrigin: string
 ): PausedResponseReconstruction {
-  let requestUrl: URL;
-  try {
-    requestUrl = new URL(snapshot.url);
-  } catch {
-    return { ok: false, reason: 'invalid_request' };
-  }
-  if (
-    requestUrl.origin !== allowedOrigin ||
-    typeof snapshot.method !== 'string' ||
-    snapshot.method.trim() === ''
-  ) {
-    return { ok: false, reason: 'invalid_request' };
-  }
-  if (
-    !Number.isSafeInteger(snapshot.status) ||
-    snapshot.status < 200 ||
-    snapshot.status > 599 ||
-    snapshot.status === 204 ||
-    snapshot.status === 304
-  ) {
-    return { ok: false, reason: 'invalid_status' };
-  }
-  if (!Buffer.isBuffer(body) || body.length === 0) {
-    return { ok: false, reason: 'body_unavailable' };
-  }
-  const contentLength = headerValue(snapshot.responseHeaders, 'content-length');
-  const contentEncoding = headerValue(
-    snapshot.responseHeaders,
-    'content-encoding'
-  );
-  if (
-    contentLength !== undefined &&
-    (contentEncoding === undefined ||
-      contentEncoding.trim().toLowerCase() === 'identity') &&
-    (!/^\d+$/.test(contentLength.trim()) ||
-      Number(contentLength.trim()) !== body.length)
-  ) {
-    return { ok: false, reason: 'body_incomplete' };
-  }
-  if (!isValidEpochTimestamp(snapshot.startTimeMs)) {
-    return { ok: false, reason: 'start_time_missing' };
-  }
-  const startedAt = new Date(snapshot.startTimeMs);
-  if (!Number.isFinite(startedAt.getTime())) {
-    return { ok: false, reason: 'start_time_missing' };
+  const reason = checkPausedResponse(snapshot, body, allowedOrigin);
+  const requestUrl = pausedResponseRequestUrl(snapshot, allowedOrigin);
+  const startedAt = pausedResponseStartedAt(snapshot.startTimeMs);
+  if (reason || !body || !requestUrl || !startedAt) {
+    return { ok: false, reason: reason ?? 'invalid_request' };
   }
 
-  const contentType =
-    headerValue(snapshot.responseHeaders, 'content-type') ??
-    'application/octet-stream';
-  const isText =
-    /^text\//i.test(contentType) ||
-    /(?:json|javascript|xml|x-www-form-urlencoded|graphql)/i.test(contentType);
   const requestHeaders = Object.entries(snapshot.requestHeaders).map(
     ([name, value]) => ({ name, value })
   );
-  const postData =
-    snapshot.postData !== undefined
-      ? {
-          mimeType:
-            requestHeaders.find(
-              ({ name }) => name.toLowerCase() === 'content-type'
-            )?.value ?? 'application/octet-stream',
-          text: snapshot.postData,
-        }
-      : undefined;
+  const postData = pausedResponsePostData(snapshot, requestHeaders);
 
   return {
     ok: true,
-    startTimeMs: snapshot.startTimeMs,
+    startTimeMs: startedAt.getTime(),
     entry: {
       startedDateTime: startedAt.toISOString(),
       time: 0,
@@ -1709,12 +1756,7 @@ export function reconstructHarEntryFromPausedResponse(
           name,
           value,
         })),
-        content: {
-          size: body.length,
-          mimeType: contentType,
-          text: isText ? body.toString('utf8') : body.toString('base64'),
-          ...(!isText ? { encoding: 'base64' } : {}),
-        },
+        content: pausedResponseContent(snapshot.responseHeaders, body),
         redirectURL: headerValue(snapshot.responseHeaders, 'location') ?? '',
         headersSize: -1,
         bodySize: body.length,
