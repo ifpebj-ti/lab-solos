@@ -119,7 +119,7 @@ Os testes de contrato cobrem o pipeline, o `httpcheck`, a sanitização, a confi
 
 ## T003 — Provisionar as regras de alerta e a política de notificação
 
-- Status: pendente
+- Status: concluída
 - Issue: #559
 - Dependências: T002
 - Paralela: sim
@@ -232,7 +232,7 @@ O workflow do laboratório passa no PR. Ele falha se o log não chegar, se troux
 
 ## T006 — Validar composes e Collector na CI e garantir que o deploy preserva os overlays
 
-- Status: pendente
+- Status: concluída
 - Issue: #559
 - Dependências: T002, T004
 - Paralela: sim
@@ -358,3 +358,5 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 | 2026-12-12 | T001 | concluída | [evidencias/T001.md](./evidencias/T001.md) | Onda 1. |
 | 2026-12-12 | T002 | concluída | [evidencias/T002.md](./evidencias/T002.md) | Onda 1. Repasse do `Host` no `httpcheck` confirmado na prática. |
 | 2026-12-12 | T004 | concluída | [evidencias/T004.md](./evidencias/T004.md) | Onda 1. |
+| 2026-12-12 | T003 | concluída | [evidencias/T003.md](./evidencias/T003.md) | Onda 2. Regras carregadas num Grafana 13.3.2 descartável. |
+| 2026-12-12 | T006 | concluída | [evidencias/T006.md](./evidencias/T006.md) | Onda 2. |
