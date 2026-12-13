@@ -4,6 +4,12 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.12.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.12.0) — 2026-12-13
+
+- Exportar os logs do backend por OTLP com `service.name` próprio e buckets de latência em segundos, preparar o Loki com sanitização de dados sensíveis, medir a disponibilidade da API pelo `httpcheck` do Collector e criar o overlay de gestão com o Portainer CE, sem portas publicadas ([#558](https://github.com/ifpebj-ti/lab-solos/issues/558), [#559](https://github.com/ifpebj-ti/lab-solos/issues/559)).
+- Provisionar no Grafana os alertas de indisponibilidade da API, taxa de 5xx, latência p95 e memória do host, sem destino de notificação externo, e validar na CI o compose com os overlays e a configuração do Collector ([#559](https://github.com/ifpebj-ti/lab-solos/issues/559)).
+- Corrigir textos com dupla codificação nas mensagens de e-mail, na recuperação de senha e na tela de usuários cadastrados, e impedir que o modal de edição de produto envie status vazio ou PATCH sem alterações ([#564](https://github.com/ifpebj-ti/lab-solos/pull/564)).
+
 ## [2.11.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.11.0) — 2026-12-04
 
 - Incluir um exemplo preenchido em cada modelo de importação de materiais para mostrar o formato das datas e dos outros campos ([#532](https://github.com/ifpebj-ti/lab-solos/issues/532)).
@@ -63,3 +69,15 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 ## [2.7.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.7.0) — 2026-09-23
 
 - Reformular a interface do LabOn, com temas, componentes compartilhados, responsividade e feedback de operações ([#414](https://github.com/ifpebj-ti/lab-solos/issues/414), [#415](https://github.com/ifpebj-ti/lab-solos/pull/415), [#416](https://github.com/ifpebj-ti/lab-solos/pull/416)).
+
+## Exceções históricas
+
+As tags e imagens abaixo são anteriores ao fluxo atual de releases e não seguem o formato das seções acima. Elas ficam registradas aqui para que toda tag tenha uma release publicada ou uma exceção pública. Estado conferido em 2026-12-10 e reconciliado na [#562](https://github.com/ifpebj-ti/lab-solos/issues/562), a partir da matriz da [#491](https://github.com/ifpebj-ti/lab-solos/issues/491). A matriz completa, com commits e digests, está na página [Releases e Exceções Históricas](https://github.com/ifpebj-ti/lab-solos/wiki/Releases-e-Exce%C3%A7%C3%B5es-Hist%C3%B3ricas) da wiki. Nenhuma imagem foi apagada, reconstruída ou republicada.
+
+| Tag ou versão | Situação | Tratamento |
+| --- | --- | --- |
+| `1.0.1` | Tag sem release. Não há imagem no GHCR; as imagens `jrrs1/frontend-labon:1.0.1` e `jrrs1/backend-labon:1.0.1` do Docker Hub não têm label de revisão que as ligue ao commit. | Release histórica [1.0.1 (histórica)](https://github.com/ifpebj-ti/lab-solos/releases/tag/1.0.1) criada sobre a tag existente, sem arquivos nem imagens novas. |
+| `v1.0.0` | Tag com release em rascunho ("Jul 7"), nunca publicada, sem notas, arquivos ou imagens no GHCR. | Rascunho removido; a tag é preservada e fica documentada apenas como exceção. Não é tratada como equivalente de `1.0.0` nem de `v1.0.0-rebuild`. |
+| `1.0.0` | Release publicada, em commit diferente do de `v1.0.0`; imagens GHCR sem label de revisão. | Mantida sem alteração. |
+| `2.0.0`, `2.0.1`, `2.0.2` | Releases publicadas com imagens GHCR parciais: falta o frontend em `2.0.0` e o backend em `2.0.1` e `2.0.2`. | Mantidas sem alteração; as imagens ausentes não são reconstruídas. |
+| `2.0.3`, `2.1.0` | Sem tag e sem release. Há imagens GHCR órfãs: frontend `2.0.3` e frontend e backend `2.1.0`. | Imagens apenas documentadas; não são associadas a uma versão nem apagadas. |

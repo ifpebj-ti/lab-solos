@@ -11,7 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Configuration;
+using OpenTelemetry;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -22,6 +26,7 @@ public sealed class ObservabilityTests
     [Theory]
     [InlineData("http://otel-collector:4318", "metrics", "http://otel-collector:4318/v1/metrics")]
     [InlineData("http://otel-collector:4318/collector/", "traces", "http://otel-collector:4318/collector/v1/traces")]
+    [InlineData("http://otel-collector:4318", "logs", "http://otel-collector:4318/v1/logs")]
     public void OtlpSignalEndpointAppendsTheSignalPath(string baseAddress, string signal, string expected)
     {
         Assert.Equal(new Uri(expected), Program.BuildOtlpSignalEndpoint(new Uri(baseAddress), signal));
@@ -31,7 +36,7 @@ public sealed class ObservabilityTests
     public void OtlpSignalEndpointRejectsUnknownSignals()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Program.BuildOtlpSignalEndpoint(new Uri("http://otel-collector:4318"), "logs"));
+            Program.BuildOtlpSignalEndpoint(new Uri("http://otel-collector:4318"), "profiles"));
     }
 
     [Fact]
@@ -157,6 +162,114 @@ public sealed class ObservabilityTests
         Assert.Equal("healthy", await response.Content.ReadAsStringAsync());
         Assert.Matches("^[0-9a-f]{32}$", Assert.Single(response.Headers.GetValues("X-Correlation-ID")));
         await host.StopAsync();
+    }
+
+    private static IConfiguration ObservabilityConfiguration(string endpoint, string? logsEnabled = null)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Observability:Enabled"] = "true",
+            ["Observability:OtlpEndpoint"] = endpoint
+        };
+        if (logsEnabled is not null)
+            values["Observability:Logs:Enabled"] = logsEnabled;
+        return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    private static IHost BuildObservabilityHost(IConfiguration configuration) =>
+        new HostBuilder()
+            .ConfigureServices((_, services) => services.AddLogging(logging =>
+                Program.ConfigureObservability(services, logging, configuration)))
+            .Build();
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void LogsProviderIsRegisteredOnlyWhenLogsAreEnabled(string? flag, bool expected)
+    {
+        using var host = BuildObservabilityHost(ObservabilityConfiguration("http://127.0.0.1:9", flag));
+
+        var registered = host.Services.GetServices<ILoggerProvider>().OfType<OpenTelemetryLoggerProvider>().Any();
+
+        Assert.Equal(expected, registered);
+    }
+
+    [Fact]
+    public void ResourceNamesTheBackendService()
+    {
+        using var host = BuildObservabilityHost(ObservabilityConfiguration("http://127.0.0.1:9"));
+
+        var resources = new[]
+        {
+            host.Services.GetRequiredService<TracerProvider>().GetResource(),
+            host.Services.GetRequiredService<MeterProvider>().GetResource(),
+            host.Services.GetServices<ILoggerProvider>().OfType<OpenTelemetryLoggerProvider>().Single().GetResource()
+        };
+
+        Assert.All(resources, resource => Assert.Contains(
+            resource.Attributes, attribute => attribute.Key == "service.name" && Equals(attribute.Value, "labon-backend")));
+    }
+
+    [Fact]
+    public async Task DurationHistogramExportsSecondBucketsInsteadOfDefaults()
+    {
+        // Porta livre escolhida pelo sistema, para o teste não colidir com outro processo na CI.
+        int port;
+        using (var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+        {
+            probe.Start();
+            port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        }
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        var received = new ConcurrentBag<(string Path, byte[] Body)>();
+        var pump = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext context;
+                // listener.Stop() encerra a espera com uma destas exceções.
+                try { context = await listener.GetContextAsync(); }
+                catch (HttpListenerException) { return; }
+                catch (ObjectDisposedException) { return; }
+                using var buffer = new MemoryStream();
+                await context.Request.InputStream.CopyToAsync(buffer);
+                received.Add((context.Request.Url!.AbsolutePath, buffer.ToArray()));
+                context.Response.StatusCode = 200;
+                context.Response.Close();
+            }
+        });
+
+        using var observability = BuildObservabilityHost(ObservabilityConfiguration($"http://127.0.0.1:{port}", "false"));
+        await observability.StartAsync();
+        using var web = await new HostBuilder()
+            .ConfigureWebHost(builder => builder.UseTestServer().Configure(app =>
+            {
+                app.UseMiddleware<ObservabilityMiddleware>();
+                app.Run(context => Task.CompletedTask);
+            }))
+            .StartAsync();
+        using var response = await web.GetTestClient().GetAsync("/api/synthetic");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        Assert.True(observability.Services.GetRequiredService<MeterProvider>().ForceFlush(5000));
+        listener.Stop();
+        await pump;
+
+        double[] expected = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2.5, 5, 10];
+        var packed = expected.SelectMany(BitConverter.GetBytes).ToArray();
+        var metrics = Assert.Single(received, request => request.Path == "/v1/metrics").Body;
+        Assert.True(IndexOf(metrics, packed) >= 0, "labon.http.duration must export the explicit second-based bounds.");
+        await observability.StopAsync();
+    }
+
+    private static int IndexOf(byte[] haystack, byte[] needle)
+    {
+        for (var i = 0; i <= haystack.Length - needle.Length; i++)
+            if (haystack.AsSpan(i, needle.Length).SequenceEqual(needle)) return i;
+        return -1;
     }
 
     private sealed class CapturingLoggerProvider(ConcurrentQueue<string> entries) : ILoggerProvider

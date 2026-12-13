@@ -32,7 +32,10 @@ class CoverageBadgeTests(unittest.TestCase):
         for expected in (
             "coverage-html",
             "frontend e backend",
-            "70%",
+            "90%",
+            "sem calcular média",
+            "coverage-policy.json",
+            "inventario.json",
             "branches",
             "linhas",
             "SHA",
@@ -45,6 +48,11 @@ class CoverageBadgeTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected.casefold(), self.section.casefold())
+
+    def test_does_not_cite_superseded_gate_or_goal(self) -> None:
+        for stale in ("70%", "80%"):
+            with self.subTest(stale=stale):
+                self.assertNotIn(stale, self.section)
 
     def test_does_not_publish_stale_local_percentages(self) -> None:
         self.assertNotIn("84,51%", self.section)

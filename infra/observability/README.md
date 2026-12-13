@@ -1,6 +1,6 @@
 # Observabilidade local do LabOn
 
-Este overlay prepara Prometheus para métricas, Tempo para traces, Grafana para consulta e node-exporter para sinais de CPU, memória, disco e carga do host. O OpenTelemetry Collector recebe OTLP somente pela rede privada já usada pelo backend e aplica uma lista explícita de remoção de atributos antes de exportar. As imagens são fixadas por versão e digest.
+Este overlay prepara Prometheus para métricas, Tempo para traces, Loki para logs, Grafana para consulta e node-exporter para sinais de CPU, memória, disco e carga do host. O OpenTelemetry Collector recebe OTLP somente pela rede privada já usada pelo backend e aplica uma lista explícita de remoção de atributos antes de exportar. As imagens são fixadas por versão e digest.
 
 ## Rede e acesso
 
@@ -118,9 +118,69 @@ free -h
 df -h /var/lib/docker
 ```
 
+## Logs, Loki e verificação de saúde
+
+O Loki roda em modo monolítico, com armazenamento local `filesystem` (`store: tsdb`, `schema: v13`), volume próprio `loki_data`, limites de 256 MiB e 0,5 CPU e sem portas publicadas. Ele participa somente da rede interna `observability`; não entra na rede do banco. A retenção é de 168 horas (`limits_config.retention_period`), aplicada pelo compactor. O `allow_structured_metadata` mantém `trace_id` e `span_id` como metadados estruturados, não como rótulos.
+
+O pipeline `logs` do Collector recebe OTLP e aplica `memory_limiter`, `attributes/sanitize`, `transform/redact-logs` e `batch` antes de exportar para `http://loki:3100/otlp` (o exportador acrescenta `/v1/logs`). O `transform/redact-logs` troca por `[redigido]` o que parecer e-mail, token `Bearer`, JWT, IPv4 e IPv6 no corpo do log. É uma defesa em profundidade: a aplicação não deve registrar esses dados. Se o Loki estiver fora do ar, o Collector descarta o lote após as tentativas e o backend não é afetado.
+
+O receptor `httpcheck` consulta `http://backend:8080/health` a cada 30 s, com o cabeçalho `Host: labon.nmvr.me` para passar pelo filtro AllowedHosts de produção. O processador `attributes/httpcheck` remove `http.status_code`, o que deixa uma série `httpcheck_status` por classe de status (por exemplo `http_status_class="2xx"`).
+
+Todos os serviços do overlay (exceto o override parcial de `backend`) usam o driver `json-file` com `max-size: 10m` e `max-file: 3`.
+
+### Ordem de ativação
+
+O deploy automático atualiza o backend antes de o Collector ter o pipeline de logs. Por isso `Observability__Logs__Enabled` vem de `OBSERVABILITY_LOGS_ENABLED`, com padrão `false`. Execute em `/opt/labon`, nesta ordem:
+
+1. Valide a configuração combinada:
+
+   ```bash
+   docker compose --env-file /opt/labon/.env --env-file /opt/labon/infra/observability/.env \
+     --env-file /opt/labon/infra/management/.env \
+     -f docker-compose-prod.yml -f infra/observability/compose.yml -f infra/management/compose.yml \
+     config --quiet
+   ```
+
+2. Suba Loki, Collector e Grafana (mesmos `--env-file` e `-f` do passo 1):
+
+   ```bash
+   docker compose ... up -d loki otel-collector grafana
+   ```
+
+3. Defina `OBSERVABILITY_LOGS_ENABLED=true` em `/opt/labon/infra/observability/.env` e recrie o backend: `docker compose ... up -d backend`.
+4. Suba o Portainer: `docker compose ... up -d portainer`.
+5. Verifique por túnel (abaixo): datasources `LabOn Loki` e `LabOn Tempo`, e uma consulta LogQL.
+
+### Reversão
+
+```bash
+docker compose ... stop portainer loki
+# OBSERVABILITY_LOGS_ENABLED=false em /opt/labon/infra/observability/.env
+docker compose ... up -d backend
+```
+
+Se houver arquivo de regras de alerta provisionado, remova-o e reinicie o Grafana (`docker compose ... restart grafana`). Os volumes são preservados; não use `down -v`.
+
+### Acesso por túnel
+
+Grafana e Portainer não são publicados. Abra uma sessão SSH com o bastion (`oci bastion session create-managed-ssh`) ou SSH direto, consulte os IPs internos atuais dos contêineres e abra o túnel:
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' <contêiner>
+ssh -L 3000:<ip-grafana>:3000 -L 9443:<ip-portainer>:9443 <host>
+```
+
+Consulta de referência no Explore (Loki), usando apenas identificadores sintéticos ou de teste (`trace_id` é metadado estruturado):
+
+```logql
+{service_name="labon-backend"} | trace_id="<id>"
+```
+
+No Tempo, o link de traces para logs usa `service.name` e filtra pelo ID do trace; no Loki, o campo derivado abre o trace no Tempo.
+
 ## Retenção e exclusões
 
-Prometheus retém no máximo sete dias e 1 GiB, o que ocorrer primeiro. Tempo retém traces por 168 horas. Os três armazenamentos usam volumes separados. O collector remove caminho/query de URL, IP, usuário, SQL, corpo, mensagem de exceção e cabeçalhos de autorização. A instrumentação da API também usa somente método, rota parametrizada, status, duração e correlação criada no servidor. Esses filtros devem ser preservados ao atualizar a configuração.
+Prometheus retém no máximo sete dias e 1 GiB, o que ocorrer primeiro. Tempo e Loki retêm traces e logs por 168 horas. Os quatro armazenamentos (Prometheus, Tempo, Loki e Grafana) usam volumes separados. O collector remove caminho/query de URL, IP, usuário, SQL, corpo, mensagem de exceção e cabeçalhos de autorização. A instrumentação da API também usa somente método, rota parametrizada, status, duração e correlação criada no servidor. Esses filtros devem ser preservados ao atualizar a configuração.
 
 Retenção limitada não substitui revisão periódica do espaço em disco. A remoção dos serviços preserva os volumes; a exclusão dos volumes apaga o histórico operacional e exige decisão explícita do responsável.
 

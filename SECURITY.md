@@ -31,3 +31,13 @@ Após o envio, o GitHub mostra uma confirmação da submissão. Guarde o link ou
 `@nathannmvr` é o contato responsável pelo recebimento e pela triagem. A resposta, pedidos de esclarecimento e atualizações serão feitos na advisory privada, conforme a revisão avançar. Não há prazo fixo de confirmação ou resolução nem SLA publicado. Não reenvie o relato em um canal público para solicitar atualização.
 
 Consulte também as instruções do GitHub sobre [relatos privados de vulnerabilidade](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
+
+## Risco aceito: `docker.sock` no Portainer
+
+O Portainer CE (`infra/management`) monta `/var/run/docker.sock`, o que equivale a controle total do host por quem acessar a interface. O risco é aceito para permitir a gestão operacional, com estas mitigações:
+
+- acesso somente por túnel SSH (nenhuma porta publicada; rede `internal`);
+- senha forte em arquivo (`--admin-password-file`, permissão 0600), nunca em variável de ambiente ou no repositório;
+- imagem fixada por versão e digest;
+- telemetria desativada com `--no-analytics`;
+- serviço opcional: `stop portainer` o desativa.

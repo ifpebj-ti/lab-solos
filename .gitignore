@@ -22,6 +22,10 @@
 __pycache__/
 .tmp/
 
+# .NET build output (never versioned; see check_tracked_build_artifacts.py)
+backend/**/bin/
+backend/**/obj/
+
 # Terraform local state and provider cache
 **/.terraform/
 *.tfstate

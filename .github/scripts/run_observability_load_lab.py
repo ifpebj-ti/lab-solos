@@ -41,6 +41,22 @@ E2E_BASE_URL = "http://127.0.0.1:18080"
 GRAFANA_URL = "http://127.0.0.1:3000"
 PROMETHEUS_URL = "http://127.0.0.1:9090"
 TEMPO_URL = "http://127.0.0.1:3200"
+LOKI_URL = "http://127.0.0.1:3100"
+# Production only accepts its public host (AllowedHosts), so every runner call to the backend sends it.
+BACKEND_PUBLIC_HOST = "labon.nmvr.me"
+ALERT_RULE_UIDS = (
+    "labon-api-indisponivel",
+    "labon-taxa-5xx",
+    "labon-latencia-p95",
+    "labon-memoria-host",
+)
+HTTPCHECK_QUERY = 'httpcheck_status{http_status_class="2xx"}'
+HTTPCHECK_WAIT_SECONDS = 90
+REQUIRED_COMPOSE_SERVICES = frozenset({
+    "backend", "e2e-seed", "otel-collector", "prometheus", "tempo", "loki", "node-exporter", "grafana",
+})
+SENSITIVE_LOG_PATTERN = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?i:bearer\s+\S+)|eyJ[\w-]+\.[\w-]+\.[\w-]*")
 SEED_SCENARIO = "observability-load-lab"
 SEED_ADMIN_EMAIL = "synthetic-admin-observability-load-lab@example.invalid"
 SEED_ADMIN_PASSWORD = "synthetic-observability-load-lab-admin-password"
@@ -83,6 +99,10 @@ def validate_report(report: dict[str, Any]) -> None:
         "trace_span_count",
         "trace_stages",
         "log_correlation_found",
+        "loki_log_count",
+        "alert_rules",
+        "httpcheck_dropped_to_zero",
+        "backend_healthy_with_loki_stopped",
         "oci_vm_measurement",
     }
     if not isinstance(report, dict) or set(report) != expected:
@@ -149,6 +169,14 @@ def validate_report(report: dict[str, Any]) -> None:
         raise ValueError("synthetic trace identifier is invalid")
     if report["trace_found"] is not True or report["log_correlation_found"] is not True:
         raise ValueError("synthetic trace or log correlation was not observed")
+    if (not isinstance(report["loki_log_count"], int) or isinstance(report["loki_log_count"], bool)
+            or report["loki_log_count"] < 1):
+        raise ValueError("Loki did not return a log line for the synthetic trace")
+    if report["alert_rules"] != {uid: "loaded" for uid in ALERT_RULE_UIDS}:
+        raise ValueError("the four alert rules were not loaded")
+    if (report["httpcheck_dropped_to_zero"] is not True
+            or report["backend_healthy_with_loki_stopped"] is not True):
+        raise ValueError("httpcheck or the Loki outage check was not observed")
     if not _finite_number(report["trace_duration_ms"]) or report["trace_duration_ms"] <= 0:
         raise ValueError("synthetic trace duration is invalid")
     if (not isinstance(report["trace_span_count"], int) or isinstance(report["trace_span_count"], bool)
@@ -220,6 +248,7 @@ def _compose_environment(password_path: Path) -> dict[str, str]:
         "E2E_SEED_SCENARIO": SEED_SCENARIO,
         "E2E_SEED_ADMIN_EMAIL": SEED_ADMIN_EMAIL,
         "E2E_SEED_ADMIN_PASSWORD": SEED_ADMIN_PASSWORD,
+        "OBSERVABILITY_LOGS_ENABLED": "true",
     })
     return environment
 
@@ -274,6 +303,8 @@ class _LoopbackForwarders:
         self.environment = environment
         self.servers: list[_LoopbackForwardServer] = []
         self.threads: list[threading.Thread] = []
+        self.servers_by_service: dict[str, _LoopbackForwardServer] = {}
+        self.networks_by_service: dict[str, str] = {}
 
     def start(self) -> None:
         observability_network = f"{PROJECT_NAME}_observability"
@@ -282,6 +313,7 @@ class _LoopbackForwarders:
             ("grafana", observability_network, 3000, 3000),
             ("prometheus", observability_network, 9090, 9090),
             ("tempo", observability_network, 3200, 3200),
+            ("loki", observability_network, 3100, 3100),
         )
         try:
             for service, network, target_port, local_port in bindings:
@@ -291,11 +323,20 @@ class _LoopbackForwarders:
                 thread.start()
                 self.servers.append(server)
                 self.threads.append(thread)
+                self.servers_by_service[service] = server
+                self.networks_by_service[service] = network
         except (LabError, OSError) as error:
             self.close()
             if isinstance(error, LabError):
                 raise
             raise LabError("a loopback-only lab forwarder could not start") from error
+
+    def refresh(self, service: str) -> None:
+        """Re-resolve a restarted container, whose internal address may have changed."""
+        server = self.servers_by_service.get(service)
+        if server is not None:
+            network = self.networks_by_service[service]
+            server.target_ip = _internal_container_ip(service, network, self.environment)
 
     def close(self) -> None:
         for server in reversed(self.servers):
@@ -305,6 +346,7 @@ class _LoopbackForwarders:
             thread.join(timeout=5)
         self.servers.clear()
         self.threads.clear()
+        self.servers_by_service.clear()
 
 
 def _internal_container_ip(service: str, network_name: str, environment: dict[str, str]) -> str:
@@ -367,8 +409,7 @@ def _create_private_network(environment: dict[str, str]) -> None:
 
 def _compose_container_states(environment: dict[str, str]) -> str:
     """Return fixed-shape service states without forwarding arbitrary Docker output."""
-    services = {"backend", "e2e-seed", "otel-collector", "prometheus", "tempo",
-                "node-exporter", "grafana"}
+    services = REQUIRED_COMPOSE_SERVICES
     try:
         result = _run(
             _compose_command() + ["ps", "--all", "--format", "json"],
@@ -514,9 +555,7 @@ def _run(command: list[str], *, env: dict[str, str] | None = None,
 
 def _validate_compose_config(config: dict[str, Any]) -> None:
     services = config.get("services")
-    if not isinstance(services, dict) or not {
-        "backend", "e2e-seed", "otel-collector", "prometheus", "tempo", "node-exporter", "grafana"
-    } <= set(services):
+    if not isinstance(services, dict) or not REQUIRED_COMPOSE_SERVICES <= set(services):
         raise LabError("Compose config is missing a required synthetic lab service")
     for name, service in services.items():
         if service.get("network_mode") or service.get("privileged") is True:
@@ -566,6 +605,8 @@ def _loopback_request(url: str, *, auth: tuple[str, str] | None = None,
     if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.username or parsed.password:
         raise LabError("refusing a request that is not limited to loopback")
     request = urllib.request.Request(url, method="GET")
+    if _is_backend_url(parsed):
+        request.add_header("Host", BACKEND_PUBLIC_HOST)
     if auth is not None:
         credentials = base64.b64encode(f"{auth[0]}:{auth[1]}".encode("utf-8")).decode("ascii")
         request.add_header("Authorization", f"Basic {credentials}")
@@ -595,20 +636,44 @@ def _loopback_request(url: str, *, auth: tuple[str, str] | None = None,
     return status, body, headers
 
 
+def _is_backend_url(parsed: urllib.parse.ParseResult) -> bool:
+    return parsed.port == urllib.parse.urlparse(E2E_BASE_URL).port
+
+
+class _ServiceClient:
+    """Shared loopback HTTP client for Prometheus, Tempo, Loki and Grafana."""
+
+    def __init__(self, base_url: str, *, auth: tuple[str, str] | None = None):
+        self.base_url = base_url
+        self.auth = auth
+
+    def get(self, path: str, params: dict[str, Any] | None = None, *,
+            expected_statuses: tuple[int, ...] = (200,), timeout: int = 10) -> tuple[int, bytes, Any]:
+        url = f"{self.base_url}{path}"
+        if params:
+            url += f"?{urllib.parse.urlencode(params)}"
+        return _loopback_request(url, auth=self.auth, expected_statuses=expected_statuses,
+                                 timeout=timeout)
+
+    def json(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        _, body, _ = self.get(path, params)
+        try:
+            data = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
+            raise LabError("a loopback lab service returned invalid JSON") from error
+        if not isinstance(data, (dict, list)):
+            raise LabError("a loopback lab service returned an unexpected response")
+        return data
+
+
+PROMETHEUS = _ServiceClient(PROMETHEUS_URL)
+TEMPO = _ServiceClient(TEMPO_URL)
+LOKI = _ServiceClient(LOKI_URL)
+
+
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
         return None
-
-
-def _json_response(url: str, *, auth: tuple[str, str] | None = None) -> Any:
-    _, body, _ = _loopback_request(url, auth=auth)
-    try:
-        data = json.loads(body)
-    except (json.JSONDecodeError, UnicodeDecodeError) as error:
-        raise LabError("a loopback lab service returned invalid JSON") from error
-    if not isinstance(data, (dict, list)):
-        raise LabError("a loopback lab service returned an unexpected response")
-    return data
 
 
 def _wait_for_http(
@@ -634,8 +699,7 @@ def _wait_for_http(
 
 
 def _prometheus_query(query: str) -> list[dict[str, Any]]:
-    url = f"{PROMETHEUS_URL}/api/v1/query?{urllib.parse.urlencode({'query': query})}"
-    data = _json_response(url)
+    data = PROMETHEUS.json("/api/v1/query", {"query": query})
     if not isinstance(data, dict) or data.get("status") != "success" or not isinstance(data.get("data"), dict):
         raise LabError("Prometheus query failed")
     result = data["data"].get("result")
@@ -650,7 +714,11 @@ def _query_value(query: str, *, required: bool = True) -> float | None:
         if required:
             raise LabError("a required Prometheus metric was not available")
         return None
-    sample = result[0].get("value")
+    return _sample_value(result[0])
+
+
+def _sample_value(series: Any) -> float:
+    sample = series.get("value") if isinstance(series, dict) else None
     if not isinstance(sample, list) or len(sample) != 2:
         raise LabError("Prometheus returned an invalid metric sample")
     try:
@@ -696,7 +764,7 @@ def _grafana_checks(password: str) -> bool:
         f"{GRAFANA_URL}/api/search", expected_statuses=(401, 403))
     if status not in (401, 403):
         raise LabError("anonymous Grafana access was not denied")
-    _json_response(f"{GRAFANA_URL}/api/search", auth=("admin", password))
+    _ServiceClient(GRAFANA_URL, auth=("admin", password)).json("/api/search")
     return True
 
 
@@ -710,7 +778,7 @@ def _login_synthetic_admin() -> str:
     request = urllib.request.Request(
         f"{E2E_BASE_URL}/api/Auth/login",
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "Host": BACKEND_PUBLIC_HOST},
         method="POST",
     )
     try:
@@ -786,7 +854,9 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, dict[str, Any], 
     trace_log_since = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat(timespec="seconds")
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
-        with opener.open(f"{E2E_BASE_URL}/api/System/health", timeout=15) as response:
+        health_request = urllib.request.Request(
+            f"{E2E_BASE_URL}/api/System/health", headers={"Host": BACKEND_PUBLIC_HOST})
+        with opener.open(health_request, timeout=15) as response:
             status = response.status
             trace_id = response.headers.get("X-Correlation-ID", "")
             response.read(1_000_000)
@@ -805,15 +875,15 @@ def _synthetic_trace(environment: dict[str, str]) -> tuple[str, dict[str, Any], 
     trace_json_valid = False
     backend_log_query_ok = False
     backend_correlation_message_seen = False
-    trace_urls = (
-        ("v2", f"{TEMPO_URL}/api/v2/traces/{trace_id}"),
-        ("v1", f"{TEMPO_URL}/api/traces/{trace_id}"),
+    trace_paths = (
+        ("v2", f"/api/v2/traces/{trace_id}"),
+        ("v1", f"/api/traces/{trace_id}"),
     )
     while time.monotonic() < deadline:
-        for api_version, trace_url in trace_urls:
+        for api_version, trace_path in trace_paths:
             try:
-                trace_http_status, trace_payload, _ = _loopback_request(
-                    trace_url,
+                trace_http_status, trace_payload, _ = TEMPO.get(
+                    trace_path,
                     expected_statuses=(200, 404, 500, 502, 503),
                     timeout=10,
                 )
@@ -963,6 +1033,108 @@ def _span_kind(value: Any) -> str | None:
     return None
 
 
+def _loki_trace_logs(trace_id: str, sensitive_values: list[str], *,
+                     timeout_seconds: int = 90) -> int:
+    """Count Loki lines for the trace and reject any line that carries sensitive data."""
+    if not TRACE_ID_PATTERN.fullmatch(trace_id):
+        raise LabError("synthetic trace identifier is invalid")
+    query = f'{{service_name="labon-backend"}} | trace_id="{trace_id}"'
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        now_ns = time.time_ns()
+        try:
+            data = LOKI.json("/loki/api/v1/query_range", {
+                "query": query,
+                "start": now_ns - 3_600_000_000_000,
+                "end": now_ns + 60_000_000_000,
+                "limit": 100,
+                "direction": "backward",
+            })
+        except LabError:
+            data = {}
+        lines = _loki_lines(data)
+        if lines:
+            for line in lines:
+                if (SENSITIVE_LOG_PATTERN.search(line)
+                        or any(value and value in line for value in sensitive_values)):
+                    raise LabError("Loki returned a backend log line with sensitive data")
+            return len(lines)
+        time.sleep(5)
+    raise LabError("Loki returned no backend log line for the synthetic trace")
+
+
+def _loki_lines(data: Any) -> list[str]:
+    result = data.get("data", {}).get("result") if isinstance(data, dict) else None
+    lines: list[str] = []
+    for stream in result if isinstance(result, list) else []:
+        values = stream.get("values") if isinstance(stream, dict) else None
+        for entry in values if isinstance(values, list) else []:
+            if isinstance(entry, list) and len(entry) >= 2 and isinstance(entry[1], str):
+                lines.append(entry[1])
+    return lines
+
+
+def _verify_alert_rules(password: str) -> dict[str, str]:
+    """Require the four provisioned rules, loaded from files, through the Grafana API."""
+    rules = _ServiceClient(GRAFANA_URL, auth=("admin", password)).json(
+        "/api/v1/provisioning/alert-rules")
+    by_uid = {rule.get("uid"): rule for rule in rules if isinstance(rule, dict)} \
+        if isinstance(rules, list) else {}
+    for uid in ALERT_RULE_UIDS:
+        rule = by_uid.get(uid)
+        if rule is None:
+            raise LabError(f"alert rule {uid} was not loaded by Grafana")
+        if rule.get("provenance") != "file":
+            raise LabError(f"alert rule {uid} was not provisioned from files")
+    return {uid: "loaded" for uid in ALERT_RULE_UIDS}
+
+
+def _wait_httpcheck_value(expected: float, timeout_seconds: int = HTTPCHECK_WAIT_SECONDS) -> None:
+    deadline = time.monotonic() + timeout_seconds
+    last = "absent"
+    while time.monotonic() < deadline:
+        series = _prometheus_query(HTTPCHECK_QUERY)
+        if len(series) > 1:
+            raise LabError("httpcheck_status has more than one series for class 2xx")
+        if series:
+            value = _sample_value(series[0])
+            if value == expected:
+                return
+            last = f"{value:g}"
+        time.sleep(5)
+    raise LabError(
+        f"httpcheck_status did not reach {expected:g} within {timeout_seconds} seconds "
+        f"(last value: {last})")
+
+
+def _verify_httpcheck_failover(environment: dict[str, str],
+                               forwarders: _LoopbackForwarders | None = None) -> None:
+    """Require httpcheck 1 with the backend up and 0 within 90 s after it stops; then restart it."""
+    _wait_httpcheck_value(1.0)
+    _run(_compose_command() + ["stop", "backend"], env=environment, timeout=60,
+         label="Backend stop")
+    try:
+        _wait_httpcheck_value(0.0)
+    finally:
+        _run(_compose_command() + ["start", "backend"], env=environment, timeout=60,
+             label="Backend start")
+        if forwarders is not None:
+            forwarders.refresh("backend")
+        _wait_for_http(f"{E2E_BASE_URL}/health", service="Backend")
+
+
+def _verify_backend_survives_loki_outage(environment: dict[str, str]) -> None:
+    """Stop Loki and require the backend to keep answering 200 (asynchronous log export)."""
+    _run(_compose_command() + ["stop", "loki"], env=environment, timeout=60, label="Loki stop")
+    for _ in range(3):
+        for path in ("/health", "/api/System/health"):
+            status, _, _ = _loopback_request(
+                f"{E2E_BASE_URL}{path}", expected_statuses=(200, 400, 404, 500, 502, 503), timeout=10)
+            if status != 200:
+                raise LabError(f"the backend returned status {status} for {path} with Loki stopped")
+        time.sleep(2)
+
+
 def _write_report(report: dict[str, Any]) -> Path:
     validate_report(report)
     report_path = Path(os.environ.get(
@@ -1025,6 +1197,7 @@ def _run_lab() -> Path:
         _wait_for_http(f"{GRAFANA_URL}/api/health", service="Grafana")
         _wait_for_http(f"{PROMETHEUS_URL}/-/ready", service="Prometheus")
         _wait_for_http(f"{TEMPO_URL}/ready", service="Tempo")
+        _wait_for_http(f"{LOKI_URL}/ready", service="Loki")
         grafana_denied = _grafana_checks(grafana_password)
         token = _login_synthetic_admin()
         print("Waiting for baseline request and host metrics.")
@@ -1042,6 +1215,14 @@ def _run_lab() -> Path:
         host_after = _wait_host_resources()
         print("Checking a synthetic trace and its sanitized log correlation.")
         trace_id, trace_summary, log_correlation_found = _synthetic_trace(environment)
+        print("Checking the synthetic trace logs in Loki.")
+        loki_log_count = _loki_trace_logs(trace_id, [SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, token])
+        print("Checking the provisioned alert rules.")
+        alert_rules = _verify_alert_rules(grafana_password)
+        print("Checking httpcheck before and after stopping the backend.")
+        _verify_httpcheck_failover(environment, forwarders)
+        print("Checking the backend with Loki stopped.")
+        _verify_backend_survives_loki_outage(environment)
         report = {
             "schema_version": 2,
             "commit_sha": commit_sha,
@@ -1071,6 +1252,10 @@ def _run_lab() -> Path:
             "trace_span_count": trace_summary["trace_span_count"],
             "trace_stages": trace_summary["trace_stages"],
             "log_correlation_found": log_correlation_found,
+            "loki_log_count": loki_log_count,
+            "alert_rules": alert_rules,
+            "httpcheck_dropped_to_zero": True,
+            "backend_healthy_with_loki_stopped": True,
             "oci_vm_measurement": LAB_ENVIRONMENTS[lab_environment],
         }
         report_path = _write_report(report)

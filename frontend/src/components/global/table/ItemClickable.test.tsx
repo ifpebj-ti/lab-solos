@@ -59,7 +59,7 @@ it.each([101, 'produto-101'])(
   }
 );
 
-it('transporta o ID e preserva queries em detalhes compartilhÃ¡veis', () => {
+it('transporta o ID e preserva queries em detalhes compartilháveis', () => {
   render(
     <MemoryRouter>
       <ResponsiveTable

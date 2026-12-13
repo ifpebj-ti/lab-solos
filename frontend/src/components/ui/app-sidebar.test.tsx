@@ -4,9 +4,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { getUserById } from '@/integration/Users';
 import { ThemeProvider } from '@/theme/ThemeProvider';
+import { clearSession } from '@/auth/session';
 import { establishTestSession } from '@/test/session';
 import { AppSidebar } from './app-sidebar';
-import { SidebarProvider } from './sidebar';
+import { SidebarProvider, SidebarTrigger } from './sidebar';
 
 vi.mock('@/integration/Users', () => ({
   getUserById: vi.fn(),
@@ -21,7 +22,9 @@ vi.mock('@/integration/Notifications', () => ({
 
 const getUserByIdMock = vi.mocked(getUserById);
 
-function makeUser(nivelUsuario: 'Administrador' | 'Comum') {
+type NivelUsuario = 'Administrador' | 'Mentor' | 'Mentorado' | 'Comum';
+
+function makeUser(nivelUsuario: NivelUsuario) {
   return {
     id: 1,
     nomeCompleto: 'Usuário Sintético',
@@ -35,7 +38,7 @@ function makeUser(nivelUsuario: 'Administrador' | 'Comum') {
   };
 }
 
-function renderSidebar(nivelUsuario: 'Administrador' | 'Comum') {
+function renderSidebar(nivelUsuario: NivelUsuario) {
   getUserByIdMock.mockResolvedValue(makeUser(nivelUsuario));
 
   return render(
@@ -139,5 +142,67 @@ describe('AppSidebar', () => {
       screen.queryByRole('menuitem', { name: 'Conta' })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Sair' })).toBeInTheDocument();
+  });
+  it.each([
+    ['Mentor', ['Pesquisar Material', 'Empréstimos', 'Minha turma'], 'Auditoria'],
+    ['Mentorado', ['Pesquisar Material', 'Histórico Pessoal'], 'Empréstimos'],
+  ] as const)(
+    'monta a navegação do perfil %s',
+    async (nivelUsuario, gruposVisiveis, grupoAusente) => {
+      renderSidebar(nivelUsuario);
+
+      await waitFor(() =>
+        expect(screen.getByText('Usuário Sintético')).toBeInTheDocument()
+      );
+
+      for (const grupo of gruposVisiveis) {
+        expect(screen.getAllByText(grupo).length).toBeGreaterThan(0);
+      }
+      expect(screen.queryByText(grupoAusente)).not.toBeInTheDocument();
+      expect(screen.queryByText('Usuários')).not.toBeInTheDocument();
+    }
+  );
+
+  it('consulta a conta com id vazio quando não há sessão', async () => {
+    clearSession();
+    renderSidebar('Comum');
+
+    await waitFor(() =>
+      expect(getUserByIdMock).toHaveBeenCalledWith({ id: '' })
+    );
+  });
+
+  it('oferece o botão de fechar dentro da gaveta no celular', async () => {
+    vi.stubGlobal('innerWidth', 500);
+    getUserByIdMock.mockResolvedValue(makeUser('Administrador'));
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <SidebarProvider>
+          <ThemeProvider>
+            <AppSidebar />
+            <SidebarTrigger />
+          </ThemeProvider>
+        </SidebarProvider>
+      </MemoryRouter>
+    );
+
+    const trigger = await screen.findByRole('button', {
+      name: 'Toggle Sidebar',
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+
+    const gaveta = await screen.findByRole('dialog', { name: 'Sidebar' });
+    await waitFor(() =>
+      expect(gaveta).toHaveTextContent('Usuário Sintético')
+    );
+    const fechar = screen.getByRole('button', { name: 'Fechar menu' });
+
+    fireEvent.click(fechar);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
   });
 });

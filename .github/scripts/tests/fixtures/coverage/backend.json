@@ -6,6 +6,6 @@
   "run_attempt": 2,
   "metrics": {
     "lines": {"covered": 12, "total": 20},
-    "branches": {"covered": 14, "total": 20}
+    "branches": {"covered": 16, "total": 20}
   }
 }
