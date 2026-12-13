@@ -36,6 +36,15 @@
       "versao": "2026-11-24.1",
       "alcance": "Os fallbacks /admin/*, /mentor/* e /mentee/* renderizam a mesma Page404 já coberta pela T016; os aliases são inventariados sem declarar novas telas aprovadas.",
       "data": "2026-11-24"
+    },
+    {
+      "id": "privacidade-t003-2026-12-13",
+      "referencia": ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/README.md",
+      "autor": "Execução da T003 (spec privacidade-e-lgpd)",
+      "resposta": "Validação técnica da página /privacidade com capturas e testes; não é aprovação institucional do texto do aviso (T002).",
+      "versao": "2026-12-13.1",
+      "alcance": "Somente a rota /privacidade (SUP-067).",
+      "data": "2026-12-13"
     }
   ],
   "regras": {
@@ -3235,6 +3244,37 @@
       "status": "compartilhada e validada",
       "nao_aplicavel": [],
       "observacoes": "Alias para a Page404 compartilhada; não introduz superfície visual própria."
+    },
+    {
+      "id": "SUP-067",
+      "tipo": "rota",
+      "rota": "/privacidade",
+      "perfil": ["Visitante"],
+      "familia": "acesso",
+      "estados_aplicaveis": ["inicial", "navegação por âncora"],
+      "larguras": [320, 375, 767, 768, 1440],
+      "temas": ["claro", "escuro"],
+      "onda": 14,
+      "tarefa": "T015",
+      "marco_aceite": "T017",
+      "requisitos": ["RF-005", "RF-008", "RNF-003", "CA-005", "CA-009", "CA-011"],
+      "evidencias": [
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/README.md",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-claro-320.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-claro-375.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-claro-767.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-claro-768.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-claro-1440.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-escuro-320.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-escuro-375.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-escuro-767.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-escuro-768.png",
+        ".codex/docs/specs/privacidade-e-lgpd/evidencias/T003/privacidade-escuro-1440.png"
+      ],
+      "decisao": "privacidade-t003-2026-12-13",
+      "status": "compartilhada e validada",
+      "nao_aplicavel": [],
+      "observacoes": "Página estática pública do aviso de privacidade (spec privacidade-e-lgpd, T003); sem formulário, sessão ou chamada de rede."
     }
   ]
 }
