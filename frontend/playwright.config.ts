@@ -28,6 +28,7 @@ const uiTestFiles = [
   '**/design-system.spec.ts',
   '**/design-pilots.spec.ts',
   '**/notifications-audit.ui.spec.ts',
+  '**/privacy-notice.spec.ts',
 ];
 
 const securityTestFiles = [

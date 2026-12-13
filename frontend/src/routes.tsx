@@ -6,6 +6,7 @@ import Profile from './pages/Profile';
 import Login from './pages/Login';
 import CreateAccount from './pages/CreateAccount';
 import ForgotPassword from './pages/ForgotPassword';
+import Privacy from './pages/Privacy';
 import ResetPassword from './pages/ResetPassword';
 import FollowUp from './pages/FollowUp';
 import SearchMaterial from './pages/search/SearchMaterial';
@@ -431,6 +432,7 @@ function AppRoutes() {
         <Route path='/forgot-your-password' element={<ForgotPassword />} />
         <Route path='/reset-password' element={<ResetPassword />} />
         <Route path='/create-account' element={<CreateAccount />} />
+        <Route path='/privacidade' element={<Privacy />} />
         <Route path='*' element={<Page404 />} />
 
         {/* pdf */}
