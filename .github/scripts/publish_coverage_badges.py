@@ -217,6 +217,7 @@ def _write_atomically(path: Path, content: str) -> None:
         try:
             Path(temporary_name).unlink(missing_ok=True)
         except OSError:
+            # Limpeza do temporário é melhor esforço; o erro original é relançado abaixo.
             pass
         raise
 

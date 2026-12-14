@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
-from unittest import mock
+import unittest.mock as mock
 
 import yaml
 
@@ -32,7 +32,7 @@ class ObservabilityLoadLabTests(unittest.TestCase):
         self.assertNotIn("push", workflow["on"])
         trigger = workflow["on"]["pull_request"]
         self.assertEqual(["develop"], trigger["branches"])
-        self.assertTrue({"opened", "synchronize", "reopened"} <= set(trigger["types"]))
+        self.assertLessEqual({"opened", "synchronize", "reopened"}, set(trigger["types"]))
         self.assertNotIn("paths", trigger)
         self.assertEqual({"contents": "read"}, workflow["permissions"])
 
@@ -245,7 +245,6 @@ class ObservabilityLoadLabTests(unittest.TestCase):
 
     def test_report_contract_allows_aggregates_but_not_credentials_or_raw_payloads(self):
         self.assertTrue(RUNNER.is_file(), "lab runner is missing")
-        source = RUNNER.read_text(encoding="utf-8")
         runner = self.load_runner()
         report = {
             "schema_version": 2,

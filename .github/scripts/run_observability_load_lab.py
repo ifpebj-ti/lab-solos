@@ -278,6 +278,7 @@ class _TcpForwardHandler(socketserver.BaseRequestHandler):
                         try:
                             destination.shutdown(socket.SHUT_WR)
                         except OSError:
+                            # O destino pode já ter fechado a conexão; o encaminhamento segue para os demais sockets.
                             pass
                         continue
                     try:
@@ -499,6 +500,7 @@ def _compose_service_errors(environment: dict[str, str]) -> str:
         try:
             redactions.append(Path(password_file).read_text(encoding="utf-8").strip())
         except OSError:
+            # Sem o arquivo de senha não há o que mascarar; o trecho segue filtrado pelas demais regras.
             pass
     excerpts = []
     for service in ("grafana", "tempo"):
@@ -546,6 +548,7 @@ def _run(command: list[str], *, env: dict[str, str] | None = None,
                 try:
                     redactions.append(Path(password_file).read_text(encoding="utf-8").strip())
                 except OSError:
+                    # Sem o arquivo de senha não há o que mascarar; o trecho segue filtrado pelas demais regras.
                     pass
             excerpt = _safe_diagnostic_excerpt(result.stdout + "\n" + result.stderr, redactions)
             message += f"; filtered Compose errors: {excerpt}"
@@ -738,6 +741,7 @@ def _wait_host_resources(timeout_seconds: int = 120) -> dict[str, float]:
             if up == 1:
                 return {name: _query_value(query) for name, query in HOST_RESOURCE_QUERIES.items()}
         except LabError:
+            # Prometheus ainda iniciando; nova tentativa até o prazo, que termina em LabError.
             pass
         time.sleep(3)
     raise LabError("Prometheus did not expose host resource samples")
@@ -1148,6 +1152,7 @@ def _write_report(report: dict[str, Any]) -> Path:
     try:
         report_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
     except OSError:
+        # Restringir permissão é melhor esforço (não suportado em alguns sistemas de arquivos).
         pass
     return report_path
 
@@ -1167,6 +1172,7 @@ def _create_password_file() -> tuple[Path, str]:
         # The ephemeral runner's Grafana process runs as UID 472 and must be able to read it.
         path.chmod(stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
     except OSError:
+        # Ajuste de permissão é melhor esforço; o Compose falha de forma explícita se o Grafana não ler o segredo.
         pass
     return path, password
 
