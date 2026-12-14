@@ -1,5 +1,7 @@
 const MAX_VUS = 10;
 const MAX_SECONDS = 120;
+export const MAX_REMOTE_VUS = 5;
+export const SUMMARY_TREND_STATS = ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'];
 
 function boundedInteger(raw, fallback, minimum, maximum, name) {
   const value = raw === undefined ? String(fallback) : raw;
@@ -35,13 +37,23 @@ export function configure(env) {
   if (token && !local && match[1].toLowerCase() !== 'https') {
     throw new Error('TOKEN para destino não local exige HTTPS');
   }
+  const vus = boundedInteger(env.VUS, 1, 1, MAX_VUS, 'VUS');
+  if (!local && vus > MAX_REMOTE_VUS) {
+    throw new Error('VUS acima do teto para destino nao local');
+  }
+  const p95Ms = env.P95_MS === undefined ? null : boundedInteger(env.P95_MS, 1, 1, 60000, 'P95_MS');
   return {
     origin: url,
     scenario,
     token,
-    vus: boundedInteger(env.VUS, 1, 1, MAX_VUS, 'VUS'),
+    vus,
+    p95Ms,
     seconds: boundedInteger(env.DURATION_SECONDS, 30, 15, MAX_SECONDS, 'DURATION_SECONDS'),
   };
+}
+
+export function latencyThresholds(config) {
+  return config.p95Ms === null ? {} : { http_req_duration: [`p(95)<${config.p95Ms}`] };
 }
 
 export function summarize(metrics) {
@@ -52,6 +64,7 @@ export function summarize(metrics) {
   return {
     requests: number('http_reqs', 'count'),
     p95_ms: number('http_req_duration', 'p(95)'),
+    p99_ms: number('http_req_duration', 'p(99)'),
     error_rate: number('http_req_failed', 'rate'),
   };
 }
