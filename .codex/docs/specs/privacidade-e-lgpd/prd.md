@@ -3,7 +3,7 @@
 - Status: aprovado
 - Issue: #555
 - Responsável: Nathan
-- Atualizado em: 2026-12-12
+- Atualizado em: 2026-12-13
 - Validação de descoberta: confirmada
 
 ## Contexto e problema
@@ -22,7 +22,7 @@ Hoje:
 
 Dar transparência verificável ao tratamento de dados pessoais. Sucesso significa:
 
-- aviso aprovado e publicado, acessível sem login a partir do cadastro e do login;
+- aviso aprovado pelo responsável do projeto e publicado, acessível sem login a partir do cadastro e do login;
 - página de privacidade e LGPD na wiki, ligada à Home e às páginas de segurança;
 - procedimento de atendimento a titulares documentado e ensaiado com um caso fictício.
 
@@ -38,7 +38,7 @@ Dar transparência verificável ao tratamento de dados pessoais. Sucesso signifi
 ### Incluído
 
 - Revisão da minuta com o IFPE como controlador e o canal da Controladoria (`controladoria@reitoria.ifpe.edu.br` e Fala.BR, assunto "Dados Pessoais – LGPD").
-- Registro da aprovação: nome e cargo de quem aprova, data e versão.
+- Registro da aprovação pelo responsável do projeto LabOn: nome e cargo de quem aprova, data, versão e prazos adotados. A Controladoria do IFPE não aprova o aviso (decisão de 2026-12-13); o aviso diz que é mantido pela equipe do projeto e que ainda não teve manifestação da Controladoria.
 - Página pública `/privacidade` no frontend, com links no cadastro e no login.
 - Página da wiki sobre privacidade e LGPD, com links a partir da Home, de Requisitos de Segurança e do Guia de Boas Práticas.
 - Procedimento operacional de atendimento a solicitações de titulares.
@@ -55,7 +55,7 @@ Dar transparência verificável ao tratamento de dados pessoais. Sucesso signifi
 
 ### RF-001 — Aviso de privacidade aprovado
 
-O aviso identifica o controlador (IFPE), o canal de atendimento, as finalidades, as categorias de dados, os critérios de retenção e descarte, o compartilhamento com operadores e os direitos do titular. Ele traz versão, data e o registro de aprovação.
+O aviso identifica o controlador (IFPE), o canal oficial de atendimento do IFPE, as finalidades, as categorias de dados, os critérios de retenção e descarte, o compartilhamento com operadores e os direitos do titular. Ele traz versão, data e o registro de aprovação pelo responsável do projeto, e diz de forma clara que é mantido pela equipe do projeto e que ainda não teve manifestação da Controladoria do IFPE.
 
 ### RF-002 — Publicação pública do aviso
 
@@ -81,7 +81,7 @@ A página `/privacidade` e os links atendem ao padrão de acessibilidade já val
 
 ### RNF-002 — Publicação condicionada à aprovação
 
-Nenhuma versão do aviso é publicada ou linkada sem registro de aprovação. Até a aprovação, a minuta continua interna.
+Nenhuma versão do aviso é publicada ou linkada sem registro de aprovação pelo responsável do projeto LabOn (`docs/privacidade/aprovacao.md`), com a versão igual à do aviso. A aprovação não depende da Controladoria do IFPE, mas o aviso e a página deixam explícito que ela ainda não se manifestou. Até a aprovação, a minuta continua interna.
 
 ### RNF-003 — Sem dados pessoais reais
 
@@ -137,7 +137,7 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 
 ### CA-007 — Bloqueio sem aprovação (RNF-002)
 
-- Dada a minuta ainda sem aprovação registrada
+- Dada a minuta ainda sem aprovação registrada pelo responsável do projeto
 - Quando alguém tenta publicar o aviso ou linkar o cadastro
 - Então a tarefa de publicação fica `bloqueada` e a minuta continua com o aviso "não publicar"
 - Falha observável: publicação ou link sem registro de aprovação
@@ -153,19 +153,19 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 
 ## Dependências e riscos
 
-- **Dependência externa:** a aprovação institucional depende da Controladoria do IFPE ou de quem ela designar. Risco alto de prazo, mitigado pelo bloqueio explícito (CA-007) e pela preparação de todo o restante.
+- **Risco de legitimidade:** o IFPE é o controlador, mas o aviso é aprovado pelo responsável do projeto, sem manifestação da Controladoria. Mitigação: o aviso e a página declaram essa condição, o canal oficial do IFPE segue indicado e, se a Controladoria se manifestar, o aviso e o procedimento ganham nova versão. A aprovação não atesta conformidade jurídica (fora de escopo: parecer jurídico).
 - Mudar a allowlist do nginx afeta a política de segurança do navegador; os testes de contrato existentes cobrem isso.
 - A wiki é editada à mão em repositório separado (`lab-solos.wiki`), fora do fluxo de PR do código.
 
 ## Suposições
 
-- O IFPE é o controlador e o canal da Controladoria aceita solicitações sobre o LabOn. Isso precisa ser confirmado pela aprovação (RF-001).
-- Prazos de resposta: a LGPD (Art. 19) prevê confirmação e acesso em formato simplificado imediatamente, ou declaração completa em até 15 dias do requerimento; para os demais direitos, o Art. 18, §5º, remete os prazos a regulamento, ainda sem prazo geral fixado. Como o IFPE é órgão público, o Art. 23, §3º, determina que prazos e procedimentos observem a legislação específica (Habeas Data, Lei 9.784/1999 e Lei de Acesso à Informação, usada pelo Fala.BR), que pode prevalecer sobre os 15 dias do Art. 19. O procedimento propõe um prazo por tipo de pedido, e a Controladoria confirma os prazos aplicáveis na aprovação.
+- O IFPE é o controlador e o canal da Controladoria aceita solicitações sobre o LabOn, conforme a página de Proteção de Dados do IFPE. A Controladoria não revisou o aviso nem confirmou esse fluxo para o LabOn; o aviso informa isso.
+- Prazos de resposta: a LGPD (Art. 19) prevê confirmação e acesso em formato simplificado imediatamente, ou declaração completa em até 15 dias do requerimento; para os demais direitos, o Art. 18, §5º, remete os prazos a regulamento, ainda sem prazo geral fixado. Como o IFPE é órgão público, o Art. 23, §3º, determina que prazos e procedimentos observem a legislação específica (Habeas Data, Lei 9.784/1999 e Lei de Acesso à Informação, usada pelo Fala.BR), que pode prevalecer sobre os 15 dias do Art. 19. O procedimento define um prazo por tipo de pedido (correção em 15 dias; exclusão e anonimização em 30 dias), adotado pelo responsável do projeto na aprovação e sujeito a ajuste se a Controladoria se manifestar.
 - Os prazos de retenção atuais no código (auditoria 365 dias, diagnóstico 30 dias, logs 10 MB × 3) serão aceitos como critérios iniciais e revistos pelo controlador.
 
 ## Perguntas abertas
 
-- Quem, nominalmente, aprova o aviso pelo IFPE (bloqueia a T002 do plano e, por consequência, a T004 e a T006; não bloqueia o PRD).
+- Nenhuma. Decisão de 2026-12-13: o aprovador é o responsável pelo projeto LabOn, e não há aprovação da Controladoria do IFPE.
 
 ## Decisões da validação de descoberta
 
@@ -173,5 +173,6 @@ A nova rota pública entra na allowlist do proxy do frontend sem abrir outras ro
 |---|---|---|---|
 | Agrupamento | PRD próprio para privacidade | Confirmado (3 PRDs) | Bloqueio institucional isolado das outras frentes |
 | Controlador e canal | IFPE + canal da Controladoria | Confirmado | Aviso usa o canal oficial; publicação depende de aprovação registrada |
+| Aprovador do aviso | Controladoria do IFPE | Alterado em 2026-12-13: responsável pelo projeto LabOn, com ressalva de que a Controladoria não se manifestou | Aviso e página declaram a condição; T002 passa a registrar a aprovação do responsável |
 | Local do aviso | Rota pública `/privacidade` no app | Confirmado | Exige rota, allowlist no nginx e testes; a wiki aponta para ela |
 | Alcance do fluxo | Até tasks e análise, sem execução | Confirmado | Nenhum código alterado neste ciclo |

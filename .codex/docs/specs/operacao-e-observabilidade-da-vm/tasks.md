@@ -263,7 +263,7 @@ A CI falha com compose ou configuração do Collector inválidos. O deploy fica 
 
 ## T007 — Ativar no host publicado e registrar a operação
 
-- Status: em andamento
+- Status: concluída
 - Issue: #558
 - Dependências: T003, T004, T005, T006
 - Paralela: não
@@ -306,11 +306,18 @@ O `infra/oci/README.md` registra a divergência entre o Terraform e o host publi
 
 Ação operacional externa. O agente prepara os comandos e o usuário autoriza cada passo no host.
 
-Ativação feita em 2026-12-13 na 2.12.0 ([evidências](./evidencias/T007.md)): Loki, logs do backend, `httpcheck`, alertas (`Firing` → `Normal`) e Portainer ativos; portas e memória (71% livre) conferidas. Login no Portainer feito pelo usuário e registrado. Faltam as capturas sanitizadas pela interface (senhas com o usuário) e a observação do primeiro deploy automático real, na próxima release.
+Ativação feita em 2026-12-13 na 2.12.0 ([evidências](./evidencias/T007.md)): Loki, logs do backend, `httpcheck`, alertas (`Firing` → `Normal`) e Portainer ativos; portas e memória (71% livre) conferidas. Login no Portainer feito pelo usuário e registrado.
+
+O primeiro deploy automático real (2.12.1, 21:33 UTC) recriou só `backend` e `frontend`; Portainer, Loki, Grafana, Collector, Prometheus, Tempo, node-exporter, proxy e banco foram preservados, e `.deployed-version` ficou em 2.12.1. Em seguida, o `infra/observability` da 2.12.1 (limites de memória do #581) foi aplicado no host: Grafana abriu a porta 3000 em 57 s.
+
+Pendências registradas em [evidencias/T007.md](./evidencias/T007.md):
+
+- As capturas sanitizadas do Grafana (regras de alerta, Explore do Loki por `trace_id` e trace no Tempo) e do Portainer (lista de contêineres) não foram feitas. O Grafana tem acesso anônimo desligado (`GF_AUTH_ANONYMOUS_ENABLED=false`) e o Portainer exige login, então elas dependem das senhas de administrador e ficam com o mantenedor.
+- A folga do Collector medida por `docker stats` ficou abaixo de 30% por causa do cache de página do binário (detalhes na evidência); acompanhar na #576.
 
 ## T008 — Executar a carga controlada no ambiente publicado
 
-- Status: pendente
+- Status: em andamento
 - Issue: #560
 - Dependências: T007
 - Paralela: não
@@ -353,6 +360,12 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 - `python -m unittest discover -s .github/scripts/tests -p "test_load_scenarios.py" -v`
 - `k6 run -e BASE_URL=https://labon.nmvr.me -e ALLOW_REMOTE=yes -e SCENARIO=health -e VUS=1 -e DURATION_SECONDS=60 infra/testing/load/scenarios.js`
 
+### Notas
+
+Executado em 2026-12-14 ([evidências](./evidencias/T008.md)): `health` com 1, 3 e 5 VUs por 60 s na 2.12.1, p95 de 70,6 a 83,7 ms, p99 de 71,4 a 116,8 ms e 0% de erro, sem reinícios, OOM nem alerta. Código do p99, `P95_MS` e teto remoto entregue no PR.
+
+Pendente com o mantenedor: o cenário `products` (token de Mentorado) com `infra/testing/load/Invoke-ProductsLoad.ps1`, que cria e remove a conta sintética. Só então a T008 passa a `concluída` (CA-007 exige os dois cenários e a remoção da conta) e a #560 pode ser fechada.
+
 ## Log de execução
 
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
@@ -363,4 +376,5 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 | 2026-12-12 | T003 | concluída | [evidencias/T003.md](./evidencias/T003.md) | Onda 2. Regras carregadas num Grafana 13.3.2 descartável. |
 | 2026-12-12 | T006 | concluída | [evidencias/T006.md](./evidencias/T006.md) | Onda 2. |
 | 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Onda 3 (PR #569). Laboratório verde na CI; `AllowedHosts` do laboratório inclui `127.0.0.1` para o healthcheck e o k6. |
-| 2026-12-13 | T007 | em andamento | [evidencias/T007.md](./evidencias/T007.md) | Ativação no host na 2.12.0. Login no Portainer registrado. Pendentes: capturas pela interface; deploy automático real. |
+| 2026-12-13 | T007 | concluída | [evidencias/T007.md](./evidencias/T007.md) | Ativação na 2.12.0; primeiro deploy automático real (2.12.1) preservou os serviços; limites do #581 aplicados no host. Capturas pela interface ficam com o mantenedor (exigem login). |
+| 2026-12-14 | T008 | em andamento | [evidencias/T008.md](./evidencias/T008.md) | `health` medido (0% de erro); `products` pendente com o mantenedor. |

@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { sleep } from 'k6';
-import { configure, summarize } from './config.js';
+import { configure, summarize, latencyThresholds, SUMMARY_TREND_STATS } from './config.js';
 
 const config = configure(__ENV);
 
@@ -15,7 +15,9 @@ export const options = {
   },
   thresholds: {
     http_req_failed: [{ threshold: 'rate<0.05', abortOnFail: true, delayAbortEval: '5s' }],
+    ...latencyThresholds(config),
   },
+  summaryTrendStats: SUMMARY_TREND_STATS,
   systemTags: ['status', 'scenario', 'method', 'name', 'error_code', 'expected_response'],
   discardResponseBodies: true,
 };

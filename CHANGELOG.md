@@ -4,6 +4,17 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.13.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.13.1) — 2026-12-14
+
+- Fazer o atualizador do host sincronizar `infra/observability` e `infra/management` com a tag implantada, preservando os `.env`, guardando um backup em `/opt/labon/.infra-backups` e respeitando `LABON_SYNC_INFRA=0`, e reconciliar o Terraform da OCI com o host publicado ([PR #592](https://github.com/ifpebj-ti/lab-solos/pull/592), [#579](https://github.com/ifpebj-ti/lab-solos/issues/579)).
+
+## [2.13.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.13.0) — 2026-12-13
+
+- Criar a página pública `/privacidade`, ligá-la nas telas de login e de cadastro e aprovar o aviso de privacidade 1.1.0 ([PR #587](https://github.com/ifpebj-ti/lab-solos/pull/587)).
+- Acrescentar o p99 ao resumo do k6, o teto remoto e o script do cenário `products` às ferramentas de carga do laboratório, e registrar na T007 o deploy automático da 2.12.1 e os limites de memória ([PR #588](https://github.com/ifpebj-ti/lab-solos/pull/588), [PR #589](https://github.com/ifpebj-ti/lab-solos/pull/589)).
+
+## [2.12.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.12.1) — 2026-12-13
+
 - Corrigir o modal de edição de produto, que fechava inteiro e travava a página ao fechar a lista de status com Escape ou clique fora ([#563](https://github.com/ifpebj-ti/lab-solos/issues/563)).
 - Ajustar os limites de memória do Grafana (384 MiB) e do OpenTelemetry Collector (192 MiB, com `memory_limiter` proporcional) e trocar os aliases obsoletos `otlphttp` e `httpcheck` por `otlp_http` e `http_check` ([#576](https://github.com/ifpebj-ti/lab-solos/issues/576)).
 

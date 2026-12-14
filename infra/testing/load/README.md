@@ -65,3 +65,25 @@ Prometheus (`127.0.0.1:9090`), Tempo (`127.0.0.1:3200`), Grafana (`127.0.0.1:300
 O único artefato publicado é um resumo agregado com SHA testado, intervalos UTC geral e por cenário, volume, p95 e erros por cenário, sinais do host, negação de acesso anônimo e confirmação do trace/correlação. O ID de trace incluído é sintético; corpos, spans, logs, tokens e senhas não são publicados. A retenção do artefato é de sete dias. O Compose e seus volumes são removidos mesmo quando a execução falha.
 
 Esse laboratório verifica os contratos na stack sintética do runner. Ele não mede nem representa desempenho, capacidade ou disponibilidade da VM de produção. Para medir um ambiente implantado, siga as pré-condições e a autorização operacional acima e registre uma evidência separada.
+
+## Ambiente publicado
+
+Roteiro da T008 para `https://labon.nmvr.me`, somente em janela de baixo uso e com autorizacao operacional. Cada cenario roda tres vezes, de forma independente, com 1, 3 e 5 VUs por 60 s. Em destino nao local, `VUS` acima de 5 e rejeitado (`MAX_REMOTE_VUS`). O resumo final traz `requests`, `p95_ms`, `p99_ms` e `error_rate` (o k6 recebe `summaryTrendStats` com `p(99)`). `P95_MS` (opcional, em ms) acrescenta o limiar `p(95)<P95_MS`; sem a variavel, nao ha limiar de latencia. O limiar de erro (`rate<0.05`, `abortOnFail`) aborta a execucao e vale tambem no ambiente publicado.
+
+`health` (sem autenticacao), com k6 local ou `docker run --rm -v "${PWD}/infra/testing/load:/load:ro" grafana/k6 run ... /load/scenarios.js`:
+
+```powershell
+k6 run -e BASE_URL=https://labon.nmvr.me -e ALLOW_REMOTE=yes -e SCENARIO=health -e VUS=1 -e DURATION_SECONDS=60 infra/testing/load/scenarios.js
+```
+
+`products` exige token de Mentorado. O script `Invoke-ProductsLoad.ps1` automatiza o fluxo e e executado pelo mantenedor: le `LABON_ADMIN_EMAIL` e `LABON_ADMIN_PASSWORD` de variaveis de ambiente definidas na propria sessao (nunca em arquivo versionado, argumento ou historico), cria a conta sintetica de Mentorado (`POST /api/Usuarios`, responsavel = Administrador), aprova (`PATCH /api/Usuarios/{id}/aprovar`), obtem o token (`POST /api/Auth/login`), roda `products` com 1, 3 e 5 VUs, imprime somente uma linha JSON agregada por execucao e, no `finally`, remove a conta (`DELETE /api/Usuarios/{id}`) e confirma a remocao, mesmo em caso de falha. Interrompe as execucoes restantes se `error_rate` passar de 0,05. Pode haver e-mail de notificacao ao Administrador pelo cadastro.
+
+```powershell
+$env:LABON_ADMIN_EMAIL = '<e-mail do Administrador>'
+$secure = Read-Host 'Senha do Administrador' -AsSecureString
+$env:LABON_ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+./infra/testing/load/Invoke-ProductsLoad.ps1
+Remove-Item Env:LABON_ADMIN_PASSWORD, Env:LABON_ADMIN_EMAIL
+```
+
+Sem k6 no PATH, o script usa a imagem `grafana/k6` via Docker. Registre as linhas JSON em `evidencias/T008.md`.

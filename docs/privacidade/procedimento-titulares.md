@@ -1,11 +1,11 @@
 # Procedimento para pedidos de titulares de dados (LabOn)
 
-- Versão: 0.1.0 (proposta)
-- Status: aguardando confirmação da Controladoria (T002)
+- Versão: 1.0.0
+- Status: adotado pelo responsável do projeto LabOn (T002), sem manifestação da Controladoria do IFPE
 - Data da versão: 2026-12-13
 - Relacionado: [Aviso de Privacidade](aviso.md)
 
-> Os prazos e as responsabilidades abaixo são uma **proposta** da equipe do LabOn. Eles só valem depois que a Controladoria do IFPE confirmar.
+> Os prazos e as responsabilidades abaixo foram definidos e adotados pelo responsável do projeto LabOn. A Controladoria do IFPE ainda não se manifestou sobre eles. Se ela definir outros prazos ou outro fluxo, valem os dela.
 
 ## 1. Para que serve
 
@@ -19,7 +19,7 @@ Explica como o IFPE e a equipe do LabOn tratam um pedido de pessoa que usa o sis
 | Controladoria | Atendimento do IFPE | Recebe, identifica, encaminha, responde e encerra. |
 | Equipe LabOn | Administradores do sistema | Executa o pedido no sistema e devolve o resultado à Controladoria. |
 
-**Suposição:** a Controladoria assume o contato com o titular, e a equipe do LabOn só age sobre o sistema. A Controladoria deve confirmar isso (T002).
+**Suposição:** a Controladoria, canal oficial do IFPE, assume o contato com o titular, e a equipe do LabOn só age sobre o sistema. A Controladoria ainda não confirmou isso. Se um pedido chegar direto à equipe do LabOn, o responsável pelo projeto o trata nestas mesmas etapas e avisa a Controladoria.
 
 ## 3. Etapas
 
@@ -54,22 +54,23 @@ O que o sistema permite hoje (consulta pontual ao código do backend, `UsuariosC
 
 Portabilidade e revogação de consentimento: encaminhar à Controladoria, que decide caso a caso. Não há rotina própria no sistema.
 
-## 5. Prazos de resposta (proposta)
+## 5. Prazos de resposta
 
 Contados em dias corridos a partir da data de recebimento (etapa 1).
 
-| Tipo de pedido | Prazo proposto | Base |
+| Tipo de pedido | Prazo | Base |
 |---|---|---|
 | Confirmação de que há tratamento | Imediato, em formato simplificado, ou declaração completa em até 15 dias | LGPD, Art. 19, I e II |
 | Acesso aos dados | Imediato, em formato simplificado, ou declaração completa em até 15 dias | LGPD, Art. 19, I e II |
-| Correção | 15 dias (proposta da equipe) | Art. 18, §5º, remete os prazos a regulamento. Ainda não há prazo geral fixado. |
-| Exclusão e anonimização | 30 dias (proposta da equipe) | Mesma razão: prazo não fixado em regulamento. |
+| Correção | 15 dias (definido pelo responsável do projeto) | Art. 18, §5º, remete os prazos a regulamento. Ainda não há prazo geral fixado. Foi adotado o mesmo prazo do Art. 19, II, por ser o único que a lei fixa para atender o titular, e por ser uma providência simples no sistema. |
+| Exclusão e anonimização | 30 dias (definido pelo responsável do projeto) | Mesma razão: prazo não fixado em regulamento. Prazo maior por exigir checar o efeito sobre empréstimos e auditoria (seção 4). |
 
 Observações:
 
-- O IFPE é órgão público. Pelo Art. 23, §3º da LGPD, devem ser observadas também as leis específicas (Habeas Data, Lei 9.784/1999 e Lei de Acesso à Informação). Elas podem prevalecer sobre os prazos acima.
+- O IFPE é órgão público. Pelo Art. 23, §3º da LGPD, devem ser observadas também as leis específicas (Habeas Data, Lei 9.507/1997; Lei 9.784/1999 e Lei de Acesso à Informação). Elas podem prevalecer sobre os prazos acima.
 - Se o prazo não puder ser cumprido, a Controladoria avisa o titular e informa o motivo antes de vencer.
-- A Controladoria confirma ou ajusta estes prazos na T002.
+- Revisão de 2026-12-13 (T002): os prazos de acesso conferem com o Art. 19, I e II, da LGPD (Lei 13.709/2018), e a remissão aos prazos específicos do poder público confere com o Art. 23, §3º, ambos no texto compilado do Planalto. O Art. 18, §4º, obriga a responder ao titular com as razões quando a providência não puder ser imediata. Os prazos de correção e de exclusão/anonimização são escolha do projeto, sem exigência legal específica. A Controladoria pode ajustá-los quando se manifestar.
+- Fala.BR: o endereço `https://falabr.cgu.gov.br/` responde com redirecionamento permanente para a página inicial da Plataforma Integrada de Ouvidoria e Acesso à Informação, e a página de Proteção de Dados do IFPE pede o assunto "Dados Pessoais – LGPD". Conferido em 2026-12-13; o endereço foi mantido.
 
 ## 6. Registro e acesso restrito
 

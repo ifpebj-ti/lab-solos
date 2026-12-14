@@ -90,6 +90,20 @@ describe('AppRoutes', () => {
     expect(xhrSendMock).not.toHaveBeenCalled();
   });
 
+  it('renders the public privacy notice without a session', () => {
+    const { fetchMock, xhrSendMock } = renderPath('/privacidade');
+
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Aviso de Privacidade do LabOn',
+      })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Not found route')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(xhrSendMock).not.toHaveBeenCalled();
+  });
+
   it('renders the required password-change journey only for a pending session', () => {
     startSession(
       createSession({
