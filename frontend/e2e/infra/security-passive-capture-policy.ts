@@ -1493,3 +1493,236 @@ export function classifyUnavailableBody(
   }
   return 'textual_unknown';
 }
+
+/** What CDP `Fetch.requestPaused` (response stage) tells us about a paused response. */
+export type PausedBinaryResponseSnapshot = {
+  url: string;
+  method: string;
+  status: number;
+  statusText: string;
+  requestHeaders: Record<string, string>;
+  responseHeaders: CaptureHeader[];
+  postData?: string;
+  /** True when CDP expects a binary body that `Fetch.getResponseBody` reads at pause time. */
+  binary?: boolean;
+  /** Epoch milliseconds of the request start (CDP `wallTime` of the same network request). */
+  startTimeMs?: number;
+  /** CDP `networkId` of the paused request: the `requestId` of the `Network.*` events. */
+  networkId?: string;
+};
+
+export type PausedResponseHarEntry = {
+  startedDateTime: string;
+  time: number;
+  request: Record<string, unknown> & { method: string; url: string };
+  response: Record<string, unknown> & {
+    status: number;
+    headers: CaptureHeader[];
+    content: {
+      size: number;
+      mimeType: string;
+      text: string;
+      encoding?: string;
+    };
+  };
+  cache: Record<string, never>;
+  timings: { send: number; wait: number; receive: number };
+};
+
+export type PausedResponseReconstruction =
+  | { ok: true; entry: PausedResponseHarEntry; startTimeMs: number }
+  | {
+      ok: false;
+      reason:
+        | 'invalid_request'
+        | 'invalid_status'
+        | 'body_unavailable'
+        | 'body_incomplete'
+        | 'start_time_missing';
+    };
+
+type PausedResponseFailureReason = Extract<
+  PausedResponseReconstruction,
+  { ok: false }
+>['reason'];
+
+function pausedResponseRequestUrl(
+  snapshot: PausedBinaryResponseSnapshot,
+  allowedOrigin: string
+): URL | undefined {
+  try {
+    const url = new URL(snapshot.url);
+    return url.origin === allowedOrigin && snapshot.method.trim() !== ''
+      ? url
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hasValidPausedStatus(status: number, allowEmptyBody: boolean) {
+  return (
+    Number.isSafeInteger(status) &&
+    status >= 200 &&
+    status <= 599 &&
+    (allowEmptyBody || (status !== 204 && status !== 304))
+  );
+}
+
+function isPausedBodyComplete(
+  snapshot: PausedBinaryResponseSnapshot,
+  body: Buffer
+): boolean {
+  const headers = snapshot.responseHeaders;
+  const contentLength = headerValue(headers, 'content-length')?.trim();
+  if (body.length === 0) {
+    const bodylessByDefinition =
+      snapshot.method.toUpperCase() === 'HEAD' ||
+      snapshot.status === 204 ||
+      snapshot.status === 304;
+    return (
+      bodylessByDefinition ||
+      contentLength === undefined ||
+      /^0+$/.test(contentLength)
+    );
+  }
+  const contentEncoding = headerValue(headers, 'content-encoding');
+  const encoded =
+    contentEncoding !== undefined &&
+    contentEncoding.trim().toLowerCase() !== 'identity';
+  if (contentLength === undefined || encoded) return true;
+  return /^\d+$/.test(contentLength) && Number(contentLength) === body.length;
+}
+
+function pausedResponseStartedAt(
+  startTimeMs: number | undefined
+): Date | undefined {
+  if (!isValidEpochTimestamp(startTimeMs)) return undefined;
+  const date = new Date(startTimeMs);
+  return Number.isFinite(date.getTime()) ? date : undefined;
+}
+
+function checkPausedResponse(
+  snapshot: PausedBinaryResponseSnapshot,
+  body: Buffer | undefined,
+  allowedOrigin: string,
+  allowEmptyBody: boolean
+): PausedResponseFailureReason | undefined {
+  if (!pausedResponseRequestUrl(snapshot, allowedOrigin)) {
+    return 'invalid_request';
+  }
+  if (!hasValidPausedStatus(snapshot.status, allowEmptyBody)) {
+    return 'invalid_status';
+  }
+  if (!Buffer.isBuffer(body) || (body.length === 0 && !allowEmptyBody)) {
+    return 'body_unavailable';
+  }
+  if (!isPausedBodyComplete(snapshot, body)) {
+    return 'body_incomplete';
+  }
+  if (!pausedResponseStartedAt(snapshot.startTimeMs)) {
+    return 'start_time_missing';
+  }
+  return undefined;
+}
+
+function pausedResponseContent(
+  headers: CaptureHeader[],
+  body: Buffer
+): PausedResponseHarEntry['response']['content'] {
+  const mimeType =
+    headerValue(headers, 'content-type') ?? 'application/octet-stream';
+  const isText =
+    /^text\//i.test(mimeType) ||
+    /(?:json|javascript|xml|x-www-form-urlencoded|graphql)/i.test(mimeType);
+  return {
+    size: body.length,
+    mimeType,
+    text: isText ? body.toString('utf8') : body.toString('base64'),
+    ...(!isText ? { encoding: 'base64' } : {}),
+  };
+}
+
+function pausedResponsePostData(
+  snapshot: PausedBinaryResponseSnapshot,
+  requestHeaders: CaptureHeader[]
+): { mimeType: string; text: string } | undefined {
+  if (snapshot.postData === undefined) return undefined;
+  return {
+    mimeType:
+      headerValue(requestHeaders, 'content-type') ?? 'application/octet-stream',
+    text: snapshot.postData,
+  };
+}
+
+/**
+ * Rebuilds a HAR entry for a binary response that CDP paused but Playwright
+ * never reported as a `response` event. The entry is only produced when every
+ * field the passive-capture contract needs is present and consistent; anything
+ * less is reported as a failure so the capture stays incomplete.
+ */
+export function reconstructHarEntryFromPausedResponse(
+  snapshot: PausedBinaryResponseSnapshot,
+  body: Buffer | undefined,
+  allowedOrigin: string,
+  options: {
+    /** Only for responses HTTP defines as bodyless (HEAD, 204, 304, zero length). */
+    allowEmptyBody?: boolean;
+  } = {}
+): PausedResponseReconstruction {
+  const reason = checkPausedResponse(
+    snapshot,
+    body,
+    allowedOrigin,
+    options.allowEmptyBody === true
+  );
+  const requestUrl = pausedResponseRequestUrl(snapshot, allowedOrigin);
+  const startedAt = pausedResponseStartedAt(snapshot.startTimeMs);
+  if (reason || !body || !requestUrl || !startedAt) {
+    return { ok: false, reason: reason ?? 'invalid_request' };
+  }
+
+  const requestHeaders = Object.entries(snapshot.requestHeaders).map(
+    ([name, value]) => ({ name, value })
+  );
+  const postData = pausedResponsePostData(snapshot, requestHeaders);
+
+  return {
+    ok: true,
+    startTimeMs: startedAt.getTime(),
+    entry: {
+      startedDateTime: startedAt.toISOString(),
+      time: 0,
+      request: {
+        method: snapshot.method,
+        url: snapshot.url,
+        httpVersion: 'HTTP/1.1',
+        cookies: [],
+        headers: requestHeaders,
+        queryString: Array.from(requestUrl.searchParams, ([name, value]) => ({
+          name,
+          value,
+        })),
+        headersSize: -1,
+        bodySize: postData ? Buffer.byteLength(postData.text) : 0,
+        ...(postData ? { postData } : {}),
+      },
+      response: {
+        status: snapshot.status,
+        statusText: snapshot.statusText,
+        httpVersion: 'HTTP/1.1',
+        cookies: [],
+        headers: snapshot.responseHeaders.map(({ name, value }) => ({
+          name,
+          value,
+        })),
+        content: pausedResponseContent(snapshot.responseHeaders, body),
+        redirectURL: headerValue(snapshot.responseHeaders, 'location') ?? '',
+        headersSize: -1,
+        bodySize: body.length,
+      },
+      cache: {},
+      timings: { send: 0, wait: 0, receive: 0 },
+    },
+  };
+}

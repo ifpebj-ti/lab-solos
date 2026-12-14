@@ -22,7 +22,7 @@ class ObservabilityCiTests(unittest.TestCase):
     def test_every_develop_pull_request_runs_before_merge(self):
         trigger = self.workflow['on']['pull_request']
         self.assertIn('develop', trigger['branches'])
-        self.assertTrue({'opened', 'synchronize', 'reopened'} <= set(trigger['types']))
+        self.assertLessEqual({'opened', 'synchronize', 'reopened'}, set(trigger['types']))
         self.assertNotIn('paths', trigger)
         self.assertNotIn('paths-ignore', trigger)
         self.assertNotIn('if', self.job)

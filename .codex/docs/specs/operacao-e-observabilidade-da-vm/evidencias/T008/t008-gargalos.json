@@ -1,0 +1,473 @@
+{
+  "gerado_em_utc": "2026-12-14T12:54:38.919Z",
+  "janela": {
+    "inicio_utc": "2026-12-14T12:14:00Z",
+    "fim_utc": "2026-12-14T12:19:30Z"
+  },
+  "sub_janelas": [
+    {
+      "nome": "antes (linha de base)",
+      "inicio_utc": "2026-12-14T12:14:00Z",
+      "fim_utc": "2026-12-14T12:15:04Z"
+    },
+    {
+      "nome": "1 VU",
+      "inicio_utc": "2026-12-14T12:15:04Z",
+      "fim_utc": "2026-12-14T12:16:11Z"
+    },
+    {
+      "nome": "3 VUs",
+      "inicio_utc": "2026-12-14T12:16:11Z",
+      "fim_utc": "2026-12-14T12:17:12Z"
+    },
+    {
+      "nome": "5 VUs",
+      "inicio_utc": "2026-12-14T12:17:12Z",
+      "fim_utc": "2026-12-14T12:18:13Z"
+    },
+    {
+      "nome": "depois (recuperacao)",
+      "inicio_utc": "2026-12-14T12:18:13Z",
+      "fim_utc": "2026-12-14T12:19:30Z"
+    }
+  ],
+  "observacoes": [
+    "Somente agregados; nenhum dado de usuario, corpo de log ou token foi lido ou gravado.",
+    "Rota consultada: api/Produtos (http_route casa com .*[Pp]rodut.*).",
+    "Metricas de contêiner exigem cAdvisor, que o stack de observabilidade nao tem; ver prometheus.container_*.disponivel.",
+    "Rotas do backend usam rate[1m] sobre scrape de 15 s; sub-janelas curtas tem poucas amostras."
+  ],
+  "prometheus": {
+    "cpu_host_pct": {
+      "titulo": "CPU ocupada do host (%)",
+      "unidade": "%",
+      "consulta": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[1m])))",
+      "disponivel": true,
+      "series": [
+        {
+          "serie": "total",
+          "janela_total": {
+            "amostras": 23,
+            "min": 2.8444,
+            "max": 11.1333,
+            "media": 5.9164
+          },
+          "por_janela": {
+            "antes (linha de base)": {
+              "amostras": 5,
+              "min": 2.9556,
+              "max": 5.3778,
+              "media": 3.9333
+            },
+            "1 VU": {
+              "amostras": 4,
+              "min": 6.0778,
+              "max": 8.5222,
+              "media": 7.1556
+            },
+            "3 VUs": {
+              "amostras": 4,
+              "min": 5.2333,
+              "max": 6.1444,
+              "media": 5.5528
+            },
+            "5 VUs": {
+              "amostras": 4,
+              "min": 5.9444,
+              "max": 11,
+              "media": 7.6472
+            },
+            "depois (recuperacao)": {
+              "amostras": 5,
+              "min": 2.8889,
+              "max": 11.1333,
+              "media": 6.4289
+            }
+          }
+        }
+      ]
+    },
+    "cpu_host_iowait_pct": {
+      "titulo": "CPU em iowait no host (%)",
+      "unidade": "%",
+      "consulta": "100 * avg(rate(node_cpu_seconds_total{mode=\"iowait\"}[1m]))",
+      "disponivel": true,
+      "series": [
+        {
+          "serie": "total",
+          "janela_total": {
+            "amostras": 23,
+            "min": 0.0333,
+            "max": 1.8778,
+            "media": 0.2812
+          },
+          "por_janela": {
+            "antes (linha de base)": {
+              "amostras": 5,
+              "min": 0.1,
+              "max": 1.8778,
+              "media": 0.8067
+            },
+            "1 VU": {
+              "amostras": 4,
+              "min": 0.1778,
+              "max": 0.2111,
+              "media": 0.2
+            },
+            "3 VUs": {
+              "amostras": 4,
+              "min": 0.0889,
+              "max": 0.1889,
+              "media": 0.1361
+            },
+            "5 VUs": {
+              "amostras": 4,
+              "min": 0.1,
+              "max": 0.1778,
+              "media": 0.125
+            },
+            "depois (recuperacao)": {
+              "amostras": 5,
+              "min": 0.0333,
+              "max": 0.2,
+              "media": 0.1044
+            }
+          }
+        }
+      ]
+    },
+    "mem_disponivel_host_pct": {
+      "titulo": "Memoria disponivel do host (%)",
+      "unidade": "%",
+      "consulta": "100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+      "disponivel": true,
+      "series": [
+        {
+          "serie": "total",
+          "janela_total": {
+            "amostras": 23,
+            "min": 65.7296,
+            "max": 67.691,
+            "media": 66.4055
+          },
+          "por_janela": {
+            "antes (linha de base)": {
+              "amostras": 5,
+              "min": 66.601,
+              "max": 67.691,
+              "media": 67.206
+            },
+            "1 VU": {
+              "amostras": 4,
+              "min": 66.4992,
+              "max": 66.7526,
+              "media": 66.6396
+            },
+            "3 VUs": {
+              "amostras": 4,
+              "min": 66.2376,
+              "max": 66.5771,
+              "media": 66.4322
+            },
+            "5 VUs": {
+              "amostras": 4,
+              "min": 65.7296,
+              "max": 66.1445,
+              "media": 65.8478
+            },
+            "depois (recuperacao)": {
+              "amostras": 5,
+              "min": 65.7437,
+              "max": 66.1278,
+              "media": 65.9147
+            }
+          }
+        }
+      ]
+    },
+    "load1_host": {
+      "titulo": "Load average 1 min do host",
+      "unidade": "",
+      "consulta": "node_load1",
+      "disponivel": true,
+      "series": [
+        {
+          "serie": "total",
+          "janela_total": {
+            "amostras": 23,
+            "min": 0.1,
+            "max": 0.67,
+            "media": 0.3078
+          },
+          "por_janela": {
+            "antes (linha de base)": {
+              "amostras": 5,
+              "min": 0.15,
+              "max": 0.33,
+              "media": 0.226
+            },
+            "1 VU": {
+              "amostras": 4,
+              "min": 0.18,
+              "max": 0.3,
+              "media": 0.23
+            },
+            "3 VUs": {
+              "amostras": 4,
+              "min": 0.1,
+              "max": 0.23,
+              "media": 0.1525
+            },
+            "5 VUs": {
+              "amostras": 4,
+              "min": 0.18,
+              "max": 0.67,
+              "media": 0.4525
+            },
+            "depois (recuperacao)": {
+              "amostras": 5,
+              "min": 0.38,
+              "max": 0.52,
+              "media": 0.46
+            }
+          }
+        }
+      ]
+    },
+    "disco_ocupado_pct": {
+      "titulo": "Disco ocupado (io_time, %)",
+      "unidade": "%",
+      "consulta": "100 * max(rate(node_disk_io_time_seconds_total[1m]))",
+      "disponivel": true,
+      "series": [
+        {
+          "serie": "total",
+          "janela_total": {
+            "amostras": 23,
+            "min": 0.1622,
+            "max": 2.9911,
+            "media": 0.6795
+          },
+          "por_janela": {
+            "antes (linha de base)": {
+              "amostras": 5,
+              "min": 0.2933,
+              "max": 2.9911,
+              "media": 1.372
+            },
+            "1 VU": {
+              "amostras": 4,
+              "min": 0.4244,
+              "max": 0.54,
+              "media": 0.4983
+            },
+            "3 VUs": {
+              "amostras": 4,
+              "min": 0.3889,
+              "max": 0.5311,
+              "media": 0.4767
+            },
+            "5 VUs": {
+              "amostras": 4,
+              "min": 0.4911,
+              "max": 0.8467,
+              "media": 0.5861
+            },
+            "depois (recuperacao)": {
+              "amostras": 5,
+              "min": 0.1622,
+              "max": 0.8933,
+              "media": 0.4671
+            }
+          }
+        }
+      ]
+    },
+    "rede_rx_bytes_s": {
+      "titulo": "Rede recebida no host (bytes/s)",
+      "unidade": "B/s",
+      "consulta": "sum(rate(node_network_receive_bytes_total{device!~\"lo|docker.*|veth.*|br-.*\"}[1m]))",
+      "disponivel": false,
+      "series": []
+    },
+    "req_s_products": {
+      "titulo": "Requisicoes/s na rota Produtos",
+      "unidade": "req/s",
+      "consulta": "sum by (http_route) (rate(labon_http_requests_total{http_route=~\".*[Pp]rodut.*\"}[1m]))",
+      "disponivel": false,
+      "series": []
+    },
+    "req_s_total_backend": {
+      "titulo": "Requisicoes/s no backend (todas as rotas)",
+      "unidade": "req/s",
+      "consulta": "sum(rate(labon_http_requests_total[1m]))",
+      "disponivel": false,
+      "series": []
+    },
+    "p95_products_s": {
+      "titulo": "Latencia p95 na rota Produtos (s)",
+      "unidade": "s",
+      "consulta": "histogram_quantile(0.95, sum by (le, http_route) (rate(labon_http_duration_seconds_bucket{http_route=~\".*[Pp]rodut.*\"}[1m])))",
+      "disponivel": false,
+      "series": []
+    },
+    "p99_products_s": {
+      "titulo": "Latencia p99 na rota Produtos (s)",
+      "unidade": "s",
+      "consulta": "histogram_quantile(0.99, sum by (le, http_route) (rate(labon_http_duration_seconds_bucket{http_route=~\".*[Pp]rodut.*\"}[1m])))",
+      "disponivel": false,
+      "series": []
+    },
+    "p95_backend_s": {
+      "titulo": "Latencia p95 do backend (todas as rotas, s)",
+      "unidade": "s",
+      "consulta": "histogram_quantile(0.95, sum by (le) (rate(labon_http_duration_seconds_bucket[1m])))",
+      "disponivel": false,
+      "series": []
+    },
+    "erros_5xx_s": {
+      "titulo": "Respostas 5xx/s no backend",
+      "unidade": "req/s",
+      "consulta": "sum(rate(labon_http_requests_total{http_response_status_code=~\"5..\"}[1m]))",
+      "disponivel": false,
+      "series": []
+    },
+    "req_s_products_por_status": {
+      "titulo": "Requisicoes/s na rota Produtos por status",
+      "unidade": "req/s",
+      "consulta": "sum by (http_response_status_code) (rate(labon_http_requests_total{http_route=~\".*[Pp]rodut.*\"}[1m]))",
+      "disponivel": false,
+      "series": []
+    },
+    "httpcheck_status_2xx": {
+      "titulo": "httpcheck_status (2xx; 1 = API respondendo)",
+      "unidade": "",
+      "consulta": "max by (http_status_class) (httpcheck_status{http_status_class=\"2xx\"})",
+      "disponivel": true,
+      "series": [
+        {
+          "serie": "http_status_class=2xx",
+          "janela_total": {
+            "amostras": 23,
+            "min": 1,
+            "max": 1,
+            "media": 1
+          },
+          "por_janela": {
+            "antes (linha de base)": {
+              "amostras": 5,
+              "min": 1,
+              "max": 1,
+              "media": 1
+            },
+            "1 VU": {
+              "amostras": 4,
+              "min": 1,
+              "max": 1,
+              "media": 1
+            },
+            "3 VUs": {
+              "amostras": 4,
+              "min": 1,
+              "max": 1,
+              "media": 1
+            },
+            "5 VUs": {
+              "amostras": 4,
+              "min": 1,
+              "max": 1,
+              "media": 1
+            },
+            "depois (recuperacao)": {
+              "amostras": 5,
+              "min": 1,
+              "max": 1,
+              "media": 1
+            }
+          }
+        }
+      ]
+    },
+    "httpcheck_duracao_ms": {
+      "titulo": "httpcheck: duracao da sonda (ms)",
+      "unidade": "ms",
+      "consulta": "max(httpcheck_duration)",
+      "disponivel": false,
+      "series": []
+    },
+    "container_mem_bytes": {
+      "titulo": "Memoria por contêiner (cAdvisor)",
+      "unidade": "B",
+      "consulta": "container_memory_working_set_bytes{name=~\".*(backend|db).*\"}",
+      "disponivel": false,
+      "series": []
+    },
+    "container_cpu_s": {
+      "titulo": "CPU por contêiner (cAdvisor)",
+      "unidade": "cores",
+      "consulta": "rate(container_cpu_usage_seconds_total{name=~\".*(backend|db).*\"}[1m])",
+      "disponivel": false,
+      "series": []
+    }
+  },
+  "tempo": {
+    "consulta_traceql": "{ resource.service.name = \"labon-backend\" && name = \"http.request\" && span.http.route =~ \".*[Pp]rodut.*\" }",
+    "disponivel": true,
+    "limite_atingido": false,
+    "total": {
+      "traces": 504,
+      "duracao_ms_p50": 11,
+      "duracao_ms_p95": 17,
+      "duracao_ms_max": 183
+    },
+    "por_janela": {
+      "antes (linha de base)": {
+        "traces": 0
+      },
+      "1 VU": {
+        "traces": 56,
+        "duracao_ms_p50": 13,
+        "duracao_ms_p95": 22,
+        "duracao_ms_max": 183
+      },
+      "3 VUs": {
+        "traces": 168,
+        "duracao_ms_p50": 11,
+        "duracao_ms_p95": 17,
+        "duracao_ms_max": 31
+      },
+      "5 VUs": {
+        "traces": 280,
+        "duracao_ms_p50": 11,
+        "duracao_ms_p95": 18,
+        "duracao_ms_max": 68
+      },
+      "depois (recuperacao)": {
+        "traces": 0
+      }
+    },
+    "trace_mais_lento": {
+      "trace_id": "eb79446576de5b3cd509e69f28eba75a",
+      "duracao_ms": 183,
+      "inicio_utc": "2026-12-14T12:15:11.088Z"
+    },
+    "traces_5xx": {
+      "consulta_traceql": "{ resource.service.name = \"labon-backend\" && name = \"http.request\" && span.http.route =~ \".*[Pp]rodut.*\" && span.http.response.status_code >= 500 }",
+      "total": 0
+    }
+  },
+  "loki": {
+    "janela": {
+      "inicio_utc": "2026-12-14T12:14:00Z",
+      "fim_utc": "2026-12-14T12:19:30Z"
+    },
+    "linhas_total": 7219,
+    "linhas_erro": 0,
+    "linhas_warn": 0,
+    "consultas_logql": {
+      "linhas_total": "{service_name=\"labon-backend\"}",
+      "linhas_erro": "{service_name=\"labon-backend\"} | detected_level=~\"(?i)error|fatal|critical\"",
+      "linhas_warn": "{service_name=\"labon-backend\"} | detected_level=~\"(?i)warn.*\""
+    }
+  }
+}

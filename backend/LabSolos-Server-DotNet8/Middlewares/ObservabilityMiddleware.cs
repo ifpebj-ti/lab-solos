@@ -1,12 +1,12 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Routing;
 
 namespace LabSolos_Server_DotNet8.Middlewares;
 
 /// <summary>Emits only explicitly selected, low-cardinality request metadata.</summary>
-public sealed partial class ObservabilityMiddleware(RequestDelegate next, ILogger<ObservabilityMiddleware> logger)
+public sealed class ObservabilityMiddleware(RequestDelegate next, ILogger<ObservabilityMiddleware> logger)
 {
     public const string SourceName = "LabOn.Observability";
     internal const string TraceKey = "LabOn.InternalTraceId";
@@ -40,7 +40,7 @@ public sealed partial class ObservabilityMiddleware(RequestDelegate next, ILogge
                 _ => "OTHER"
             };
             var template = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText;
-            var route = template is { Length: > 0 and <= 200 } && SafeRoute().IsMatch(template)
+            var route = template is { Length: > 0 and <= 200 } && !template.AsSpan().ContainsAnyExcept(SafeRouteChars)
                 ? template : "unmatched";
             var status = context.Response.StatusCode;
             var tags = new TagList { { "http.request.method", method }, { "http.route", route }, { "http.response.status_code", status } };
@@ -55,6 +55,8 @@ public sealed partial class ObservabilityMiddleware(RequestDelegate next, ILogge
         }
     }
 
-    [GeneratedRegex(@"^[A-Za-z0-9_/{}/:.?*=+-]+$", RegexOptions.CultureInvariant)]
-    private static partial Regex SafeRoute();
+    // Alfabeto permitido no template de rota (antes um GeneratedRegex; o código gerado pelo
+    // RegexGenerator acionava alertas do CodeQL em obj/).
+    private static readonly SearchValues<char> SafeRouteChars =
+        SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_/{}:.?*=+-");
 }
