@@ -4,6 +4,12 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.13.2](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.13.2) — 2026-12-14
+
+- Validar o template de rota da observabilidade sem `GeneratedRegex`, rejeitando também fim de linha, e forçar o `glob` 14.0.6 na árvore do `exceljs`, zerando os alertas do CodeQL e do Dependabot ([PR #597](https://github.com/ifpebj-ti/lab-solos/pull/597)).
+- Estabilizar a captura passiva do Browser security E2E com a atribuição exata entre os registros pausados e as entradas do HAR ([PR #584](https://github.com/ifpebj-ti/lab-solos/pull/584), [#577](https://github.com/ifpebj-ti/lab-solos/issues/577)).
+- Registrar as capturas da T007 e a carga `products` da T008 com a análise de gargalos, mais os scripts que as produzem ([PR #595](https://github.com/ifpebj-ti/lab-solos/pull/595), [PR #596](https://github.com/ifpebj-ti/lab-solos/pull/596), [#558](https://github.com/ifpebj-ti/lab-solos/issues/558), [#560](https://github.com/ifpebj-ti/lab-solos/issues/560)).
+
 ## [2.13.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.13.1) — 2026-12-14
 
 - Fazer o atualizador do host sincronizar `infra/observability` e `infra/management` com a tag implantada, preservando os `.env`, guardando um backup em `/opt/labon/.infra-backups` e respeitando `LABON_SYNC_INFRA=0`, e reconciliar o Terraform da OCI com o host publicado ([PR #592](https://github.com/ifpebj-ti/lab-solos/pull/592), [#579](https://github.com/ifpebj-ti/lab-solos/issues/579)).
