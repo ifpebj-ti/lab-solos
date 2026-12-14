@@ -29,7 +29,7 @@ param(
     [ValidateRange(1024, 65535)][int]$PortainerLocalPort = 19443,
     [ValidateRange(1, 65535)][int]$GrafanaRemotePort = 3000,
     [string]$PortainerContainer = 'labon-portainer-1',
-    [string]$ManagementNetwork = 'labon_management',
+    [string]$GrafanaContainer = 'labon-grafana-1',
     [string]$TraceId = '',
     [string]$OutputDir = ''
 )
@@ -45,7 +45,6 @@ foreach ($name in 'GRAFANA_ADMIN_USER', 'GRAFANA_ADMIN_PASSWORD', 'PORTAINER_ADM
 if ($SshHost -notmatch '^[A-Za-z0-9.-]+$') { throw 'SshHost invalido.' }
 if ($SshUser -notmatch '^[a-z_][a-z0-9_-]*$') { throw 'SshUser invalido.' }
 if ($PortainerContainer -notmatch '^[A-Za-z0-9_.-]+$') { throw 'PortainerContainer invalido.' }
-if ($ManagementNetwork -notmatch '^[A-Za-z0-9_.-]+$') { throw 'ManagementNetwork invalido.' }
 if ($TraceId -and $TraceId -notmatch '^[0-9a-fA-F]{32}$') { throw 'TraceId deve ter 32 caracteres hexadecimais.' }
 if (-not (Test-Path -LiteralPath $SshKeyPath -PathType Leaf)) { throw "Chave SSH nao encontrada: $SshKeyPath" }
 foreach ($tool in 'ssh', 'node') {
@@ -86,19 +85,26 @@ $tunnel = $null
 $errFile = Join-Path ([IO.Path]::GetTempPath()) ("t007-ssh-{0}.err" -f [guid]::NewGuid().ToString('N'))
 $exitCode = 1
 try {
-    # IP do Portainer na rede interna (muda se o contentor for recriado). Sem espacos nem aspas no comando remoto.
-    $format = "--format={{.NetworkSettings.Networks.$ManagementNetwork.IPAddress}}"
-    $ip = & ssh @sshCommon $target docker inspect $format $PortainerContainer
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar o IP do Portainer por SSH (janela aberta? chave? known_hosts?).' }
-    $ip = ($ip | Select-Object -First 1).Trim()
-    if ($ip -notmatch '^(\d{1,3}\.){3}\d{1,3}$') { throw 'O host nao devolveu um IP valido para o Portainer.' }
+    # IPs internos dos contentores (mudam se forem recriados). Na VM o Grafana nao tem listener de host
+    # em 127.0.0.1:3000 (infra/observability/README.md), entao o tunel vai direto ao IP do contentor.
+    function Get-ContainerIp {
+        param([string]$Name)
+        if ($Name -notmatch '^[A-Za-z0-9_.-]+$') { throw "Nome de contentor invalido: $Name" }
+        $out = & ssh @sshCommon $target "docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $Name"
+        if ($LASTEXITCODE -ne 0) { throw "Falha ao consultar o IP de $Name por SSH (janela aberta? chave? known_hosts?)." }
+        $found = @("$out" -split '\s+' | Where-Object { $_ -match '^(\d{1,3}\.){3}\d{1,3}$' }) | Select-Object -First 1
+        if (-not $found) { throw "O host nao devolveu um IP valido para $Name." }
+        return $found
+    }
+    $ip = Get-ContainerIp -Name $PortainerContainer
+    $grafanaIp = Get-ContainerIp -Name $GrafanaContainer
 
     foreach ($port in $GrafanaLocalPort, $PortainerLocalPort) {
         if (Test-LocalPort -Port $port) { throw "A porta local $port ja esta em uso; escolha outra." }
     }
 
     $tunnelArgs = @('-N', '-o', 'ExitOnForwardFailure=yes') + $sshCommon + @(
-        '-L', "127.0.0.1:${GrafanaLocalPort}:127.0.0.1:${GrafanaRemotePort}",
+        '-L', "127.0.0.1:${GrafanaLocalPort}:${grafanaIp}:${GrafanaRemotePort}",
         '-L', "127.0.0.1:${PortainerLocalPort}:${ip}:9443",
         $target)
     $tunnel = Start-Process -FilePath 'ssh' -ArgumentList $tunnelArgs -PassThru -WindowStyle Hidden -RedirectStandardError $errFile
@@ -123,7 +129,10 @@ try {
         }
         catch { Start-Sleep -Seconds 3 }
     }
-    if (-not $healthy) { throw 'O Grafana nao respondeu /api/health em 120 s.' }
+    if (-not $healthy) {
+        if (Test-Path -LiteralPath $errFile) { Get-Content -LiteralPath $errFile | Select-Object -Last 5 | ForEach-Object { Write-Warning "ssh: $_" } }
+        throw 'O Grafana nao respondeu /api/health em 120 s.'
+    }
 
     # Configuracao nao secreta para o Node; as credenciais ja estao no ambiente e sao herdadas pelo processo filho.
     $env:T007_GRAFANA_URL = "http://127.0.0.1:$GrafanaLocalPort"
