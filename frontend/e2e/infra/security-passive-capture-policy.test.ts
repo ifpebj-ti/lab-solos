@@ -32,7 +32,6 @@ import {
   summarizeBodylessCacheCandidateExtraInfo,
   projectBodylessCacheCandidateSidecar,
   normalizeHarStartedDateTimesByRequestTiming,
-  createPausedResponseTracker,
   reconstructHarEntryFromPausedResponse,
   type PausedBinaryResponseSnapshot,
 } from './security-passive-capture-policy.ts';
@@ -1523,45 +1522,6 @@ function pausedFont(
   };
 }
 
-test('keeps a paused binary response unconsumed when Playwright never reports it', () => {
-  const tracker = createPausedResponseTracker<string>();
-  tracker.enqueue(pausedFont(), Promise.resolve('a'));
-  tracker.enqueue(
-    pausedFont({ url: `${allowedOrigin}/assets/other.woff2` }),
-    Promise.resolve('b')
-  );
-
-  const claimed = tracker.take(
-    `${allowedOrigin}/assets/other.woff2`,
-    'get',
-    200
-  );
-
-  assert.ok(claimed);
-  assert.equal(claimed.consumed, true);
-  const orphaned = tracker.unconsumed();
-  assert.equal(orphaned.length, 1);
-  assert.equal(
-    orphaned[0].snapshot.url,
-    `${allowedOrigin}/assets/inter-latin-4a1b2c3d.woff2`
-  );
-  assert.equal(
-    tracker.take(`${allowedOrigin}/assets/missing.woff2`, 'GET', 200),
-    undefined
-  );
-});
-
-test('pairs repeated paused responses for one route one-to-one', () => {
-  const tracker = createPausedResponseTracker<number>();
-  tracker.enqueue(pausedFont(), Promise.resolve(1));
-  tracker.enqueue(pausedFont(), Promise.resolve(2));
-
-  assert.ok(tracker.take(pausedFont().url, 'GET', 200));
-  assert.equal(tracker.unconsumed().length, 1);
-  assert.ok(tracker.take(pausedFont().url, 'GET', 200));
-  assert.equal(tracker.unconsumed().length, 0);
-});
-
 test('rebuilds a complete HAR entry from a paused response without a response event', () => {
   const result = reconstructHarEntryFromPausedResponse(
     pausedFont(),
@@ -1700,42 +1660,4 @@ test('never accepts an empty body that contradicts the declared content-length',
     allowedOrigin
   );
   assert.equal(strict.ok, false);
-});
-
-test('pairs repeated paused responses with the Playwright request closest in time', () => {
-  const base = Date.UTC(2026, 11, 13, 12, 0, 0, 0);
-  const tracker = createPausedResponseTracker<string>();
-  tracker.enqueue(pausedFont({ startTimeMs: base }), Promise.resolve('first'));
-  tracker.enqueue(
-    pausedFont({ startTimeMs: base + 4_000 }),
-    Promise.resolve('second')
-  );
-
-  // Playwright reports only the later request; the earlier one is the orphan.
-  const claimed = tracker.take(pausedFont().url, 'GET', 200, base + 4_003);
-
-  assert.ok(claimed);
-  assert.equal(claimed.snapshot.startTimeMs, base + 4_000);
-  const orphaned = tracker.unconsumed();
-  assert.equal(orphaned.length, 1);
-  assert.equal(orphaned[0].snapshot.startTimeMs, base);
-});
-
-test('falls back to arrival order when the request start time is unknown', () => {
-  const base = Date.UTC(2026, 11, 13, 12, 0, 0, 0);
-  const tracker = createPausedResponseTracker<string>();
-  tracker.enqueue(pausedFont({ startTimeMs: base }), Promise.resolve('first'));
-  tracker.enqueue(
-    pausedFont({ startTimeMs: base + 4_000 }),
-    Promise.resolve('second')
-  );
-
-  assert.equal(
-    tracker.take(pausedFont().url, 'GET', 200, undefined)?.snapshot.startTimeMs,
-    base
-  );
-  assert.equal(
-    tracker.take(pausedFont().url, 'GET', 200, -1)?.snapshot.startTimeMs,
-    base + 4_000
-  );
 });
