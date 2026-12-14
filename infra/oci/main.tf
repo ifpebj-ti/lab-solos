@@ -109,7 +109,7 @@ resource "oci_core_subnet" "public" {
 resource "oci_core_instance" "labon" {
   availability_domain = data.oci_identity_availability_domains.available.availability_domains[0].name
   compartment_id      = oci_identity_compartment.labon.id
-  display_name        = "labon-prod"
+  display_name        = var.instance_name
   shape               = var.instance_shape
 
   shape_config {
@@ -120,10 +120,13 @@ resource "oci_core_instance" "labon" {
   create_vnic_details {
     subnet_id        = oci_core_subnet.public.id
     assign_public_ip = true
-    display_name     = "labon-prod-vnic"
-    hostname_label   = "app"
+    display_name     = var.instance_name
+    hostname_label   = var.instance_name
   }
 
+  # Descreve como uma VM nova seria criada. A instancia publicada foi criada
+  # fora do Terraform, a partir de um volume de boot recuperado
+  # (source_type = "bootVolume"); veja lifecycle.ignore_changes abaixo.
   source_details {
     source_type             = "image"
     source_id               = data.oci_core_images.ubuntu.images[0].id
@@ -140,15 +143,25 @@ resource "oci_core_instance" "labon" {
     recovery_action = "RESTORE_INSTANCE"
   }
 
-  freeform_tags = {
-    Application = "LabOn"
-    Environment = "production"
-    Domain      = var.app_domain
-  }
-
   lifecycle {
-    # O cloud-init so e executado no primeiro boot. Diferencas de quebra de
-    # linha entre sistemas operacionais nao devem recriar a VM de producao.
-    ignore_changes = [metadata["user_data"]]
+    # Cada atributo abaixo diverge do host publicado por um motivo que o
+    # Terraform nao consegue ou nao deve corrigir. source_details e metadata
+    # forcariam a recriacao da VM de producao; defined_tags geraria uma
+    # diferenca permanente.
+    ignore_changes = [
+      # A VM foi recriada a partir de um volume de boot (recuperacao de
+      # 2026-10-14): o provider le source_type "bootVolume" e o OCID do volume,
+      # mas o codigo descreve a criacao por imagem. O bloco acima so vale para
+      # criar uma VM nova; trocar a origem de uma VM existente a recriaria.
+      source_details,
+      # O cloud-init so roda no primeiro boot e o host de recuperacao nao
+      # tem user_data; alem disso, diferencas de quebra de linha entre sistemas
+      # operacionais recriariam a VM. As chaves SSH autorizadas tambem vivem
+      # no metadata do host e nao devem ser reescritas por um apply.
+      metadata,
+      # Tags Oracle-Tags (CreatedBy/CreatedOn) sao aplicadas pela plataforma
+      # e nao fazem parte do codigo.
+      defined_tags,
+    ]
   }
 }
