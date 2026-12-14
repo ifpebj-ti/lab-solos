@@ -58,8 +58,28 @@ class LoadScenarioContractTests(unittest.TestCase):
                    'http_req_failed': {'values': {'rate': 0.1}}, 'secret-token': {'values': {'value': 99}}}
         result = evaluate({'BASE_URL':'http://localhost', 'TOKEN':'secret-token'}, 'summary', metrics)
         self.assertTrue(result['ok'])
-        self.assertEqual(result['value'], {'requests':3, 'p95_ms':42, 'error_rate':0.1})
+        self.assertEqual(result['value'], {'requests':3, 'p95_ms':42, 'p99_ms':None, 'error_rate':0.1})
         self.assertNotIn('secret-token', json.dumps(result['value']))
+
+    def test_summary_includes_p99(self):
+        metrics = {'http_req_duration': {'values': {'p(95)': 40, 'p(99)': 55}}}
+        result = evaluate({'BASE_URL':'http://localhost'}, 'summary', metrics)
+        self.assertEqual(result['value']['p99_ms'], 55)
+
+    def test_optional_p95_threshold(self):
+        base = {'BASE_URL':'http://localhost'}
+        self.assertIsNone(evaluate(base)['value']['p95Ms'])
+        self.assertEqual(evaluate({**base, 'P95_MS':'500'})['value']['p95Ms'], 500)
+        self.assertFalse(evaluate({**base, 'P95_MS':'0'})['ok'])
+        text = (ROOT / 'infra/testing/load/scenarios.js').read_text(encoding='utf-8')
+        self.assertIn('latencyThresholds(config)', text)
+        self.assertIn('summaryTrendStats: SUMMARY_TREND_STATS', text)
+
+    def test_remote_vus_ceiling(self):
+        remote = {'BASE_URL':'https://example.com', 'ALLOW_REMOTE':'yes'}
+        self.assertTrue(evaluate({**remote, 'VUS':'5'})['ok'])
+        self.assertFalse(evaluate({**remote, 'VUS':'6'})['ok'])
+        self.assertTrue(evaluate({'BASE_URL':'http://localhost', 'VUS':'10'})['ok'])
 
     def test_runtime_uses_get_only_no_redirect_and_error_threshold(self):
         text = (ROOT / 'infra/testing/load/scenarios.js').read_text(encoding='utf-8')

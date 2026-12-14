@@ -2,12 +2,12 @@
 
 - Status: aprovado
 - PRD: [prd.md](./prd.md)
-- Atualizado em: 2026-12-12
+- Atualizado em: 2026-12-13
 - Validação de design: desnecessária (decisões de design definidas na descoberta)
 
 ## Resumo técnico
 
-Criar a página pública `/privacidade` no frontend com o conteúdo do aviso aprovado. Ela é liberada no roteamento do React, na lista de rotas públicas de autenticação e na allowlist do nginx, com link no cadastro e no login. A página de LGPD na wiki e o procedimento de titulares ficam em Markdown versionado (`docs/privacidade/`) e espelhados na wiki. A publicação da página e dos links depende da aprovação registrada (RNF-002).
+Criar a página pública `/privacidade` no frontend com o conteúdo do aviso aprovado. Ela é liberada no roteamento do React, na lista de rotas públicas de autenticação e na allowlist do nginx, com link no cadastro e no login. A página de LGPD na wiki e o procedimento de titulares ficam em Markdown versionado (`docs/privacidade/`) e espelhados na wiki. A publicação da página e dos links depende da aprovação registrada pelo responsável do projeto LabOn (RNF-002); a Controladoria do IFPE não aprova o aviso, e o texto diz isso.
 
 ## Estado atual
 
@@ -36,7 +36,7 @@ Criar a página pública `/privacidade` no frontend com o conteúdo do aviso apr
    - no `CreateAccount.tsx`, link no texto do diálogo de termos e junto ao checkbox, abrindo em nova aba (`target="_blank" rel="noopener noreferrer"`) para preservar o formulário, com "(abre em nova aba)" no nome acessível;
    - os contatos `@discente` são trocados pelo canal oficial do aviso.
 5. **Wiki:** página `Privacidade-e-LGPD.md` gerada a partir de `docs/privacidade/aviso.md` e `docs/privacidade/procedimento-titulares.md`, com links adicionados em `Home.md`, `Requisitos-de-Segurança.md` e `Guia-de-Boas-Práticas-de-Desenvolvimento-Seguro.md`. O RS-05 é corrigido para refletir o que é de fato protegido (hash de senha, payloads de recuperação cifrados, hash de identificadores de sessão).
-6. **Bloqueio por aprovação:** a página, a entrada no nginx e os links só entram em `develop` depois que `docs/privacidade/aprovacao.md` registrar o aprovador, a data e a versão. Como a allowlist do nginx tornaria a página acessível por endereço direto, a T003 também não é integrada sozinha: T003 e T004 vão no mesmo PR, aberto só depois da T002.
+6. **Bloqueio por aprovação:** a página, a entrada no nginx e os links só entram em `develop` depois que `docs/privacidade/aprovacao.md` registrar o aprovador (responsável pelo projeto LabOn), a data, a versão e os prazos adotados. Como a allowlist do nginx tornaria a página acessível por endereço direto, a T003 também não é integrada sozinha: T003 e T004 vão no mesmo PR, aberto só depois da T002.
 
 ## Fluxos e componentes
 
@@ -81,7 +81,7 @@ Disponibilização normal por release, só depois da aprovação. Reversão:
 - `check_design_coverage.py --final`: falha com `ROUTE_UNCOVERED` para `/privacidade` até a superfície existir em `cobertura.json`.
 - `Login.test.tsx` e `CreateAccount.test.tsx`: link com nome acessível "Aviso de privacidade" (no cadastro, "Aviso de privacidade (abre em nova aba)") e `href="/privacidade"`; não existe texto "[Política de Privacidade]".
 - `test_browser_security_policy.py`: a regex do nginx inclui `privacidade`.
-- `test_privacy_notice_contract.py` (novo, em `.github/scripts/tests`): na T003, seções e versão de `privacyNotice.ts` iguais às de `docs/privacidade/aviso.md`; na T004, `aprovacao.md` com aprovador, data e versão igual à do aviso.
+- `test_privacy_notice_contract.py` (novo, em `.github/scripts/tests`): na T003, seções e versão de `privacyNotice.ts` iguais às de `docs/privacidade/aviso.md`; na T002/T004, `aprovacao.md` com aprovador, cargo, data, versão igual à do aviso e prazos, e a ressalva de que a Controladoria do IFPE não se manifestou presente no `aviso.md`, no módulo e na aprovação.
 - E2E `privacy-notice.spec.ts` (incluído em `uiTestFiles`): acesso direto anônimo dá 200, Tab no link do login abre o aviso na mesma aba e Tab no link do cadastro abre em nova aba, ambos com foco no `h1`, e o Axe não aponta violações sérias ou críticas em 1280 px e 390 px. O RED inclui provar que o spec aparece em `npm run test:e2e -- --list --project=ui`.
 - `browser-security.real.spec.ts`: `/privacidade` e `/privacidade/` entram no laço de rotas públicas (200 com CSP), e `/privacidade/x` responde 404.
 
@@ -132,14 +132,15 @@ Extrair o rodapé público, se o mesmo bloco de links se repetir em Login, cadas
 |---|---|---|---|---|
 | Local do aviso | Rota no app, só wiki | Rota no app | Rota no app | Mudança no nginx e nos testes de política |
 | Formato do conteúdo | Markdown renderizado (dependência nova), módulo TS estático | Módulo TS com teste de contrato | Módulo TS | Sem dependência nova; o contrato evita divergência |
-| Controlador | IFPE, equipe, pendente | IFPE + Controladoria | IFPE + Controladoria | Publicação depende de aprovação institucional |
+| Controlador | IFPE, equipe, pendente | IFPE + Controladoria | IFPE + Controladoria | Publicação depende da aprovação do responsável do projeto; o aviso informa que a Controladoria não se manifestou |
 
 ## Riscos e mitigação
 
-- **Aprovação demorar:** T002 fica `bloqueada` e, por ela, T004 e T006; o restante é preparado.
+- **Aprovação ausente:** sem `aprovacao.md` válido, o contrato falha e T004 e T006 não avançam.
+- **Texto parecer institucional:** o aviso e a página trazem a ressalva de que são mantidos pela equipe do projeto e de que a Controladoria do IFPE não se manifestou; o contrato verifica a ressalva no `aviso.md` e no módulo.
 - **Divergência entre aviso e app:** o teste de contrato quebra a CI.
 - **Allowlist do nginx ampla demais:** `privacidade` entra na alternância ancorada existente e o teste de política a fixa.
 
 ## Perguntas abertas
 
-- Nome e cargo do aprovador pelo IFPE (registrado em T002).
+- Nenhuma. O aprovador é o responsável pelo projeto LabOn (registrado em T002).

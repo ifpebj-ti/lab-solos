@@ -124,7 +124,7 @@ class BrowserSecurityPolicyTests(unittest.TestCase):
         self.assertIn("location ~ ^/admin", nginx)
         self.assertIn("location ~ ^/mentor", nginx)
         self.assertIn("location ~ ^/mentee", nginx)
-        self.assertIn("location ~ ^/(?:change-password-required|forgot-your-password|reset-password|create-account)", nginx)
+        self.assertIn("location ~ ^/(?:change-password-required|forgot-your-password|reset-password|create-account|privacidade)/?$", nginx)
         self.assertIn("location ~ ^/(?:boot|pre)/?$", nginx)
         self.assertIn("try_files $uri =404;", nginx)
         self.assertIn("try_files $uri /index.html;", nginx)

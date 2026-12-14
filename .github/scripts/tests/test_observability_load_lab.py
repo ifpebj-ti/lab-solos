@@ -318,6 +318,8 @@ class ObservabilityLoadLabTests(unittest.TestCase):
                 runner._report_environment()
         self.assertEqual({"requests": 12.0, "p95_ms": 31.5, "error_rate": 0.0},
                          runner._parse_k6_summary('aggregate only\n{"requests":12,"p95_ms":31.5,"error_rate":0}\n'))
+        self.assertEqual({"requests": 12.0, "p95_ms": 31.5, "error_rate": 0.0},
+                         runner._parse_k6_summary('{"requests":12,"p95_ms":31.5,"p99_ms":40,"error_rate":0}'))
         with self.assertRaises(runner.LabError):
             runner._parse_k6_summary('{"requests":12,"p95_ms":31.5,"error_rate":0,"token":"secret"}')
         for field, bad in (("loki_log_count", 0), ("httpcheck_dropped_to_zero", False),

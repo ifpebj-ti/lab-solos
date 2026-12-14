@@ -1,11 +1,11 @@
 # Aviso de Privacidade do LabOn
 
-- Versão: 1.0.0
-- Status: aguardando aprovação
+- Versão: 1.1.0
+- Status: aprovado pelo responsável do projeto LabOn, sem manifestação da Controladoria do IFPE
 - Data da versão: 2026-12-13
 - Fonte institucional dos canais: [Proteção de Dados (LGPD) — IFPE](https://portal.ifpe.edu.br/acesso-a-informacao/protecao-de-dados-lgpd/), consultada em 02/12/2026.
 
-> Este texto só pode ser publicado depois da aprovação institucional (seção 8). Sem versão aprovada, o aviso não é publicado.
+> Este aviso é mantido pela equipe do projeto LabOn e foi aprovado pelo responsável do projeto (seção 8). Ele ainda não teve manifestação da Controladoria do IFPE.
 
 ## 1. Quem é o controlador
 
@@ -17,6 +17,8 @@ A Controladoria do IFPE atende pedidos sobre dados pessoais. Use um destes canai
 - Fala.BR
 
 Em ambos, escreva o assunto "Dados Pessoais – LGPD".
+
+Este aviso é mantido pela equipe do projeto LabOn. Ele ainda não teve manifestação da Controladoria do IFPE, que continua sendo o canal oficial do instituto para titulares de dados.
 
 ## 2. O que é o LabOn
 
@@ -78,14 +80,14 @@ Alguns pedidos podem ter limites legais, como a guarda obrigatória de registros
 
 Envie o pedido pelo e-mail `controladoria@reitoria.ifpe.edu.br` ou pelo Fala.BR. Use o assunto "Dados Pessoais – LGPD". Para sua segurança, a Controladoria pode pedir que você comprove quem é. Não envie senhas.
 
-Os prazos de resposta seguem a lei aplicável ao IFPE. Suposição: a Controladoria confirma esses prazos na aprovação.
+Os prazos de resposta seguem a lei aplicável ao IFPE. Para o que a lei não fixa, a equipe do projeto LabOn adota estes prazos, contados do recebimento do pedido: confirmação e acesso, de imediato em formato simplificado ou em até 15 dias com declaração completa; correção, em até 15 dias; eliminação ou anonimização, em até 30 dias. A Controladoria do IFPE ainda não se manifestou sobre eles. Se ela definir outros prazos ou procedimentos, valem os dela.
 
 ## 8. Versão e aprovação
 
-- Versão: 1.0.0
-- Status: aguardando aprovação
+- Versão: 1.1.0
+- Status: aprovado pelo responsável do projeto LabOn, sem manifestação da Controladoria do IFPE
 - Data da versão: 2026-12-13
-- Aprovador: **[PENDENTE]** nome e cargo da pessoa autorizada pelo IFPE
-- Data da aprovação: a registrar na aprovação (T002)
+- Aprovador: Nathan, responsável pelo projeto LabOn (mantenedor do repositório)
+- Data da aprovação: 2026-12-13
 
-O aviso só vale depois de preencher o aprovador e a data da aprovação e de trocar o status para "aprovado".
+O registro da aprovação, com o histórico de versões, está em `docs/privacidade/aprovacao.md`. Esta aprovação não substitui a manifestação da Controladoria do IFPE.

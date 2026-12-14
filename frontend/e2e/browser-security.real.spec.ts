@@ -505,6 +505,8 @@ test('serves applied CSP on SPA routes and blocks controlled active resources', 
     '/forgot-your-password',
     '/reset-password',
     '/create-account',
+    '/privacidade',
+    '/privacidade/',
   ]) {
     const response = await page.goto(route);
     expect(response?.status()).toBe(200);
@@ -520,6 +522,9 @@ test('serves applied CSP on SPA routes and blocks controlled active resources', 
     await expect(page.locator('body')).toBeVisible();
     await expectNoUnexpectedPolicyViolations(page);
   }
+
+  const unlistedResponse = await page.goto('/privacidade/x');
+  expect(unlistedResponse?.status()).toBe(404);
 
   await page.goto('/login');
   await page.evaluate(() => {

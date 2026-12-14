@@ -1,9 +1,9 @@
 # Tarefas: Privacidade e tratamento de dados pessoais conforme a LGPD
 
-- Status: planejado
+- Status: concluída
 - PRD: [prd.md](./prd.md)
 - Especificação técnica: [techspec.md](./techspec.md)
-- Atualizado em: 2026-12-12
+- Atualizado em: 2026-12-13
 
 Leia o PRD e a especificação técnica antes de cada tarefa. Use somente dados fictícios.
 
@@ -13,10 +13,10 @@ Leia o PRD e a especificação técnica antes de cada tarefa. Use somente dados 
 |---|---|---|
 | 1 | T001 | Define o texto-base usado por todas as outras. |
 | 2 | T003, T005 | Página no frontend e procedimento têm arquivos distintos. |
-| 3 | T002 | A aprovação precisa da proposta de prazos da T005 e pode alterar o `aviso.md`. |
+| 3 | T002 | A aprovação pelo responsável do projeto LabOn precisa dos prazos da T005 e pode alterar o `aviso.md`. |
 | 4 | T004, T006 | Links no app e wiki tocam repositórios e arquivos distintos; ambos dependem da aprovação. |
 
-Regra de integração: T003 e T004 entram em `develop` no mesmo PR, aberto só depois da T002 concluída (techspec, "Bloqueio por aprovação"). A T003 pode ser desenvolvida e validada antes, em branch, mas não é integrada sozinha, porque a allowlist do nginx tornaria a página acessível por endereço direto.
+Regra de integração: T003 e T004 entram em `develop` no mesmo PR, aberto só depois da T002 concluída (aprovação pelo responsável do projeto LabOn; techspec, "Bloqueio por aprovação"). A T003 pode ser desenvolvida e validada antes, em branch, mas não é integrada sozinha, porque a allowlist do nginx tornaria a página acessível por endereço direto.
 
 Posse compartilhada e sequencial:
 
@@ -71,41 +71,41 @@ Todas as categorias do inventário aparecem no aviso. Nenhum `[PENDENTE]` perman
 
 Documental: o checklist é a verificação objetiva no lugar do teste automatizado.
 
-## T002 — Registrar a aprovação institucional do aviso
+## T002 — Registrar a aprovação do aviso pelo responsável do projeto
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: T001, T005
 - Paralela: não
 - Requisitos: RNF-002, CA-007
-- Caminhos sob responsabilidade: `docs/privacidade/aprovacao.md`, `docs/privacidade/aviso.md`
+- Caminhos sob responsabilidade: `docs/privacidade/aprovacao.md`, `docs/privacidade/aviso.md`, `docs/privacidade/procedimento-titulares.md`
 
 ### Escopo
 
-Encaminhar o aviso e a proposta de prazos de resposta da T005 à Controladoria do IFPE ou a quem ela designar, e registrar nome, cargo, data, versão aprovada, prazos confirmados e eventuais ajustes. Sem aprovação, a tarefa fica `bloqueada` com a causa, e T004 e T006 não avançam.
+Decisão de produto de 2026-12-13: não haverá aprovação da Controladoria do IFPE. O aprovador é o responsável pelo projeto LabOn (mantenedor do repositório). Registrar nome, cargo, data, versão aprovada e prazos adotados. O aviso e a página dizem que o texto é mantido pela equipe do projeto e que ainda não teve manifestação da Controladoria do IFPE; o canal oficial do IFPE para titulares continua indicado. Como o texto mudou, o aviso sobe para a versão 1.1.0. Revisar a URL do Fala.BR e os prazos do procedimento contra a LGPD (Art. 18 e 19).
 
 ### Critérios de conclusão
 
-`aprovacao.md` tem aprovador, cargo, data, versão igual à de `aviso.md` e os prazos confirmados. Ajustes pedidos foram incorporados ao `aviso.md` com nova versão.
+`aprovacao.md` tem aprovador, cargo, data, versão igual à de `aviso.md` e os prazos adotados. O aviso traz a ressalva sobre a Controladoria.
 
 ### Plano TDD
 
-- RED: `test -f docs/privacidade/aprovacao.md` falha (o registro não existe).
-- GREEN: registro preenchido.
+- RED: `test -f docs/privacidade/aprovacao.md` falha (o registro não existe) e o contrato de aprovação não encontra o arquivo.
+- GREEN: registro preenchido e aviso 1.1.0.
 - REFACTOR: não se aplica.
 
 ### Validação
 
 - `grep -E "^- (Aprovador|Cargo|Data|Versão aprovada|Prazos confirmados):" docs/privacidade/aprovacao.md` lista os cinco campos preenchidos.
-- A versão registrada é a mesma de `docs/privacidade/aviso.md`.
+- `python -m unittest discover -s .github/scripts/tests -p "test_privacy_notice_contract.py" -v` confirma a versão igual à de `docs/privacidade/aviso.md`.
 
 ### Notas
 
-Ação externa e humana; o agente só prepara o pedido e registra a resposta. A verificação automatizada da aprovação entra na T004.
+Evidência em [evidencias/T002.md](./evidencias/T002.md). A aprovação não substitui a manifestação da Controladoria nem atesta conformidade jurídica.
 
 ## T003 — Criar a página pública /privacidade
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: T001
 - Paralela: sim
@@ -144,11 +144,11 @@ Ação externa e humana; o agente só prepara o pedido e registra a resposta. A 
 
 ### Notas
 
-Não integrar sozinha: entra no mesmo PR da T004, depois da T002 (ver "Regra de integração").
+Não integrar sozinha: entra no mesmo PR da T004, depois da T002 (ver "Regra de integração"). Em `cobertura.json`, `tarefa`, `onda` e `marco_aceite` da SUP-067 apontam para tarefas da spec `reformulacao-design` (T015, onda 14, e T017), como o validador exige; não se referem à T003 desta spec.
 
 ## T004 — Ligar o aviso no login e no cadastro
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: T002, T003
 - Paralela: sim
@@ -187,6 +187,10 @@ Tab até o link e Enter abre o aviso com foco no `h1`, no login e no cadastro. A
 - `npm run test:e2e -- --project=ui e2e/privacy-notice.spec.ts`
 - Job Browser security E2E no PR (projeto `security`, atrás do Caddy)
 - `python -m unittest discover -s .github/scripts/tests -p "test_privacy_notice_contract.py" -v`
+
+### Notas
+
+Evidência em [evidencias/T004.md](./evidencias/T004.md). A verificação de aprovação no contrato ficou em `PrivacyApprovalContractTests`.
 
 ## T005 — Documentar e ensaiar o procedimento de titulares
 
@@ -229,7 +233,7 @@ Todas as etapas têm responsável e cada tipo de pedido tem prazo. O ensaio est�
 
 ## T006 — Publicar a página de LGPD na wiki
 
-- Status: pendente
+- Status: concluída
 - Issue: #555
 - Dependências: T002, T005
 - Paralela: sim
@@ -238,11 +242,11 @@ Todas as etapas têm responsável e cada tipo de pedido tem prazo. O ensaio est�
 
 ### Escopo
 
-Criar a página com o resumo do aviso aprovado, o link para `/privacidade` e o procedimento. Linkar a partir da Home e das páginas de segurança. Corrigir as afirmações não verificadas de criptografia de dados pessoais: o RS-05 e as mitigações de `Modelagem-de-risco.md` ("Criptografia de dados sensíveis no banco de dados" e "Criptografia de dados em trânsito e em repouso"), descrevendo as proteções reais (TLS, hash de senha, payloads de recuperação cifrados, hash de identificadores de sessão). O push da wiki só acontece com autorização explícita.
+Criar a página com o resumo do aviso aprovado, o link para `/privacidade` e o procedimento. Linkar a partir da Home e das páginas de segurança. Corrigir as afirmações não verificadas de criptografia de dados pessoais: o RS-05 e as mitigações de `Modelagem-de-risco.md` ("Criptografia de dados sensíveis no banco de dados" e "Criptografia de dados em trânsito e em repouso"), descrevendo as proteções reais (TLS, hash de senha, payloads de recuperação cifrados, hash de identificadores de sessão). O push da wiki só acontece com autorização explícita (dada para este ciclo pelo orquestrador).
 
 ### Critérios de conclusão
 
-A partir da Home, um clique chega à página. O conteúdo coincide com o aviso aprovado. O RS-05 e a modelagem de risco não afirmam mais criptografia não verificada.
+A partir da Home, um clique chega à página. O conteúdo coincide com o aviso aprovado. O RS-05 e a modelagem de risco não afirmam mais criptografia não verificada. A página informa que o aviso é aprovado pelo responsável do projeto e que a Controladoria do IFPE não se manifestou.
 
 ### Plano TDD
 
@@ -265,4 +269,8 @@ A partir da Home, um clique chega à página. O conteúdo coincide com o aviso a
 | Data | Tarefa | Resultado | Testes/evidências | Observações |
 |---|---|---|---|---|
 | 2026-12-13 | T001 | concluída | [evidencias/T001.md](./evidencias/T001.md) | Aviso 1.0.0, aguardando aprovação; único `[PENDENTE]` no bloco de aprovação. |
-| 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Prazos de correção (15 dias) e exclusão/anonimização (30 dias) são proposta para a T002. |
+| 2026-12-13 | T005 | concluída | [evidencias/T005.md](./evidencias/T005.md) | Prazos de correção (15 dias) e exclusão/anonimização (30 dias) propostos; adotados na T002 pelo responsável do projeto. |
+| 2026-12-13 | T003 | concluída | [evidencias/T003/README.md](./evidencias/T003/README.md) | Desenvolvida em `feat/privacidade-pagina`; integra no mesmo PR da T004. Capturas refeitas para o aviso 1.1.0. |
+| 2026-12-13 | T002 | concluída | [evidencias/T002.md](./evidencias/T002.md) | Aprovação pelo responsável do projeto LabOn; aviso 1.1.0 com a ressalva sobre a Controladoria do IFPE. |
+| 2026-12-13 | T004 | concluída | [evidencias/T004.md](./evidencias/T004.md) | Links no login e no cadastro, E2E com Axe e rotas no teste de segurança. |
+| 2026-12-13 | T006 | concluída | [evidencias/T006.md](./evidencias/T006.md) | Página `Privacidade-e-LGPD` na wiki e correção do RS-05 e da modelagem de risco. |

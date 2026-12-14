@@ -287,4 +287,12 @@ describe('Login', () => {
     expect(screen.getByRole('button', { name: 'Submeter Login' })).toBeVisible();
     expect(screen.getByRole('button', { name: /Mudar para tema/i })).toBeVisible();
   });
+
+  it('oferece o aviso de privacidade na mesma aba', () => {
+    renderLogin();
+
+    const link = screen.getByRole('link', { name: 'Aviso de privacidade' });
+    expect(link).toHaveAttribute('href', '/privacidade');
+    expect(link).not.toHaveAttribute('target');
+  });
 });

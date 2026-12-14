@@ -805,10 +805,12 @@ def _parse_k6_summary(stdout: str) -> dict[str, float]:
             result = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if isinstance(result, dict) and set(result) == {"requests", "p95_ms", "error_rate"}:
+        keys = {"requests", "p95_ms", "error_rate"}
+        if isinstance(result, dict) and set(result) in (keys, keys | {"p99_ms"}):
             if (_finite_number(result["requests"]) and _finite_number(result["p95_ms"])
-                    and _finite_number(result["error_rate"])):
-                return result
+                    and _finite_number(result["error_rate"])
+                    and (result.get("p99_ms") is None or _finite_number(result["p99_ms"]))):
+                return {key: result[key] for key in keys}
     raise LabError("k6 did not produce the expected aggregate summary")
 
 

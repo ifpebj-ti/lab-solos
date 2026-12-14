@@ -148,6 +148,14 @@ function Login() {
             </button>
           </form>
         </div>
+        <footer className='border-t border-borderMy px-5 py-3 text-sm sm:px-7'>
+          <Link
+            to='/privacidade'
+            className='inline-flex min-h-11 items-center font-inter-medium text-clt-2 underline decoration-primaryMy underline-offset-2 hover:text-primaryMy focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas'
+          >
+            Aviso de privacidade
+          </Link>
+        </footer>
       </section>
     </main>
   );

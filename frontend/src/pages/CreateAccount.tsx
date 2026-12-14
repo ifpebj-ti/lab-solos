@@ -32,6 +32,7 @@ import {
   type ErrorPresentation,
 } from '@/errors/presentError';
 import { ThemeSwitch } from '@/theme/ThemeSwitch';
+import { PRIVACY_NOTICE } from './privacy/privacyNotice';
 import { ThemeContext } from '@/theme/themeContext';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -74,6 +75,20 @@ const applyCreateAccountFieldErrors = (
     }
   }
 };
+
+function PrivacyNoticeLink() {
+  return (
+    <a
+      href='/privacidade'
+      target='_blank'
+      rel='noopener noreferrer'
+      className='inline-flex min-h-11 items-center text-sm font-inter-regular text-blue-700 underline underline-offset-2 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-800'
+    >
+      Aviso de privacidade
+      <span className='sr-only'> (abre em nova aba)</span>
+    </a>
+  );
+}
 
 function CreateAccount() {
   const themeContext = useContext(ThemeContext);
@@ -387,8 +402,9 @@ function CreateAccount() {
                     </li>
                     <li>
                       Em caso de uso não autorizado ou suspeita de violação de
-                      segurança, notifique imediatamente a equipe do LabON pelo
-                      e-mail jrem1@discente.ifpe.edu.br.
+                      segurança, notifique imediatamente o canal oficial do
+                      IFPE pelo e-mail {PRIVACY_NOTICE.contactEmail}, com o
+                      assunto &quot;{PRIVACY_NOTICE.contactSubject}&quot;.
                     </li>
                   </ul>
 
@@ -430,9 +446,9 @@ function CreateAccount() {
                     Coleta de Dados:
                   </p>
                   <p className='text-sm text-clt-1 font-inter-regular'>
-                    Coletamos e tratamos dados conforme nossa [Política de
-                    Privacidade], que descreve como suas informações pessoais e
-                    institucionais são utilizadas.
+                    Coletamos e tratamos dados conforme nosso{' '}
+                    <PrivacyNoticeLink />, que descreve como suas informações
+                    pessoais e institucionais são utilizadas.
                   </p>
                   <p className='text-sm text-clt-1 font-inter-regular font-semibold'>
                     Direitos do Usuário:
@@ -507,8 +523,10 @@ function CreateAccount() {
                     disputas serão resolvidas nos tribunais competentes.
                   </p>
                   <p className='text-sm text-clt-1 font-inter-regular'>
-                    Caso tenha dúvidas ou precise de suporte, entre em contato
-                    pelo e-mail jrem1@discente.ifpe.edu.br.
+                    Caso tenha dúvidas sobre seus dados pessoais, entre em
+                    contato pelo canal oficial do IFPE: e-mail{' '}
+                    {PRIVACY_NOTICE.contactEmail}, com o assunto &quot;
+                    {PRIVACY_NOTICE.contactSubject}&quot;.
                   </p>
 
                   <div className='grid gap-4 py-4'>10. Licença Open-Source</div>
@@ -530,6 +548,9 @@ function CreateAccount() {
                 </SheetContent>
               </Sheet>
             </div>
+            <p className='flex flex-wrap items-center justify-center gap-x-1 text-sm font-inter-regular'>
+              Leia também o <PrivacyNoticeLink />.
+            </p>
             <button
               type='submit'
               disabled={loading}
