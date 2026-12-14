@@ -156,6 +156,7 @@ def _write_report(path: Path, report: dict[str, object]) -> None:
         try:
             Path(temporary_name).unlink(missing_ok=True)
         except OSError:
+            # Limpeza do temporário é melhor esforço; o erro original é relançado abaixo.
             pass
         raise
 

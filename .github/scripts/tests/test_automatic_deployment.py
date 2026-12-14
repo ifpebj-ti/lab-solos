@@ -35,6 +35,7 @@ class AutomaticDeploymentTests(unittest.TestCase):
             if candidate.is_file():
                 return str(candidate)
         self.fail("Bash is required to exercise the deploy Compose helper")
+        return None  # inalcançável: self.fail lança AssertionError
 
     def _bash_path(self, path):
         if os.name != "nt":

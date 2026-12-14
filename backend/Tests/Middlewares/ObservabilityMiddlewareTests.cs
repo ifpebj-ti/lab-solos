@@ -56,6 +56,9 @@ public sealed class ObservabilityMiddlewareTests : IDisposable
     [InlineData("", "unmatched")]
     [InlineData("api/usuários", "unmatched")]
     [InlineData("api/items/{id} extra", "unmatched")]
+    [InlineData("api/busca/{termo?}", "api/busca/{termo?}")]
+    [InlineData("api/arquivos/{**caminho}", "api/arquivos/{**caminho}")]
+    [InlineData("api/itens;x", "unmatched")]
     public async Task RouteTagUsesOnlySafeTemplatesFromRouteEndpoints(string template, string expected)
     {
         StartListening();
