@@ -310,9 +310,9 @@ Ativação feita em 2026-12-13 na 2.12.0 ([evidências](./evidencias/T007.md)): 
 
 O primeiro deploy automático real (2.12.1, 21:33 UTC) recriou só `backend` e `frontend`; Portainer, Loki, Grafana, Collector, Prometheus, Tempo, node-exporter, proxy e banco foram preservados, e `.deployed-version` ficou em 2.12.1. Em seguida, o `infra/observability` da 2.12.1 (limites de memória do #581) foi aplicado no host: Grafana abriu a porta 3000 em 57 s.
 
-Pendências registradas em [evidencias/T007.md](./evidencias/T007.md):
+As capturas pela interface (regras de alerta, Loki por `trace_id`, trace no Tempo e contêineres do Portainer) foram feitas em 2026-12-14 e estão em [evidencias/T007/](./evidencias/T007/).
 
-- As capturas sanitizadas do Grafana (regras de alerta, Explore do Loki por `trace_id` e trace no Tempo) e do Portainer (lista de contêineres) não foram feitas. O Grafana tem acesso anônimo desligado (`GF_AUTH_ANONYMOUS_ENABLED=false`) e o Portainer exige login, então elas dependem das senhas de administrador e ficam com o mantenedor.
+Pendência registrada em [evidencias/T007.md](./evidencias/T007.md):
 - A folga do Collector medida por `docker stats` ficou abaixo de 30% por causa do cache de página do binário (detalhes na evidência); acompanhar na #576.
 
 ## T008 — Executar a carga controlada no ambiente publicado
