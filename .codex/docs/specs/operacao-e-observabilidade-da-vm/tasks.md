@@ -317,7 +317,7 @@ Pendência registrada em [evidencias/T007.md](./evidencias/T007.md):
 
 ## T008 — Executar a carga controlada no ambiente publicado
 
-- Status: em andamento
+- Status: concluída
 - Issue: #560
 - Dependências: T007
 - Paralela: não
@@ -364,7 +364,7 @@ A evidência tem todos os campos do CA-007, a análise de gargalos e a confirma�
 
 Executado em 2026-12-14 ([evidências](./evidencias/T008.md)): `health` com 1, 3 e 5 VUs por 60 s na 2.12.1, p95 de 70,6 a 83,7 ms, p99 de 71,4 a 116,8 ms e 0% de erro, sem reinícios, OOM nem alerta. Código do p99, `P95_MS` e teto remoto entregue no PR.
 
-Pendente com o mantenedor: o cenário `products` (token de Mentorado) com `infra/testing/load/Invoke-ProductsLoad.ps1`, que cria e remove a conta sintética. Só então a T008 passa a `concluída` (CA-007 exige os dois cenários e a remoção da conta) e a #560 pode ser fechada.
+`products` executado pelo mantenedor em 2026-12-14 na 2.13.1 (1, 3 e 5 VUs, 60 s): p95 de 82,8 a 92,1 ms, p99 de 96,4 a 164,7 ms, 0% de erro, conta sintética removida. Análise de gargalos coletada de forma retroativa (Prometheus, Tempo e Loki): CPU até 11%, memória disponível acima de 65%, p95 de servidor de 17 a 22 ms, sem erro e sem gargalo até 5 VUs. Limitações (consultas `labon_http_*` do script sem dados, sem cAdvisor) na [evidência](./evidencias/T008.md).
 
 ## Log de execução
 
