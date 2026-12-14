@@ -414,6 +414,27 @@ function printSummary(report) {
   console.log(`Loki (labon-backend): ${JSON.stringify({ total: report.loki.linhas_total, erro: report.loki.linhas_erro, warn: report.loki.linhas_warn })}`);
 }
 
+// Esquema estrito para o JSON de evidencia: so numeros finitos, booleanos, null e strings curtas
+// de um alfabeto seguro. Qualquer outra coisa vinda das APIs vira null, para que nada alem de
+// agregados chegue ao disco (CodeQL js/http-to-file-access).
+const SAFE_STRING = /^[A-Za-z0-9 _.:,;%()!&?\-\/\[\]{}=~*|"'+<>\u00C0-\u00FF]{0,300}$/;
+const SAFE_KEY = /^[A-Za-z0-9 _.:()\-\u00C0-\u00FF]{1,64}$/;
+function toSafeEvidence(value, depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? Number(value.toFixed(4)) : null;
+  if (typeof value === 'boolean') return value === true;
+  if (typeof value === 'string') return SAFE_STRING.test(value) ? String(value) : null;
+  if (Array.isArray(value)) return value.slice(0, 200).map((item) => toSafeEvidence(item, depth + 1));
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (SAFE_KEY.test(key)) out[key] = toSafeEvidence(item, depth + 1);
+    }
+    return out;
+  }
+  return null;
+}
+
 let failed = false;
 try {
   const prometheus = await collectPrometheus();
@@ -437,7 +458,7 @@ try {
     tempo,
     loki,
   };
-  fs.writeFileSync(outFile('t008-gargalos.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(outFile('t008-gargalos.json'), `${JSON.stringify(toSafeEvidence(report), null, 2)}\n`, 'utf8');
   log('salvo t008-gargalos.json');
   printSummary(report);
 
