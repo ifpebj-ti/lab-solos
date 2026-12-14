@@ -35,7 +35,9 @@ import {
   readPageResourceBody,
   readDownloadBytes,
   reconcileFinishedBrowserRequest,
+  reconstructHarEntryFromPausedResponse,
   type BodyUnavailableReason,
+  type PausedBinaryResponseSnapshot,
   type CdpInFlightRequest,
   type CdpCacheResponseObservation,
   type CdpCacheSource,
@@ -53,6 +55,11 @@ import {
   summarizeCdpResourceTypes,
   summarizeCdpExtraInfo,
 } from './security-passive-capture-policy';
+import {
+  createCdpRequestLedger,
+  resolvePausedClaim,
+  type PausedResponseClaim,
+} from './security-passive-capture-correlation';
 
 type HarHeader = { name: string; value: string };
 type HarEntry = {
@@ -205,6 +212,8 @@ let capturedBinaryRequests = new WeakSet<Request>();
 let browserResponseRecordFailures = 0;
 let pausedResponseMessages = 0;
 let pausedResponseRecordFailures = 0;
+let pausedResponsesReconstructed = 0;
+let pausedResponseReconstructionFailures = 0;
 let cdpCacheObservations: CdpCacheResponseObservation[] = [];
 let cdpTimingObservations: CdpRequestTimingObservation[] = [];
 let cdpWire304Responses = 0;
@@ -245,6 +254,7 @@ type CdpFetchRequestPaused = {
   responseStatusText?: string;
   responseHeaders?: HarHeader[];
   resourceType?: string;
+  networkId?: string;
 };
 
 type CdpFetchBodyCapture = {
@@ -259,7 +269,21 @@ type BrowserResponseBodyCapture = {
 };
 
 const cdpBodies = new Map<string, Promise<CdpBodyCapture>[]>();
-const fetchBodies = new Map<string, Promise<CdpFetchBodyCapture>[]>();
+// Every binary response CDP pauses is recorded here. Playwright's `response`
+// event claims its record; a record nobody claims is rebuilt from the paused
+// event itself at the end of the test instead of silently vanishing.
+// The ledger ties each record to its own request through `networkId` and the
+// request lifecycle, so a response served from the cache never claims it.
+const pausedResponses = createCdpRequestLedger<CdpFetchBodyCapture>();
+type PausedClaim = Awaited<ReturnType<typeof claimPausedResponse>>;
+let pausedClaims = new WeakMap<Request, Promise<PausedClaim>>();
+const pausedAttributionCounts = {
+  paused: 0,
+  unpaused: 0,
+  unlinked: 0,
+  unmatched: 0,
+};
+const pausedOrphanLifecycles = new Map<string, number>();
 
 function trackCaptureOperation<T>(
   operation: Promise<T>,
@@ -318,35 +342,49 @@ function cdpRequestKey(url: string, method: string): string {
   return `${method.toUpperCase()}\u0000${url}`;
 }
 
-function enqueueFetchBody(
-  url: string,
-  method: string,
-  status: number,
-  body: Promise<CdpFetchBodyCapture>
-): void {
-  const key = cdpBodyKey(url, method, status);
-  const queue = fetchBodies.get(key) ?? [];
-  queue.push(body);
-  fetchBodies.set(key, queue);
+function claimPausedResponse(
+  response: BrowserResponse,
+  request: Request
+): Promise<
+  Exclude<PausedResponseClaim<CdpFetchBodyCapture>, { kind: 'pending' }>
+> {
+  // One Playwright request owns at most one claim, however many code paths ask.
+  const known = pausedClaims.get(request);
+  if (known) return known;
+  const claim = resolvePausedClaim(
+    pausedResponses,
+    {
+      url: response.url(),
+      method: request.method(),
+      status: response.status(),
+      startTimeMs: request.timing().startTime,
+    },
+    cdpActivitySignal
+  ).then((result) => {
+    pausedAttributionCounts[
+      result.kind === 'unmatched' ? 'unmatched' : result.kind
+    ] += 1;
+    return result;
+  });
+  pausedClaims.set(request, claim);
+  return claim;
 }
 
 async function takeFetchBody(
-  url: string,
-  method: string,
-  status: number
+  response: BrowserResponse,
+  request: Request
 ): Promise<CdpFetchBodyCapture | undefined> {
-  const key = cdpBodyKey(url, method, status);
-  const queue = fetchBodies.get(key);
-  const body = queue?.shift();
-  if (queue && queue.length === 0) fetchBodies.delete(key);
-  return body;
+  const claim = await claimPausedResponse(response, request);
+  return claim.kind === 'paused' || claim.kind === 'unlinked'
+    ? claim.record.capture
+    : undefined;
 }
 
-function discardFetchBody(url: string, method: string, status: number): void {
-  const key = cdpBodyKey(url, method, status);
-  const queue = fetchBodies.get(key);
-  queue?.shift();
-  if (queue && queue.length === 0) fetchBodies.delete(key);
+async function discardFetchBody(
+  response: BrowserResponse,
+  request: Request
+): Promise<void> {
+  await claimPausedResponse(response, request);
 }
 
 function captureCdpBody(
@@ -488,6 +526,27 @@ async function readPausedResponseBody(
   }
 }
 
+function pausedResponseSnapshot(
+  event: CdpFetchRequestPaused,
+  responseHeaders: HarHeader[],
+  binary: boolean,
+  startTimeMs: number | undefined
+): PausedBinaryResponseSnapshot {
+  return {
+    url: event.request.url,
+    method: event.request.method,
+    status: event.responseStatusCode ?? 0,
+    statusText: event.responseStatusText ?? '',
+    requestHeaders: event.request.headers,
+    responseHeaders,
+    ...(event.request.postData !== undefined
+      ? { postData: event.request.postData }
+      : {}),
+    binary,
+    startTimeMs,
+  };
+}
+
 async function attachCdpCapture(
   context: BrowserContext,
   page: Page
@@ -529,10 +588,28 @@ async function attachCdpCapture(
       frameId?: string;
       request: { url: string; method: string };
       type?: string;
+      timestamp?: number;
       wallTime?: number;
       redirectHasExtraInfo?: boolean;
-      redirectResponse?: unknown;
+      redirectResponse?: {
+        status: number;
+        timing?: { requestTime?: number };
+        fromDiskCache?: boolean;
+        fromServiceWorker?: boolean;
+        fromPrefetchCache?: boolean;
+        fromEarlyHints?: boolean;
+      };
     }) => {
+      if (isAllowedOrigin(event.request.url)) {
+        pausedResponses.requestWillBeSent({
+          requestId: event.requestId,
+          url: event.request.url,
+          method: event.request.method,
+          timestamp: event.timestamp,
+          wallTime: event.wallTime,
+          redirectResponse: event.redirectResponse,
+        });
+      }
       cdpActivitySignal.notify();
       const previousRequest = requests.get(event.requestId);
       const redirected =
@@ -612,10 +689,24 @@ async function attachCdpCapture(
         fromServiceWorker?: boolean;
         fromPrefetchCache?: boolean;
         fromEarlyHints?: boolean;
+        timing?: { requestTime?: number };
       };
       type?: string;
       hasExtraInfo?: boolean;
     }) => {
+      if (isAllowedOrigin(event.response.url)) {
+        pausedResponses.responseReceived({
+          requestId: event.requestId,
+          status: event.response.status,
+          requestTime: event.response.timing?.requestTime,
+          cache: {
+            fromDiskCache: event.response.fromDiskCache,
+            fromServiceWorker: event.response.fromServiceWorker,
+            fromPrefetchCache: event.response.fromPrefetchCache,
+            fromEarlyHints: event.response.fromEarlyHints,
+          },
+        });
+      }
       cdpActivitySignal.notify();
       if (
         cdpInFlightSameOriginRequests.has(event.requestId) &&
@@ -696,6 +787,7 @@ async function attachCdpCapture(
   session.on(
     'Network.requestServedFromCache',
     (event: { requestId: string }) => {
+      pausedResponses.requestServedFromCache(event.requestId);
       cdpActivitySignal.notify();
       const response = responses.get(event.requestId);
       if (response) {
@@ -729,6 +821,7 @@ async function attachCdpCapture(
   session.on(
     'Network.loadingFinished',
     (event: { requestId: string; encodedDataLength: number }) => {
+      pausedResponses.loadingFinished(event.requestId);
       cdpActivitySignal.notify();
       cdpInFlightSameOriginRequests.delete(event.requestId);
       const response = responses.get(event.requestId);
@@ -753,6 +846,7 @@ async function attachCdpCapture(
     }
   );
   session.on('Network.loadingFailed', (event: { requestId: string }) => {
+    pausedResponses.loadingFailed(event.requestId);
     cdpActivitySignal.notify();
     cdpInFlightSameOriginRequests.delete(event.requestId);
     const response = responses.get(event.requestId);
@@ -771,6 +865,17 @@ async function attachCdpCapture(
         responseHeaders,
         event.resourceType?.toLowerCase() ?? ''
       ) === 'binary_media';
+    const startTimeMs = requests.get(event.networkId ?? '')?.timingObservation
+      .wallTimeMs;
+    if (isAllowedOrigin(event.request.url) && !isBinaryResponse) {
+      // Non-binary responses are not read here; the snapshot only lets the end
+      // of the test notice a response that Playwright never finished reporting.
+      pausedResponses.pause(
+        event.networkId,
+        pausedResponseSnapshot(event, responseHeaders, false, startTimeMs),
+        Promise.resolve({})
+      );
+    }
     if (!isAllowedOrigin(event.request.url) || !isBinaryResponse) {
       trackCaptureOperation(
         session
@@ -806,10 +911,9 @@ async function attachCdpCapture(
         }
       })()
     );
-    enqueueFetchBody(
-      event.request.url,
-      event.request.method,
-      event.responseStatusCode ?? 0,
+    pausedResponses.pause(
+      event.networkId,
+      pausedResponseSnapshot(event, responseHeaders, true, startTimeMs),
       capture
     );
   });
@@ -991,11 +1095,7 @@ function captureBinaryResponse(response: BrowserResponse): void {
   browserResponseEventCaptureStates.push(captureState);
   trackCaptureOperation(
     (async () => {
-      const fetchBody = await takeFetchBody(
-        response.url(),
-        request.method(),
-        response.status()
-      );
+      const fetchBody = await takeFetchBody(response, request);
       const bodyCapture = fetchBody?.body
         ? { attempted: true, body: fetchBody.body, fromFetch: true }
         : await captureBrowserResponseBody(response);
@@ -1064,11 +1164,7 @@ async function recoverResponseBody(
     };
   }
 
-  const fetchBody = await takeFetchBody(
-    response.url(),
-    request.method(),
-    response.status()
-  );
+  const fetchBody = await takeFetchBody(response, request);
   if (fetchBody?.body !== undefined) {
     return {
       body: fetchBody.body,
@@ -1131,7 +1227,7 @@ async function readResponseBody(
     const body = responseBodyCapture?.body ?? (await response.body());
     const fetchBodyRecovered = responseBodyCapture?.fromFetch === true;
     if (!fetchBodyRecovered) {
-      discardFetchBody(response.url(), request.method(), response.status());
+      await discardFetchBody(response, request);
     }
     discardCdpBody(response.url(), request.method(), response.status());
     return {
@@ -1524,12 +1620,122 @@ async function writeCapture(
   );
 }
 
+type PendingBrowserRequest = { url: string; method: string };
+
+function claimPendingRequest(
+  pending: PendingBrowserRequest[],
+  url: string,
+  method: string
+): boolean {
+  const index = pending.findIndex(
+    (request) =>
+      request.url === url &&
+      request.method.toUpperCase() === method.toUpperCase()
+  );
+  if (index < 0) return false;
+  pending.splice(index, 1);
+  return true;
+}
+
+function recordPausedOrphanLifecycle(
+  record: ReturnType<typeof pausedResponses.unconsumed>[number]
+): void {
+  const lifecycle = pausedResponses.lifecycleOf(record);
+  const label = [
+    record.snapshot.binary === false ? 'text' : 'binary',
+    lifecycle.linked ? lifecycle.outcome : 'unlinked',
+    lifecycle.servedFromCache || lifecycle.fromDiskCache ? 'cache' : 'network',
+  ].join(':');
+  pausedOrphanLifecycles.set(
+    label,
+    (pausedOrphanLifecycles.get(label) ?? 0) + 1
+  );
+}
+
+async function readUnreportedResponseBody(
+  record: ReturnType<typeof pausedResponses.unconsumed>[number]
+): Promise<{ body: Buffer | undefined; allowEmptyBody: boolean }> {
+  const { url, method, status, responseHeaders, binary } = record.snapshot;
+  try {
+    if (binary !== false)
+      return { body: (await record.capture).body, allowEmptyBody: false };
+    const reason = classifyUnavailableBody(method, status, responseHeaders);
+    const cdpBody = await takeCdpBody(url, method, status);
+    const bodyless = reason === 'no_body_status' || reason === 'zero_length';
+    return {
+      body: cdpBody?.body ?? (bodyless ? Buffer.alloc(0) : undefined),
+      allowEmptyBody: bodyless,
+    };
+  } catch {
+    return { body: undefined, allowEmptyBody: false };
+  }
+}
+
+/**
+ * Rebuilds the HAR entry of every paused response that Playwright never
+ * reported. Binary responses are rebuilt whenever no `response` event claimed
+ * them. Other responses are only rebuilt while Playwright still shows the same
+ * request as neither finished nor failed, so ordinary uncaptured traffic is
+ * never turned into an entry. An entry is only returned when it is complete and
+ * valid; otherwise the response is counted as a failure so the capture is
+ * marked incomplete and the reconciliation policy stays untouched.
+ */
+async function reconstructUnreportedPausedResponses(
+  pendingRequests: PendingBrowserRequest[]
+): Promise<{
+  results: HarCaptureResult[];
+  failures: number;
+}> {
+  const results: HarCaptureResult[] = [];
+  const pending = [...pendingRequests];
+  let failures = 0;
+  for (const record of pausedResponses.unconsumed()) {
+    const { url, method, status, binary } = record.snapshot;
+    recordPausedOrphanLifecycle(record);
+    if (binary === false && !claimPendingRequest(pending, url, method)) {
+      continue;
+    }
+    const { body, allowEmptyBody } = await readUnreportedResponseBody(record);
+    const reconstruction = reconstructHarEntryFromPausedResponse(
+      record.snapshot,
+      body,
+      allowedOrigin,
+      { allowEmptyBody }
+    );
+    if (!reconstruction.ok) {
+      failures += 1;
+      continue;
+    }
+    results.push({
+      entry: reconstruction.entry,
+      cacheCorrelationKey: cdpBodyKey(url, method, status),
+      timingCorrelationKey: cdpRequestKey(url, method),
+      browserRequestStartTimeMs: reconstruction.startTimeMs,
+      browserRequestRedirected: false,
+      bodyUnavailable: false,
+      bodyFailure: false,
+      ...(binary === false
+        ? { cdpBodyRecovered: true }
+        : { fetchBodyRecovered: true }),
+    });
+  }
+  return { results, failures };
+}
+
 export const test = base.extend({
   page: async ({ page, context }, provide) => {
     downloadBodies.clear();
     downloadBodyWaiters.clear();
     cdpBodies.clear();
-    fetchBodies.clear();
+    pausedResponses.clear();
+    pausedClaims = new WeakMap();
+    pausedAttributionCounts.paused = 0;
+    pausedAttributionCounts.unpaused = 0;
+    pausedAttributionCounts.unlinked = 0;
+    pausedAttributionCounts.unmatched = 0;
+    pausedOrphanLifecycles.clear();
+    pausedResponsesReconstructed = 0;
+    pausedResponseReconstructionFailures = 0;
     cdpActivitySignal = createCdpActivitySignal();
     cdpInFlightSameOriginRequests = new Map();
     pendingCaptureOperations = new Set();
@@ -1696,6 +1902,46 @@ export const test = base.extend({
       void record.catch(() => undefined);
     };
 
+    // Redacted per-route diagnostics for the passive-capture investigation (#577).
+    const requestOutcomes = new Map<
+      Request,
+      { route: string; outcome: string; type: string; status?: number }
+    >();
+    const routeOf = (request: Request) => {
+      const pathname = new URL(request.url()).pathname;
+      return createHash('sha256')
+        .update(`${request.method().toUpperCase()}\u0000${pathname}`)
+        .digest('hex')
+        .slice(0, 10);
+    };
+    const trackRequestStarted = (request: Request) => {
+      if (!isAllowedOrigin(request.url())) return;
+      requestOutcomes.set(request, {
+        route: routeOf(request),
+        outcome: 'pending',
+        type: request.resourceType(),
+      });
+    };
+    const trackResponseReceived = (response: BrowserResponse) => {
+      const known = requestOutcomes.get(response.request());
+      if (known) known.status = response.status();
+    };
+    const trackRequestFailed = (request: Request) => {
+      const known = requestOutcomes.get(request);
+      if (!known) return;
+      const errorText = request.failure()?.errorText ?? '';
+      known.outcome = /^net::ERR_[A-Z_]+$/.test(errorText)
+        ? errorText
+        : 'failed_other';
+    };
+    const trackRequestFinished = (request: Request) => {
+      const known = requestOutcomes.get(request);
+      if (known) known.outcome = 'finished';
+    };
+    context.on('request', trackRequestStarted);
+    context.on('response', trackResponseReceived);
+    context.on('requestfailed', trackRequestFailed);
+    context.on('requestfinished', trackRequestFinished);
     context.on('requestfinished', captureFinishedRequest);
     context.on('response', captureResponseBeforeFinished);
     try {
@@ -1723,6 +1969,10 @@ export const test = base.extend({
         }
         context.off('requestfinished', captureFinishedRequest);
         context.off('response', captureResponseBeforeFinished);
+        context.off('request', trackRequestStarted);
+        context.off('response', trackResponseReceived);
+        context.off('requestfailed', trackRequestFailed);
+        context.off('requestfinished', trackRequestFinished);
         observedMessages += browserResponseEventMessages;
         const settledBrowserCaptureStates =
           browserResponseEventCaptureStates.filter((state) => state.settled);
@@ -1750,6 +2000,29 @@ export const test = base.extend({
         }
         for (const captured of settledBrowserCaptures) {
           recordCapturedResult(captured);
+        }
+        // CDP paused and released these binary responses, but Playwright never
+        // emitted their `response` event. Rebuild them from the paused event
+        // when the drain finished; otherwise the capture is already incomplete.
+        if (cdpDrainComplete) {
+          const reconstructed = await reconstructUnreportedPausedResponses(
+            [...requestOutcomes.entries()]
+              .filter(([, { outcome }]) => outcome === 'pending')
+              .map(([request]) => ({
+                url: request.url(),
+                method: request.method(),
+              }))
+          );
+          for (const captured of reconstructed.results) {
+            observedMessages += 1;
+            pausedResponsesReconstructed += 1;
+            recordCapturedResult(captured);
+          }
+          if (reconstructed.failures > 0) {
+            pausedResponseReconstructionFailures += reconstructed.failures;
+            captureError = true;
+            failedMessages += reconstructed.failures;
+          }
         }
         const cacheSources = correlateCdpCacheSources(
           capturedResults.map((captured) => captured.cacheCorrelationKey ?? ''),
@@ -2047,6 +2320,23 @@ export const test = base.extend({
           `body_unavailable_total=${bodyUnavailable}`,
           `body_classes=${JSON.stringify(bodyUnavailableClasses)}`,
           `request_timing_missing=${browserStartTimeNormalization.requestTimingMissing}`,
+          `unfinished_same_origin_requests=${JSON.stringify(
+            [...requestOutcomes.values()].filter(
+              ({ outcome }) => outcome !== 'finished'
+            )
+          )}`,
+          `retained_routes=${JSON.stringify(
+            retainedEntries.reduce<Record<string, number>>((counts, entry) => {
+              const route = createHash('sha256')
+                .update(
+                  `${entry.request.method.toUpperCase()}\u0000${new URL(entry.request.url).pathname}`
+                )
+                .digest('hex')
+                .slice(0, 10);
+              counts[route] = (counts[route] ?? 0) + 1;
+              return counts;
+            }, {})
+          )}`,
           `cdp_response_sources=${JSON.stringify(cdpResponseSourceCounts)}`,
           `cdp_cache_sources=${JSON.stringify(cacheSourceCounts)}`,
           `body_unavailable_by_cache_source=${JSON.stringify(bodyUnavailableByCacheSource)}`,
@@ -2079,6 +2369,10 @@ export const test = base.extend({
           `response_record_failures=${browserResponseRecordFailures}`,
           `paused_binary_responses=${pausedResponseMessages}`,
           `paused_response_record_failures=${pausedResponseRecordFailures}`,
+          `paused_attribution=${JSON.stringify(pausedAttributionCounts)}`,
+          `paused_orphan_lifecycles=${JSON.stringify(Object.fromEntries(pausedOrphanLifecycles))}`,
+          `paused_responses_reconstructed=${pausedResponsesReconstructed}`,
+          `paused_response_reconstruction_failures=${pausedResponseReconstructionFailures}`,
           `fetch_continuations=${fetchContinuationCount}`,
           `pending_capture_operations=${pendingCaptureOperations.size}`,
           `inflight_same_origin_requests=${cdpInFlightSameOriginRequests.size}`,
@@ -2111,7 +2405,7 @@ export const test = base.extend({
         cdpCacheObservations = [];
         cdpTimingObservations = [];
         cdpBodies.clear();
-        fetchBodies.clear();
+        pausedResponses.clear();
         downloadBodies.clear();
         downloadBodyWaiters.clear();
         pendingCaptureOperations.clear();
