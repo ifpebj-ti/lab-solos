@@ -1,6 +1,6 @@
 # Infraestrutura OCI do LabOn
 
-Este diretório cria um compartimento dedicado, rede pública, regras mínimas de firewall e uma VM ARM para o LabOn. A operação da aplicação usa o `docker-compose-prod.yml`; o guia canônico de configuração, diagnóstico e backup fica na [Wiki](https://github.com/ifpebj-ti/lab-solos/wiki/Guia-de-Execução-e-Configuração-com-Docker-e-Docker-Compose).
+Este diretório descreve o compartimento dedicado, a rede pública, as regras mínimas de firewall e a VM ARM do LabOn. O Terraform foi reconciliado com o ambiente publicado em 2026-12-14 (#579): os recursos existentes são importados no estado, não recriados. Veja a seção "Divergência entre o Terraform e o host publicado". A operação da aplicação usa o `docker-compose-prod.yml`; o guia canônico de configuração, diagnóstico e backup fica na [Wiki](https://github.com/ifpebj-ti/lab-solos/wiki/Guia-de-Execução-e-Configuração-com-Docker-e-Docker-Compose).
 
 Referência de infraestrutura: `790ee6bd8a1a32ff7e5519d591b73931f537657b` · 2026-09-22. Revisão operacional T028: 2026-10-13.
 
@@ -15,17 +15,39 @@ Configuração padrão:
 - volume de boot de 50 GB;
 - portas públicas 80/443 e SSH restrito ao `admin_cidr`.
 
-O estado Terraform, planos e `terraform.tfvars` são locais e não devem ser versionados.
+O estado Terraform, planos e `terraform.tfvars` são locais e não devem ser versionados. Não há backend remoto: mantenha o estado fora do repositório (por exemplo em `~/.labon/oci.tfstate`) e guarde-o com a mesma proteção de uma credencial, pois ele contém OCIDs e metadados da instância.
+
+Ambiente novo (nenhum recurso existe):
 
 ```powershell
 $env:TF_VAR_tenancy_ocid = "ocid1.tenancy.oc1..substitua"
 $env:TF_VAR_admin_cidr = "203.0.113.10/32"
 terraform -chdir=infra/oci init
-terraform -chdir=infra/oci plan -out=labon.tfplan
-terraform -chdir=infra/oci apply labon.tfplan
+terraform -chdir=infra/oci plan -state=$HOME/.labon/oci.tfstate -out=$HOME/.labon/labon.tfplan
+terraform -chdir=infra/oci apply -state=$HOME/.labon/oci.tfstate $HOME/.labon/labon.tfplan
 ```
 
 Após o `apply`, use o output `dns_record` para preparar o DNS. Não registre valores de tenancy, chaves ou credenciais em evidências.
+
+### Ambiente publicado: importar em vez de criar
+
+Quem opera a produção ainda não tem estado se nunca importou os recursos. Faça isso uma vez, com os mesmos `-state` e variáveis do `plan`. Os OCIDs vêm da console ou de `oci network ... list`; não os grave no repositório, em issues ou em PRs.
+
+```bash
+S="-state=$HOME/.labon/oci.tfstate"
+terraform -chdir=infra/oci import $S oci_identity_compartment.labon  <ocid-do-compartimento>
+terraform -chdir=infra/oci import $S oci_core_vcn.labon              <ocid-da-vcn>
+terraform -chdir=infra/oci import $S oci_core_internet_gateway.labon <ocid-do-gateway>
+terraform -chdir=infra/oci import $S oci_core_route_table.public     <ocid-da-labon-public-routes>
+terraform -chdir=infra/oci import $S oci_core_security_list.public   <ocid-da-labon-public-security-list>
+terraform -chdir=infra/oci import $S oci_core_subnet.public          <ocid-da-labon-public-subnet>
+terraform -chdir=infra/oci import $S oci_core_instance.labon         <ocid-da-labon-recovery-20261014>
+terraform -chdir=infra/oci plan -state=$HOME/.labon/oci.tfstate
+```
+
+Defina `TF_VAR_admin_cidr` com o `/32` que a regra SSH do operador tem hoje na `labon-public-security-list` (leia na console ou com `oci network security-list get`) e `TF_VAR_ssh_public_key_path` com um arquivo de chave pública existente (só é lido para montar o `metadata`, ignorado pelo plano). O resultado esperado é `No changes`. Qualquer `-/+`, `must be replaced` ou `forces replacement` significa que o código divergiu do ambiente: não aplique, corrija o código ou o estado.
+
+`terraform apply` não liga nem desliga a VM e não toca nas agendas do Resource Scheduler.
 
 ## Pré-requisitos da aplicação
 
@@ -138,6 +160,20 @@ O argumento deve ser uma versão SemVer existente no GHCR. O script usa o `.env`
 
 O health check do script, nesta referência, envia `Host: labon.nmvr.me`. Portanto, uma instalação com outro `APP_DOMAIN` precisa ser conferida antes de depender do deploy automático; alterar esse comportamento exige uma mudança separada no script, fora deste README. O endpoint retorna um sinal HTTP simples e não comprova a integridade dos dados nem a entrega de e-mail.
 
+### Sincronização de `infra/observability` e `infra/management`
+
+Antes de recriar os serviços, o `deploy-release.sh` baixa o arquivo da tag implantada (`https://github.com/<repositório>/archive/refs/tags/<versão>.tar.gz`) e sincroniza só `infra/observability` e `infra/management` em `/opt/labon/infra/`:
+
+1. o conteúdo atual dessas pastas vai para `/opt/labon/.infra-backups/<UTC>-<versão>/` (modo 0700; guarda as últimas 5 cópias, ajustável por `LABON_INFRA_BACKUPS_KEEP`);
+2. os arquivos da tag são copiados por cima, mantendo as permissões da tag;
+3. nenhum `.env` é sobrescrito, arquivos que só existem no host são mantidos e nada que a tag removeu é apagado;
+4. o Compose é validado de novo com os arquivos sincronizados; se a validação falhar, o backup é restaurado e o deploy termina antes de tocar nos contêineres;
+5. se a imagem nova falhar no health check, o rollback também restaura os arquivos do backup.
+
+Uma pasta ausente da tag (releases antigas) é ignorada e a do host fica como está. Falha de download ou de extração cancela o deploy sem alterar contêineres nem arquivos. Para um deploy de emergência sem acesso ao GitHub, use `LABON_SYNC_INFRA=0 bash ./infra/oci/scripts/deploy-release.sh <versão>`.
+
+A sincronização só substitui arquivos. Ela não recria os serviços do overlay de observabilidade nem os de gerenciamento: depois de uma release que muda esses Compose, aplique-os com `docker compose` (os três `--env-file` e os três `-f`) numa janela combinada. `infra/oci` (scripts e unidades systemd) não é sincronizado, porque o script em execução não pode se sobrescrever: a versão nova do `deploy-release.sh` precisa ser copiada para `/opt/labon/infra/oci/scripts/` uma única vez; as releases seguintes passam a sincronizar as duas pastas sozinhas.
+
 ## Diagnóstico do atualizador
 
 ```bash
@@ -203,32 +239,56 @@ Uma instalação criada por `EnsureCreated` precisa seguir o procedimento de mig
 
 ## Divergência entre o Terraform e o host publicado
 
-Conferido em 2026-12-13, na T007 de `operacao-e-observabilidade-da-vm`. Reconciliar o Terraform fica para uma issue futura.
+Reconciliado em 2026-12-14 (#579), a partir da conferência de 2026-12-13 (T007 de `operacao-e-observabilidade-da-vm`). O estado é local, fora do repositório; o `terraform plan` contra a produção resultou em `No changes`.
 
-| Item | Terraform (`main.tf`) | Host publicado |
-|---|---|---|
-| Instância | `labon-prod`, criada pelo `apply` | `labon-recovery-20261014`, criada fora do Terraform na recuperação de 2026-10-14 |
-| SSH na `labon-public-security-list` | Uma regra para `admin_cidr` | Regra para o IP do operador e regra extra para `10.42.1.156/32` (*SSH to production via recovery bastion*) |
-| 80/443 TCP e 443 UDP | Abertas para `0.0.0.0/0` | Iguais |
-| Bastion gerenciado | Não existe | Não existe |
-| `/opt/labon/infra/*` | Não gerenciado | Copiado manualmente; o atualizador só troca imagens |
+| Recurso | Situação |
+|---|---|
+| Compartimento `labon-prod`, VCN `labon-vcn`, `labon-internet-gateway`, `labon-public-routes`, `labon-public-subnet`, `labon-public-security-list` | Importados; sem diferença |
+| Instância `labon-recovery-20261014` | Importada (`instance_name`); sem diferença |
+| SSH na `labon-public-security-list` | Uma regra para `admin_cidr`; a regra para `10.42.1.156/32` foi removida (veja abaixo) |
+| 80/443 TCP e 443 UDP | Abertas para `0.0.0.0/0`, no código e no ambiente |
+| Bastion gerenciado | Não existe; não adotado (veja abaixo) |
+| `/opt/labon/infra/observability` e `/opt/labon/infra/management` | Sincronizados pelo atualizador a partir da release; ver "Sincronização" |
+| `/opt/labon/infra/oci` | Copiado manualmente; o atualizador não o sincroniza |
 
-O `deploy-release.sh` não copia `infra/observability` nem `infra/management` para o host. Para mudar esses arquivos, siga estes passos:
+A VM `labon-prod` do código antigo deixou de existir: o `main.tf` descreve a instância de recuperação, que é a que atende o domínio.
 
-1. Faça backup de `/opt/labon/infra`.
-2. Copie as pastas da tag da release (por exemplo, `git archive <tag> infra/observability infra/management`).
-3. Preserve os `.env` existentes.
-4. Rode o `docker compose` com os três `--env-file` e os três `-f`.
+### Atributos ignorados no plano
 
-O atualizador recria só `db frontend backend proxy` e não usa `--remove-orphans`, então o Portainer, que fica num overlay próprio, é preservado.
+`lifecycle.ignore_changes` da instância cobre três atributos. `source_details` e `metadata` forçariam a recriação da VM de produção se o código tentasse impor um valor; `defined_tags` geraria uma diferença permanente.
 
-Quando o IP do operador mudar, a liberação de SSH é feita assim:
+| Atributo | Motivo |
+|---|---|
+| `source_details` | A VM foi recriada a partir de um volume de boot (`source_type = "bootVolume"`) na recuperação de 2026-10-14. O bloco no código só descreve como criar uma VM nova por imagem Ubuntu 24.04 e não vale para a existente. |
+| `metadata` | O host de recuperação não tem `user_data` e as chaves SSH autorizadas vivem no metadata do host; o cloud-init só roda no primeiro boot e diferenças de quebra de linha recriariam a VM. |
+| `defined_tags` | As tags `Oracle-Tags` (`CreatedBy`, `CreatedOn`) são aplicadas pela plataforma. |
 
-1. Guarde uma cópia da security list.
-2. Inclua uma regra `/32` temporária.
-3. Restaure a lista ao final.
+Para coincidir com o ambiente, `freeform_tags` ficou fora do código (a instância não tem tags livres), o nome e o hostname vêm de `instance_name` e o código não define mais a política nem as agendas abaixo.
 
-Não amplie a origem para `0.0.0.0/0`.
+### Fora do Terraform
+
+- **OCI Resource Scheduler.** As agendas `labon-stop-2300` (`STOP_RESOURCE`, `0 2 * * *`, 02:00 UTC, 23:00 em São Paulo) e `labon-start-0700` (`START_RESOURCE`, `0 10 * * *`, 10:00 UTC, 07:00 em São Paulo) desligam e ligam a VM todos os dias, e a política `labon-resource-scheduler` (na tenancy) autoriza só essas duas agendas a agir sobre a instância. Elas existem no ambiente, são intencionais e ficam sem gestão do Terraform; o `scheduling.tf` antigo foi removido porque um `apply` tentaria criá-las de novo. A VM fica fora do ar entre 02:00 e 10:00 UTC: confira isso antes de diagnosticar "indisponibilidade" nesse intervalo, e não ligue ou desligue a VM à mão sem avisar quem opera as agendas.
+- Tabela de rotas `labon-original-isolated-20261014` (vazia, sem sub-rede associada), a tabela de rotas, a security list e as opções DHCP padrão da VCN, o volume de boot e a VNIC da instância: criados pela plataforma ou pela recuperação, sem alteração planejada.
+
+### Decisão sobre a regra `10.42.1.156/32`
+
+Removida pelo Terraform, em alteração in-place da security list (a lista não foi recriada). Evidência colhida com consultas da OCI em 2026-12-14:
+
+- `10.42.1.156` é o IP privado primário da VNIC da própria `labon-recovery-20261014`, a única VNIC anexada na VCN. A regra liberava SSH do host para ele mesmo; tráfego de uma VM para o próprio IP não passa pela security list.
+- Não há nenhuma outra instância no compartimento, nenhuma outra sub-rede e nenhum outro IP privado na `labon-public-subnet`.
+- Não existe Bastion OCI no compartimento, apesar da descrição "SSH to production via recovery bastion".
+
+Ou seja: sem uso comprovado, sem dono e com superfície de acesso maior. A conferência da lista depois da mudança mostra só 80/443 TCP, 443 UDP e o SSH do operador.
+
+### Acesso SSH do operador
+
+A regra do operador é a única de SSH e é modelada por `admin_cidr`, sempre um `/32` (ou outro CIDR curto), nunca `0.0.0.0/0`. Quando o IP mudar:
+
+1. leia o `admin_cidr` atual no estado e defina o novo em `TF_VAR_admin_cidr`;
+2. rode `terraform plan`: deve haver uma única alteração in-place da `labon-public-security-list` (trocar a origem da regra 22) e nada na instância;
+3. salve o plano em arquivo, revise-o e aplique esse arquivo.
+
+Não edite a security list à mão nem acrescente regras temporárias fora do Terraform: o próximo `plan` as removeria. Para um acesso curto de outra origem, troque `admin_cidr`, aplique e volte ao valor anterior no fim. Um Bastion gerenciado da OCI foi avaliado e fica adiado: exige criar o recurso e sessões com validade, e o acesso atual por `/32` já é estável e revisável em PR.
 
 ## Limpeza
 
