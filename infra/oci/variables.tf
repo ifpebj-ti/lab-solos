@@ -37,6 +37,12 @@ variable "ssh_public_key_path" {
   default     = "~/.ssh/labon_oci_ed25519.pub"
 }
 
+variable "instance_name" {
+  description = "Nome e hostname da VM de produção. O valor padrão é o da instância de recuperação de 2026-10-14, importada no estado."
+  type        = string
+  default     = "labon-recovery-20261014"
+}
+
 variable "instance_shape" {
   description = "Shape flexível escolhida para o LabOn."
   type        = string
@@ -62,7 +68,7 @@ variable "boot_volume_size_gbs" {
 }
 
 variable "app_domain" {
-  description = "Domínio público do aplicativo."
+  description = "Domínio público do aplicativo, informado no output app_domain."
   type        = string
   default     = "labon.nmvr.me"
 }

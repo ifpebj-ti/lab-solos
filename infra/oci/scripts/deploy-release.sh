@@ -74,6 +74,104 @@ wait_until_healthy() {
   return 1
 }
 
+# --- infra sync begin ---
+# Sincroniza infra/observability e infra/management a partir da tag implantada.
+# Os arquivos .env existentes nunca são sobrescritos, o conteúdo atual vai para
+# um backup antes da cópia e nada que a release removeu é apagado do host.
+repository="${LABON_GITHUB_REPOSITORY:-ifpebj-ti/lab-solos}"
+infra_sync_enabled="${LABON_SYNC_INFRA:-1}"
+infra_dirs=(observability management)
+infra_backup_root="${LABON_INFRA_BACKUP_DIR:-${deploy_dir}/.infra-backups}"
+infra_backups_keep="${LABON_INFRA_BACKUPS_KEEP:-5}"
+infra_backup_dir=""
+
+infra_archive_url() {
+  printf '%s' "${LABON_INFRA_ARCHIVE_URL:-https://github.com/${repository}/archive/refs/tags/${target_version}.tar.gz}"
+}
+
+restore_infra_backup() {
+  local name
+  [[ -n "$infra_backup_dir" && -d "$infra_backup_dir" ]] || return 0
+  for name in "${infra_dirs[@]}"; do
+    [[ -d "${infra_backup_dir}/${name}" ]] || continue
+    mkdir -p "${deploy_dir}/infra/${name}"
+    cp -a "${infra_backup_dir}/${name}/." "${deploy_dir}/infra/${name}/"
+  done
+}
+
+prune_infra_backups() {
+  local keep="$infra_backups_keep"
+  local entries=()
+  local index
+  [[ "$keep" =~ ^[0-9]+$ ]] && (( keep >= 1 )) || keep=5
+  [[ -d "$infra_backup_root" ]] || return 0
+  mapfile -t entries < <(find "$infra_backup_root" -mindepth 1 -maxdepth 1 -type d | sort)
+  for (( index = 0; index < ${#entries[@]} - keep; index++ )); do
+    rm -rf -- "${entries[$index]}"
+  done
+}
+
+apply_infra_release() {
+  local staging="$1"
+  local archive="${staging}/release.tar.gz"
+  local extracted="${staging}/extracted"
+  local name
+  local patterns=()
+  local present=()
+
+  mkdir -p "$extracted"
+  curl --fail --silent --show-error --location --retry 3 \
+    --output "$archive" "$(infra_archive_url)" || return 1
+  tar -tzf "$archive" > "${staging}/members.txt" || return 1
+
+  for name in "${infra_dirs[@]}"; do
+    if grep -q -E "^[^/]+/infra/${name}/" "${staging}/members.txt"; then
+      present+=("$name")
+      patterns+=("*/infra/${name}/*")
+    else
+      log "A release ${target_version} não traz infra/${name}; o diretório do host fica como está"
+    fi
+  done
+  (( ${#present[@]} > 0 )) || return 0
+
+  tar -xzf "$archive" --same-permissions --no-same-owner --strip-components=1 \
+    -C "$extracted" --wildcards "${patterns[@]}" || return 1
+  # O .env é local de cada host: o que veio na release nunca substitui o existente.
+  find "$extracted" -name .env -type f -delete
+
+  infra_backup_dir="${infra_backup_root}/$(date -u +%Y%m%dT%H%M%SZ)-${target_version}"
+  (umask 077 && mkdir -p "$infra_backup_dir") || return 1
+  for name in "${present[@]}"; do
+    if [[ -d "${deploy_dir}/infra/${name}" ]]; then
+      cp -a "${deploy_dir}/infra/${name}" "${infra_backup_dir}/" || return 1
+    fi
+  done
+
+  for name in "${present[@]}"; do
+    if ! { mkdir -p "${deploy_dir}/infra/${name}" \
+      && cp -a "${extracted}/infra/${name}/." "${deploy_dir}/infra/${name}/"; }; then
+      restore_infra_backup
+      return 1
+    fi
+  done
+  prune_infra_backups
+  log "infra/observability e infra/management sincronizadas com a tag ${target_version}; backup em ${infra_backup_dir}"
+}
+
+sync_infra() {
+  local staging
+  local status=0
+  if [[ "$infra_sync_enabled" != "1" ]]; then
+    log "Sincronização de infra desativada (LABON_SYNC_INFRA=${infra_sync_enabled})"
+    return 0
+  fi
+  staging="$(mktemp -d "${deploy_dir}/.infra-sync.XXXXXX")" || return 1
+  apply_infra_release "$staging" || status=$?
+  rm -rf -- "$staging"
+  return "$status"
+}
+# --- infra sync end ---
+
 [[ -f "$compose_file" ]] || fail "Compose não encontrado: ${compose_file}"
 [[ -f "$env_file" ]] || fail "Arquivo de ambiente não encontrado: ${env_file}"
 validate_version "$target_version" || fail "Versão inválida: ${target_version:-vazia}"
@@ -102,11 +200,19 @@ log "Validando imagens da release ${target_version}"
 docker manifest inspect "${frontend_image}:${target_version}" >/dev/null
 docker manifest inspect "${backend_image}:${target_version}" >/dev/null
 
+log "Sincronizando a infraestrutura da release ${target_version}"
+sync_infra || fail "Falha ao sincronizar a infraestrutura da release ${target_version}; nenhum contêiner foi alterado"
+compose config --quiet || {
+  restore_infra_backup
+  fail "Configuração inválida após sincronizar a release ${target_version}; arquivos anteriores restaurados"
+}
+
 rollback() {
   local failure_status=$?
   trap - ERR
   if validate_version "$previous_version"; then
     log "Falha na ${target_version}; revertendo para ${previous_version}"
+    restore_infra_backup || log "AVISO: não foi possível restaurar infra/observability e infra/management" >&2
     export LABON_IMAGE_VERSION="$previous_version"
     compose pull frontend backend
     compose up -d db frontend backend proxy

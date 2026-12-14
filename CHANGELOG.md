@@ -4,6 +4,10 @@ As entregas relevantes são registradas aqui e nas [releases do GitHub](https://
 
 ## Não publicado
 
+## [2.13.1](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.13.1) — 2026-12-14
+
+- Fazer o atualizador do host sincronizar `infra/observability` e `infra/management` com a tag implantada, preservando os `.env`, guardando um backup em `/opt/labon/.infra-backups` e respeitando `LABON_SYNC_INFRA=0`, e reconciliar o Terraform da OCI com o host publicado ([PR #592](https://github.com/ifpebj-ti/lab-solos/pull/592), [#579](https://github.com/ifpebj-ti/lab-solos/issues/579)).
+
 ## [2.13.0](https://github.com/ifpebj-ti/lab-solos/releases/tag/2.13.0) — 2026-12-13
 
 - Criar a página pública `/privacidade`, ligá-la nas telas de login e de cadastro e aprovar o aviso de privacidade 1.1.0 ([PR #587](https://github.com/ifpebj-ti/lab-solos/pull/587)).

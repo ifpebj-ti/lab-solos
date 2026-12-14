@@ -313,5 +313,308 @@ compose up -d db frontend backend proxy
                 self.assertEqual(logging["options"], {"max-size": "10m", "max-file": "3"})
 
 
+    # --- Sincronização de infra/observability e infra/management ---------
+
+    SYNC_BEGIN = "# --- infra sync begin ---"
+    SYNC_END = "# --- infra sync end ---"
+
+    @staticmethod
+    def _build_release_archive(path, members, top="lab-solos-2.13.0"):
+        import io
+        import tarfile
+
+        with tarfile.open(path, "w:gz") as archive:
+            for name, content in members.items():
+                data = content.encode("utf-8")
+                info = tarfile.TarInfo(f"{top}/{name}")
+                info.size = len(data)
+                info.mode = 0o644
+                archive.addfile(info, io.BytesIO(data))
+
+    def _run_sync(self, deploy_dir, archive=None, action="sync_infra", env=None):
+        text = DEPLOY.read_text(encoding="utf-8")
+        self.assertIn(self.SYNC_BEGIN, text)
+        self.assertIn(self.SYNC_END, text)
+        helper = text[text.index(self.SYNC_BEGIN):text.index(self.SYNC_END)]
+        source = f"""set -Eeuo pipefail
+deploy_dir={shlex.quote(self._bash_path(deploy_dir))}
+target_version=2.13.0
+log() {{ printf '[labon-deploy] %s\\n' "$*"; }}
+fail() {{ printf 'fail: %s\\n' "$*" >&2; exit 1; }}
+curl() {{
+  local out=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in --output) out="$2"; shift 2 ;; *) shift ;; esac
+  done
+  printf 'curl\\n' >> "$STUB_CURL_CALLS"
+  [[ -z "${{STUB_CURL_FAIL:-}}" ]] || return 22
+  cp -- "$STUB_ARCHIVE" "$out"
+}}
+{helper}
+{action}
+"""
+        environment = os.environ.copy()
+        environment.pop("LABON_SYNC_INFRA", None)
+        environment["STUB_CURL_CALLS"] = self._bash_path(deploy_dir.parent / "curl-calls.log")
+        if archive is not None:
+            environment["STUB_ARCHIVE"] = self._bash_path(archive)
+        environment.update(env or {})
+        return subprocess.run(
+            [self._bash_executable(), "-c", source],
+            capture_output=True,
+            check=False,
+            text=True,
+            env=environment,
+        )
+
+    def _prepare_deploy_dir(self, root):
+        deploy_dir = root / "labon"
+        for name in ("observability", "management"):
+            directory = deploy_dir / "infra" / name
+            directory.mkdir(parents=True)
+            (directory / "compose.yml").write_text(f"old-{name}\n", encoding="utf-8")
+            (directory / ".env").write_text(f"SECRET_{name}=keep-me\n", encoding="utf-8")
+            (directory / "local-only.txt").write_text("local\n", encoding="utf-8")
+        (deploy_dir / "infra" / "oci").mkdir()
+        (deploy_dir / "infra" / "oci" / "marker.txt").write_text("oci\n", encoding="utf-8")
+        return deploy_dir
+
+    def _release_members(self, **overrides):
+        members = {
+            "docker-compose-prod.yml": "top-level\n",
+            "infra/oci/marker.txt": "from-release\n",
+            "infra/observability/compose.yml": "new-observability\n",
+            "infra/observability/.env.example": "EXAMPLE=1\n",
+            "infra/observability/grafana/dashboard.json": "{}\n",
+            "infra/management/compose.yml": "new-management\n",
+            "infra/management/.env.example": "EXAMPLE=1\n",
+        }
+        members.update(overrides)
+        return {key: value for key, value in members.items() if value is not None}
+
+    def test_deploy_syncs_infra_after_image_validation_and_before_containers(self):
+        text = DEPLOY.read_text(encoding="utf-8")
+        manifest = text.index('docker manifest inspect "${backend_image}:${target_version}"')
+        call = text.index("\nsync_infra ")
+        first_up = text.index("compose up -d")
+        self.assertLess(manifest, call)
+        self.assertLess(call, first_up)
+        self.assertIn("restore_infra_backup", text[text.index("rollback() {"):text.index("trap rollback ERR")])
+        revalidation = text.index("compose config --quiet", call)
+        self.assertLess(revalidation, first_up)
+
+    def test_sync_helper_does_not_name_services_or_prune_orphans(self):
+        text = DEPLOY.read_text(encoding="utf-8")
+        helper = text[text.index(self.SYNC_BEGIN):text.index(self.SYNC_END)]
+        self.assertNotIn("--remove-orphans", helper)
+        self.assertNotIn("docker", helper)
+        self.assertIn("--same-permissions", helper)
+        self.assertIn("--no-same-owner", helper)
+
+    def test_sync_copies_release_files_preserving_env_and_local_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(
+                archive,
+                self._release_members(
+                    **{"infra/observability/.env": "SECRET_observability=from-archive\n"}
+                ),
+            )
+
+            result = self._run_sync(deploy_dir, archive)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            observability = deploy_dir / "infra" / "observability"
+            management = deploy_dir / "infra" / "management"
+            self.assertEqual((observability / "compose.yml").read_text(), "new-observability\n")
+            self.assertEqual((management / "compose.yml").read_text(), "new-management\n")
+            self.assertEqual((observability / "grafana" / "dashboard.json").read_text(), "{}\n")
+            self.assertEqual((observability / ".env.example").read_text(), "EXAMPLE=1\n")
+            self.assertEqual((observability / ".env").read_text(), "SECRET_observability=keep-me\n")
+            self.assertEqual((management / ".env").read_text(), "SECRET_management=keep-me\n")
+            self.assertEqual((observability / "local-only.txt").read_text(), "local\n")
+            self.assertEqual(
+                (deploy_dir / "infra" / "oci" / "marker.txt").read_text(), "oci\n"
+            )
+            self.assertFalse((deploy_dir / "docker-compose-prod.yml").exists())
+            self.assertEqual(
+                [path.name for path in deploy_dir.iterdir() if path.name.startswith(".infra-sync")],
+                [],
+            )
+
+    def test_sync_backs_up_current_infra_before_copying(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(archive, self._release_members())
+
+            result = self._run_sync(deploy_dir, archive)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            backups = list((deploy_dir / ".infra-backups").iterdir())
+            self.assertEqual(len(backups), 1)
+            self.assertTrue(backups[0].name.endswith("-2.13.0"))
+            self.assertEqual(
+                (backups[0] / "observability" / "compose.yml").read_text(), "old-observability\n"
+            )
+            self.assertEqual(
+                (backups[0] / "management" / "compose.yml").read_text(), "old-management\n"
+            )
+            self.assertEqual(
+                (backups[0] / "observability" / ".env").read_text(),
+                "SECRET_observability=keep-me\n",
+            )
+
+    def test_restore_infra_backup_returns_the_previous_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(archive, self._release_members())
+
+            result = self._run_sync(
+                deploy_dir, archive, action="sync_infra\nrestore_infra_backup"
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in ("observability", "management"):
+                directory = deploy_dir / "infra" / name
+                self.assertEqual((directory / "compose.yml").read_text(), f"old-{name}\n")
+                self.assertEqual((directory / ".env").read_text(), f"SECRET_{name}=keep-me\n")
+
+    def test_sync_download_failure_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(archive, self._release_members())
+
+            result = self._run_sync(deploy_dir, archive, env={"STUB_CURL_FAIL": "1"})
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(
+                (deploy_dir / "infra" / "observability" / "compose.yml").read_text(),
+                "old-observability\n",
+            )
+            self.assertFalse((deploy_dir / ".infra-backups").exists())
+            self.assertEqual(
+                [path.name for path in deploy_dir.iterdir() if path.name.startswith(".infra-sync")],
+                [],
+            )
+
+    def test_sync_with_invalid_archive_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            archive.write_bytes(b"not a tarball")
+
+            result = self._run_sync(deploy_dir, archive)
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(
+                (deploy_dir / "infra" / "management" / "compose.yml").read_text(),
+                "old-management\n",
+            )
+            self.assertFalse((deploy_dir / ".infra-backups").exists())
+
+    def test_sync_keeps_directory_absent_from_the_release(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(
+                archive,
+                self._release_members(
+                    **{
+                        "infra/management/compose.yml": None,
+                        "infra/management/.env.example": None,
+                    }
+                ),
+            )
+
+            result = self._run_sync(deploy_dir, archive)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                (deploy_dir / "infra" / "observability" / "compose.yml").read_text(),
+                "new-observability\n",
+            )
+            self.assertEqual(
+                (deploy_dir / "infra" / "management" / "compose.yml").read_text(),
+                "old-management\n",
+            )
+            self.assertFalse((deploy_dir / ".infra-backups").exists() and any(
+                (deploy_dir / ".infra-backups").glob("*/management")
+            ))
+
+    def test_sync_creates_directories_on_hosts_that_never_had_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = root / "labon"
+            deploy_dir.mkdir()
+            archive = root / "release.tar.gz"
+            self._build_release_archive(archive, self._release_members())
+
+            result = self._run_sync(deploy_dir, archive)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                (deploy_dir / "infra" / "observability" / "compose.yml").read_text(),
+                "new-observability\n",
+            )
+            self.assertEqual(
+                (deploy_dir / "infra" / "management" / "compose.yml").read_text(),
+                "new-management\n",
+            )
+
+    def test_sync_can_be_disabled_without_contacting_github(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(archive, self._release_members())
+
+            result = self._run_sync(deploy_dir, archive, env={"LABON_SYNC_INFRA": "0"})
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((root / "curl-calls.log").exists())
+            self.assertEqual(
+                (deploy_dir / "infra" / "observability" / "compose.yml").read_text(),
+                "old-observability\n",
+            )
+
+    def test_sync_downloads_the_tag_of_the_deployed_release(self):
+        text = DEPLOY.read_text(encoding="utf-8")
+        self.assertIn(
+            "https://github.com/${repository}/archive/refs/tags/${target_version}.tar.gz",
+            text,
+        )
+
+    def test_sync_prunes_old_backups_beyond_the_limit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            deploy_dir = self._prepare_deploy_dir(root)
+            backups = deploy_dir / ".infra-backups"
+            for name in ("20260101T000000Z-2.1.0", "20260102T000000Z-2.2.0", "20260103T000000Z-2.3.0"):
+                (backups / name).mkdir(parents=True)
+            archive = root / "release.tar.gz"
+            self._build_release_archive(archive, self._release_members())
+
+            result = self._run_sync(
+                deploy_dir, archive, env={"LABON_INFRA_BACKUPS_KEEP": "2"}
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            names = sorted(path.name for path in backups.iterdir())
+            self.assertEqual(len(names), 2)
+            self.assertTrue(names[-1].endswith("-2.13.0"))
+            self.assertNotIn("20260101T000000Z-2.1.0", names)
+            self.assertNotIn("20260102T000000Z-2.2.0", names)
+
+
 if __name__ == "__main__":
     unittest.main()
